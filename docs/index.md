@@ -1,0 +1,32 @@
+# Antrax documentation
+
+This folder is the project wiki source. Every page is plain Markdown with relative links, so the same files can be read in the repo, copied to a GitHub wiki, or published as a static docs site without a rewrite.
+
+Start here, then follow the page that matches the job.
+
+## Index
+
+| Page | What it covers |
+| --- | --- |
+| [Game concept](game-concept.md) | High-level idea for Antrax and what exists today |
+| [Architecture](architecture.md) | Client, dedicated server, and shared protocol |
+| [Harness](harness.md) | How an agent builds, starts the server, runs the client check, and finds logs |
+| [Commit guardrails](commits.md) | Conventional Commits rule, hook install, and rejected examples |
+| [Publishing](publishing.md) | How to deploy these pages as a wiki later |
+
+## Fast path for agents
+
+1. Install the commit hook: `./scripts/install-git-hooks.sh`
+2. Run the headless round-trip check: `./scripts/harness/run-check.sh`
+3. Read logs in `logs/harness/`
+
+The check command installs missing tools, builds the C# projects, starts the dedicated server, runs the Godot client headless, and fails if connect + join ack + ping/pong does not succeed.
+
+## Repo map
+
+- `client/` — Godot 4 C# client
+- `src/Antrax.Server/` — dedicated C# game server
+- `src/Antrax.Protocol/` — shared C# match protocol
+- `scripts/harness/` — agent commands
+- `docs/` — this documentation
+- `.githooks/commit-msg` — Conventional Commits enforcement

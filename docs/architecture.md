@@ -1,0 +1,54 @@
+# Architecture
+
+[Back to index](index.md)
+
+Antrax currently has three pieces: a Godot client, a dedicated C# server, and a shared C# protocol library.
+
+## Language choices
+
+- **Server:** C#, as requested for the dedicated game server.
+- **Client:** C# in Godot 4. The client language was open. C# keeps shared match code in one language, so the first harness can reuse the same message types and TCP framing on both sides.
+- **Shared protocol:** `src/Antrax.Protocol`, referenced by both the server and the Godot client.
+
+GDScript remains available later for client-only presentation code if that becomes useful. Shared match messages should stay in C# while the server is C#.
+
+## Processes
+
+```
+Godot 4 C# client  -- TCP newline JSON -->  C# dedicated server
+        ^                                         |
+        |                                         |
+        +-------- join_ack / pong ----------------+
+```
+
+Default endpoint: `127.0.0.1:17777`
+
+Override with `ANTRAX_HOST` and `ANTRAX_PORT`.
+
+## Protocol (first slice)
+
+Messages are one JSON object per line.
+
+| Direction | Type | Purpose |
+| --- | --- | --- |
+| Client → server | `join` | Ask to enter the server |
+| Server → client | `join_ack` | Confirm the join and assign `playerId` |
+| Client → server | `ping` | Round-trip probe with an `id` |
+| Server → client | `pong` | Echo the same `id` |
+| Server → client | `error` | Reject an unknown or out-of-order message |
+
+This is a development protocol, not the final match protocol. Later match code can extend the same shared library.
+
+## Why the server is not a Godot process
+
+The first dedicated server is a plain C# console app. Agents can `dotnet build` and `dotnet run` it without a Godot export. The client still runs inside Godot, which is the process that must prove the game client can talk to the server.
+
+A later Godot dedicated-server export can sit beside this, but it is not required for the current check.
+
+## Tooling versions
+
+- Godot 4.8 .NET (`4.8.stable.mono`)
+- .NET SDK 10, required by Godot 4.8
+- Target framework `net10.0`
+
+See [Harness](harness.md) for install and run commands.

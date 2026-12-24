@@ -1,0 +1,144 @@
+using System.Net;
+using System.Net.Sockets;
+using Antrax.Protocol;
+
+var host = Environment.GetEnvironmentVariable("ANTRAX_HOST") ?? ProtocolDefaults.Host;
+var port = ReadPort();
+var bindAddress = IPAddress.Parse(host == "localhost" ? "127.0.0.1" : host);
+
+using var cts = new CancellationTokenSource();
+Console.CancelKeyPress += (_, args) =>
+{
+    args.Cancel = true;
+    cts.Cancel();
+};
+
+var listener = new TcpListener(bindAddress, port);
+listener.Start();
+Console.WriteLine($"SERVER_READY host={bindAddress} port={port}");
+Console.Out.Flush();
+
+var nextPlayerId = 0;
+try
+{
+    while (!cts.IsCancellationRequested)
+    {
+        TcpClient client;
+        try
+        {
+            client = await listener.AcceptTcpClientAsync(cts.Token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            break;
+        }
+
+        var playerId = Interlocked.Increment(ref nextPlayerId);
+        _ = Task.Run(() => HandleClientAsync(client, playerId, cts.Token), cts.Token);
+    }
+}
+finally
+{
+    listener.Stop();
+    Console.WriteLine("SERVER_STOPPED");
+}
+
+static int ReadPort()
+{
+    var raw = Environment.GetEnvironmentVariable("ANTRAX_PORT");
+    if (string.IsNullOrWhiteSpace(raw))
+    {
+        return ProtocolDefaults.Port;
+    }
+
+    if (!int.TryParse(raw, out var port) || port is < 1 or > 65535)
+    {
+        throw new InvalidOperationException($"Invalid ANTRAX_PORT: {raw}");
+    }
+
+    return port;
+}
+
+static async Task HandleClientAsync(TcpClient client, int playerId, CancellationToken cancellationToken)
+{
+    client.NoDelay = true;
+    var remote = client.Client.RemoteEndPoint?.ToString() ?? "unknown";
+    Console.WriteLine($"CLIENT_CONNECTED playerId={playerId} remote={remote}");
+    Console.Out.Flush();
+
+    using var channel = new LineChannel(client);
+    var joined = false;
+
+    try
+    {
+        while (!cancellationToken.IsCancellationRequested)
+        {
+            var message = await channel.ReceiveAsync(cancellationToken).ConfigureAwait(false);
+            switch (message.Type)
+            {
+                case MessageTypes.Join:
+                    joined = true;
+                    await channel.SendAsync(
+                        new ProtocolMessage
+                        {
+                            Type = MessageTypes.JoinAck,
+                            Ok = true,
+                            PlayerId = playerId,
+                            Name = message.Name,
+                        },
+                        cancellationToken).ConfigureAwait(false);
+                    Console.WriteLine($"JOIN_ACK playerId={playerId} name={message.Name}");
+                    Console.Out.Flush();
+                    break;
+
+                case MessageTypes.Ping:
+                    if (!joined)
+                    {
+                        await channel.SendAsync(
+                            new ProtocolMessage
+                            {
+                                Type = MessageTypes.Error,
+                                Error = "join required before ping",
+                            },
+                            cancellationToken).ConfigureAwait(false);
+                        break;
+                    }
+
+                    await channel.SendAsync(
+                        new ProtocolMessage
+                        {
+                            Type = MessageTypes.Pong,
+                            Id = message.Id,
+                            PlayerId = playerId,
+                        },
+                        cancellationToken).ConfigureAwait(false);
+                    Console.WriteLine($"PONG playerId={playerId} id={message.Id}");
+                    Console.Out.Flush();
+                    break;
+
+                default:
+                    await channel.SendAsync(
+                        new ProtocolMessage
+                        {
+                            Type = MessageTypes.Error,
+                            Error = $"unknown type '{message.Type}'",
+                        },
+                        cancellationToken).ConfigureAwait(false);
+                    break;
+            }
+        }
+    }
+    catch (OperationCanceledException)
+    {
+        // Server is shutting down.
+    }
+    catch (IOException)
+    {
+        Console.WriteLine($"CLIENT_DISCONNECTED playerId={playerId}");
+        Console.Out.Flush();
+    }
+    catch (Exception ex)
+    {
+        Console.Error.WriteLine($"CLIENT_ERROR playerId={playerId} error={ex.Message}");
+    }
+}

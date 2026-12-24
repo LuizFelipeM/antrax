@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/client/">
+    <Project Path="client/Antrax.Client.csproj" />
+  </Folder>
+  <Folder Name="/src/">
+    <Project Path="src/Antrax.Protocol/Antrax.Protocol.csproj" />
+    <Project Path="src/Antrax.Server/Antrax.Server.csproj" />
+  </Folder>
+</Solution>
