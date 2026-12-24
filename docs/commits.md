@@ -52,7 +52,7 @@ From the repo root:
 ./scripts/install-git-hooks.sh
 ```
 
-That sets `core.hooksPath` to `.githooks`, which is tracked in the repo. `./scripts/harness/run-check.sh` also installs the hook, so the normal agent harness path cannot skip it.
+That sets `core.hooksPath` to `.githooks`, which is tracked in the repo. `./scripts/harness/run-check.sh` and `./scripts/harness/run-session-check.sh` also install the hook, so the normal agent harness path cannot skip it.
 
 Confirm it is active:
 
