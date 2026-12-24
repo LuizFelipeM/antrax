@@ -39,6 +39,8 @@ Messages are one JSON object per line.
 
 This is a development protocol, not the final match protocol. Later match code can extend the same shared library.
 
+The next connectivity slice is specified in [Two-player session](two-player-session.md). That spec adds a shared session view for two joined clients. It is not implemented on master yet.
+
 ## Why the server is not a Godot process
 
 The first dedicated server is a plain C# console app. Agents can `dotnet build` and `dotnet run` it without a Godot export. The client still runs inside Godot, which is the process that must prove the game client can talk to the server.

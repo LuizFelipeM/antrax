@@ -52,6 +52,7 @@ nav:
   - Home: index.md
   - Game concept: game-concept.md
   - Architecture: architecture.md
+  - Two-player session: two-player-session.md
   - Harness: harness.md
   - Commit guardrails: commits.md
   - Publishing: publishing.md

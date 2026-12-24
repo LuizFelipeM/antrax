@@ -24,6 +24,8 @@ That command:
 
 A passing run prints `HARNESS_CHECK_OK` and exits `0`. Any missed round-trip exits non-zero.
 
+This command still covers one client. The two-client session check is specified in [Two-player session](two-player-session.md) and belongs to the later implementation step.
+
 ## Install tools only
 
 ```bash

@@ -10,6 +10,7 @@ Start here, then follow the page that matches the job.
 | --- | --- |
 | [Game concept](game-concept.md) | High-level idea for Antrax and what exists today |
 | [Architecture](architecture.md) | Client, dedicated server, and shared protocol |
+| [Two-player session](two-player-session.md) | Spec for two clients on one dedicated server, unique ids, and a shared session view |
 | [Harness](harness.md) | How an agent builds, starts the server, runs the client check, and finds logs |
 | [Commit guardrails](commits.md) | Conventional Commits rule, hook install, and rejected examples |
 | [Publishing](publishing.md) | How to deploy these pages as a wiki later |
