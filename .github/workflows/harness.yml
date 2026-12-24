@@ -35,6 +35,10 @@ jobs:
         run: |
           chmod +x scripts/harness/*.sh scripts/install-git-hooks.sh scripts/docs/*.sh
           ./scripts/harness/run-check.sh
+      - name: Run two-player session check
+        run: |
+          chmod +x scripts/harness/*.sh scripts/install-git-hooks.sh scripts/docs/*.sh
+          ./scripts/harness/run-session-check.sh
       - name: Upload harness logs
         if: always()
         uses: actions/upload-artifact@v4
