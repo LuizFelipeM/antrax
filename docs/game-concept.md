@@ -1,0 +1,28 @@
+# Game concept
+
+[Back to index](index.md)
+
+Antrax is a Godot 4 multiplayer game. Players connect to a dedicated server, join a match, and play together in real time.
+
+This page records the current concept only. Combat, art, and full match rules are not designed or built yet.
+
+## What is decided
+
+- The game is multiplayer, with a client and a dedicated server.
+- The dedicated server is written in C#.
+- The client is a Godot 4 project.
+- The first development goal is a harness that agents can build, run headless, and test without the editor.
+- The first playable loop is connectivity: a client connects, the server acknowledges the join, and a ping/pong round-trip completes.
+
+## What is not decided yet
+
+- Match format, win conditions, and scoring
+- Combat, movement, and other in-match rules
+- Art direction, maps, and UI
+- Hosting, accounts, and public matchmaking
+
+Those topics stay out of the first harness on purpose. New design notes should land on this page, or on a linked page added to the [index](index.md), as they are decided.
+
+## Current playable slice
+
+A headless Godot client can connect to the C# server on localhost, send `join`, receive `join_ack`, send `ping`, and receive `pong`. That is the whole match loop for now. See [Harness](harness.md).

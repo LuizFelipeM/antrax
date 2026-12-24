@@ -1,0 +1,115 @@
+# Harness
+
+[Back to index](index.md)
+
+The harness lets an agent build, run, and test the client-server loop with no editor and no human at the machine.
+
+## One command
+
+From the repo root:
+
+```bash
+./scripts/harness/run-check.sh
+```
+
+That command:
+
+1. Installs the Conventional Commits hook
+2. Installs Godot 4.8 .NET and the .NET 10 SDK if they are missing
+3. Builds the protocol, server, and client
+4. Starts the dedicated server
+5. Runs the Godot client headless
+6. Succeeds only if the client connects, receives `join_ack`, and completes `ping`/`pong`
+7. Stops the server
+
+A passing run prints `HARNESS_CHECK_OK` and exits `0`. Any missed round-trip exits non-zero.
+
+## Install tools only
+
+```bash
+./scripts/harness/ensure-tools.sh
+```
+
+Recorded versions used for the first harness:
+
+- Godot `4.8.stable.mono.official`
+- .NET SDK `10.0.116`
+
+`ensure-tools.sh` puts Godot at `~/.local/opt/godot-4.8/` and links `~/.local/bin/godot`. Override the binary with the `GODOT` environment variable.
+
+## Start the server
+
+```bash
+./scripts/harness/start-server.sh
+```
+
+The server listens on `127.0.0.1:17777` by default. It prints `SERVER_READY` when it is accepting connections.
+
+Stop it with:
+
+```bash
+./scripts/harness/stop-server.sh
+```
+
+## Run the client check
+
+Start the server first, then:
+
+```bash
+./scripts/harness/run-client.sh
+```
+
+The client runs as:
+
+```bash
+godot --headless --path client
+```
+
+It prints `HARNESS_OK` after a successful join ack and pong. `run-client.sh` fails if that marker is missing or Godot exits non-zero.
+
+## Logs
+
+Harness logs go to `logs/harness/`:
+
+| File | Contents |
+| --- | --- |
+| `logs/harness/check.log` | Full `run-check.sh` output |
+| `logs/harness/server.log` | Dedicated server stdout/stderr |
+| `logs/harness/client.log` | Headless Godot client stdout/stderr |
+| `logs/harness/server.pid` | Background server pid, if the server is running |
+
+`logs/` is gitignored.
+
+## Environment variables
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `ANTRAX_HOST` | `127.0.0.1` | Server bind / client connect host |
+| `ANTRAX_PORT` | `17777` | TCP port |
+| `ANTRAX_LOG_DIR` | `logs/harness` | Log directory |
+| `GODOT` | unset | Optional path to the Godot .NET binary |
+| `ANTRAX_TOOLS_DIR` | `~/.local` | Where `ensure-tools.sh` installs Godot |
+
+## Failure checks
+
+The check fails if any of these happen:
+
+- Tools cannot be installed or found
+- A C# project fails to build
+- The server never prints `SERVER_READY`
+- The client cannot connect
+- `join_ack` is missing or not ok
+- `pong` does not echo the ping id
+- Client or server logs lack the success markers
+
+## Manual loop
+
+```bash
+./scripts/install-git-hooks.sh
+./scripts/harness/ensure-tools.sh
+./scripts/harness/start-server.sh
+./scripts/harness/run-client.sh
+./scripts/harness/stop-server.sh
+```
+
+Prefer `./scripts/harness/run-check.sh` for automated agent runs.

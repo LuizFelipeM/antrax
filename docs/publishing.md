@@ -1,0 +1,68 @@
+# Publishing
+
+[Back to index](index.md)
+
+These docs live in `docs/` as plain Markdown. They are written so the same files can be published later without a rewrite.
+
+Do not deploy a public wiki or docs site unless the user asks.
+
+## Read in the repo
+
+The entry point is [docs/index.md](index.md). Relative links such as `[Harness](harness.md)` work on GitHub and in any Markdown viewer.
+
+The repo [README](../README.md) points at that index.
+
+## GitHub wiki
+
+The repository already has the wiki feature enabled. Publishing is a copy, not a rewrite:
+
+1. Export wiki-shaped files:
+
+   ```bash
+   ./scripts/docs/export-wiki.sh
+   ```
+
+   This writes `logs/wiki-export/`, including `Home.md` from `docs/index.md`. The script does not push.
+
+2. When asked to publish, clone the wiki remote and copy the export:
+
+   ```bash
+   git clone git@github.com:LuizFelipeM/antrax.wiki.git
+   cp logs/wiki-export/*.md antrax.wiki/
+   ```
+
+3. In the wiki clone, commit and push. GitHub wiki uses `Home.md` as the landing page. Other pages keep the same names as `docs/*.md`.
+
+Keep wiki page names equal to the Markdown filenames (minus `.md`, except `Home`) so links stay stable.
+
+## Static docs site
+
+The same `docs/` folder can feed MkDocs, Docsify, or another static generator:
+
+- Docs root: `docs/`
+- Landing page: `index.md`
+- Nav: the table in `index.md`
+
+Example MkDocs config, if a site is requested later:
+
+```yaml
+site_name: Antrax
+docs_dir: docs
+nav:
+  - Home: index.md
+  - Game concept: game-concept.md
+  - Architecture: architecture.md
+  - Harness: harness.md
+  - Commit guardrails: commits.md
+  - Publishing: publishing.md
+```
+
+No site generator is installed now. Adding one is a later deploy step, not a docs rewrite.
+
+## Rules that keep publishing cheap
+
+- Use relative Markdown links between pages
+- Keep one topic per page
+- Put the index in `docs/index.md`
+- Avoid HTML-only layout and wiki-specific macros
+- Update the index table when adding a page
