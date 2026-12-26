@@ -34,9 +34,9 @@ No paid analysis service is used. The tools come with the .NET 10 SDK.
 | --- | --- | --- |
 | Skill | `.cursor/skills/code-review/SKILL.md` | Runs the review and returns rubric scores |
 | Agent | `.cursor/agents/code-review.md` | Delegated reviewer that follows that skill |
-| Rule | `.cursor/rules/pre-pr-review.mdc` | Forces the loop before a pull request is opened or updated |
+| Rule | `.cursor/rules/pre-pr-review.mdc` | Forces the loop before a pull request is opened or updated, and requires the last review results in the pull request description |
 
-The skill is the source of the rubric and the pass bar. The agent must follow the skill. The rule tells every agent to run that loop and to withhold the pull request until the bar is met.
+The skill is the source of the rubric and the pass bar. The agent must follow the skill. The rule tells every agent to run that loop, to withhold the pull request until the bar is met, and to put the last review run into the pull request description.
 
 ## Pass bar
 
@@ -68,6 +68,7 @@ Each criterion is scored from 1 to 5:
 3. Read `logs/review/latest.md` and the scores in the review reply.
 4. If the result is `REVIEW_FAIL`, fix every critical finding and every criterion below 4, then run the loop again.
 5. Open or update the pull request only after `REVIEW_PASS`.
+6. Put the last agent review run in the pull request description. This is required. The description must include every rubric score from that run, every critical finding or an explicit statement that there were none, and `REVIEW_PASS` or `REVIEW_FAIL`.
 
 Do not merge from this loop.
 

@@ -14,7 +14,7 @@ Start here, then follow the page that matches the job.
 | [Session up to 3v3](session-up-to-3v3.md) | Spec for a session sized for up to six clients, short-handed even rosters, and no in-game bots |
 | [Harness](harness.md) | How an agent builds, starts the server, runs the one-client and two-player checks, and finds logs |
 | [Commit guardrails](commits.md) | Conventional Commits rule, hook install, and rejected examples |
-| [Code review](code-review.md) | Static analysis, review rubric, pass bar, and the pre-PR review loop |
+| [Code review](code-review.md) | Static analysis, review rubric, pass bar, pre-PR review loop, and required review results in the pull request description |
 | [Publishing](publishing.md) | How to deploy these pages as a wiki later |
 
 ## Fast path for agents
@@ -25,7 +25,7 @@ Before running the harness, install a .NET 10 SDK. A `dotnet` runtime alone is n
 2. Run static analysis: `./scripts/analysis/run-analysis.sh`
 3. Run the headless round-trip check: `./scripts/harness/run-check.sh`
 4. Run the two-player session check: `./scripts/harness/run-session-check.sh`
-5. Before opening or updating a pull request, run the [code review](code-review.md) loop and proceed only on `REVIEW_PASS`
+5. Before opening or updating a pull request, run the [code review](code-review.md) loop, proceed only on `REVIEW_PASS`, and put that last review run in the pull request description
 6. Read logs in `logs/harness/` and `logs/analysis/`
 
 The one-client check installs missing tools, builds the C# projects, starts the dedicated server, runs the Godot client headless, and fails if connect + join ack + ping/pong does not succeed. The session check keeps that path green, then proves two headless clients can join one server at once.

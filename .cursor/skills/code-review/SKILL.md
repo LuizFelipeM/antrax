@@ -7,6 +7,8 @@ description: Reviews an Antrax change before a pull request is opened or updated
 
 Review the current Antrax change and return rubric scores. Do not open or update a pull request from this skill.
 
+The last run of this skill is the review whose results must be copied into the pull request description. That copy is required, not optional.
+
 ## Pass bar
 
 The change may proceed to a pull request only when all of these are true:
@@ -65,6 +67,7 @@ Critical findings include: a failing analysis or harness check, a broken Convent
 6. Score every rubric criterion. List each finding with severity `critical`, `far`, or `note`.
 7. Write the result to `logs/review/latest.md` using the report shape below.
 8. Print `REVIEW_PASS` only when the pass bar is met. Otherwise print `REVIEW_FAIL`.
+9. Return the full report. The agent that later opens or updates the pull request must paste that last report into the pull request description. The pasted block must include every rubric score, every critical finding or an explicit statement that there were none, and `REVIEW_PASS` or `REVIEW_FAIL`.
 
 ## Report shape
 
@@ -93,6 +96,12 @@ hook_rejects_bad_message: yes or no
 
 - severity: critical|far|note — description
 
+## Critical findings
+
+None.
+or
+- description of each critical finding
+
 ## Pass bar
 
 REVIEW_PASS or REVIEW_FAIL
@@ -103,3 +112,5 @@ REVIEW_PASS or REVIEW_FAIL
 ## After a failed review
 
 Fix every critical finding and every criterion scored 1 or 2. Also fix any criterion scored 3, because the pass bar requires at least 4. Then run this skill again. Do not open or update the pull request until the new run prints `REVIEW_PASS`.
+
+After `REVIEW_PASS`, the pull request description must include the last run: every rubric score, the critical findings or `None.`, and `REVIEW_PASS`. A description that leaves those results out does not meet the rule.

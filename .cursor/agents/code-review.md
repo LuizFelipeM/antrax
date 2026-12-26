@@ -13,4 +13,6 @@ Run the analysis, hook check, and harness commands that the skill requires. Scor
 
 Do not edit source, docs, skills, rules, or git history. Do not commit. Do not open, update, or merge a pull request.
 
-Return the full review report, including every score, every finding, and either `REVIEW_PASS` or `REVIEW_FAIL`.
+Return the full review report, including every score, every finding, an explicit critical-findings list or `None.`, and either `REVIEW_PASS` or `REVIEW_FAIL`.
+
+The parent agent must paste that last report into the pull request description when it opens or updates the pull request. That paste is required.
