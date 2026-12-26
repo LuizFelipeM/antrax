@@ -9,8 +9,10 @@ public static class ProtocolDefaults
     public const string HarnessClientNameB = "harness-client-b";
 
     /// <summary>
-    /// Full 3v3 human roster. This is the planned session size, not a join cap.
-    /// How the server treats a seventh concurrent join stays unspecified.
+    /// Full 3v3 human roster. The lobby refuses a seventh concurrent join.
     /// </summary>
     public const int FullRosterSize = 6;
+
+    public const int MinPlayersToStart = 2;
+    public const int MaxSlotsPerSide = 3;
 }

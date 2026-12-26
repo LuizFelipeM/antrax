@@ -3,16 +3,17 @@ using Antrax.Protocol;
 namespace Antrax.Server;
 
 /// <summary>
-/// One dedicated server process owns one session of currently joined players.
-/// The session holds a full 3v3 roster of six joined clients and still holds
-/// a two-client join. Empty places stay empty: the snapshot lists only clients
-/// that have joined on an open connection. A seventh concurrent join is not
-/// given a rule in this slice.
+/// One dedicated server process owns one lobby of currently joined players.
+/// The lobby holds a full 3v3 roster of six joined clients and still holds
+/// a two-client join. Empty places stay empty: snapshots list only clients
+/// that have joined on an open connection. A seventh concurrent join is refused.
+/// Sides stay unassigned until a match is about to start.
 /// </summary>
 public sealed class GameSession
 {
     private readonly object _gate = new();
-    private readonly Dictionary<int, string> _players = new();
+    private readonly Dictionary<int, LobbyPlayer> _players = new();
+    private bool _matchStarted;
 
     public int Count
     {
@@ -25,19 +26,66 @@ public sealed class GameSession
         }
     }
 
-    public void AddOrUpdate(int playerId, string name)
+    public bool TryJoin(int playerId, string name)
     {
         lock (_gate)
         {
-            _players[playerId] = name;
+            if (_players.TryGetValue(playerId, out var existing))
+            {
+                existing.Name = name;
+                return true;
+            }
+
+            if (_players.Count >= ProtocolDefaults.FullRosterSize)
+            {
+                return false;
+            }
+
+            _players[playerId] = new LobbyPlayer(name);
+            return true;
         }
     }
 
-    public void Remove(int playerId)
+    public bool Remove(int playerId)
     {
         lock (_gate)
         {
-            _players.Remove(playerId);
+            if (!_players.Remove(playerId))
+            {
+                return false;
+            }
+
+            if (_matchStarted)
+            {
+                return false;
+            }
+
+            var started = TryStartLocked();
+            return started;
+        }
+    }
+
+    public bool TrySetReady(int playerId, bool ready, out string? error, out bool started)
+    {
+        lock (_gate)
+        {
+            started = false;
+            if (!_players.TryGetValue(playerId, out var player))
+            {
+                error = "join required before ready";
+                return false;
+            }
+
+            if (_matchStarted)
+            {
+                error = "match already started";
+                return false;
+            }
+
+            player.Ready = ready;
+            started = TryStartLocked();
+            error = null;
+            return true;
         }
     }
 
@@ -46,9 +94,76 @@ public sealed class GameSession
         lock (_gate)
         {
             return _players
-                .Select(pair => new SessionPlayer { PlayerId = pair.Key, Name = pair.Value })
+                .Select(pair => new SessionPlayer { PlayerId = pair.Key, Name = pair.Value.Name })
                 .OrderBy(player => player.PlayerId)
                 .ToList();
         }
     }
+
+    public LobbySnapshot LobbySnapshot()
+    {
+        lock (_gate)
+        {
+            return new LobbySnapshot
+            {
+                Phase = _matchStarted ? LobbyPhases.Started : LobbyPhases.Lobby,
+                Players = _players
+                    .Select(pair => new SessionPlayer
+                    {
+                        PlayerId = pair.Key,
+                        Name = pair.Value.Name,
+                        Ready = pair.Value.Ready,
+                        Side = pair.Value.Side,
+                    })
+                    .OrderBy(player => player.PlayerId)
+                    .ToList(),
+            };
+        }
+    }
+
+    private bool TryStartLocked()
+    {
+        if (_matchStarted)
+        {
+            return false;
+        }
+
+        var count = _players.Count;
+        if (count < ProtocolDefaults.MinPlayersToStart || count % 2 != 0)
+        {
+            return false;
+        }
+
+        if (_players.Values.Any(player => !player.Ready))
+        {
+            return false;
+        }
+
+        var ids = _players.Keys.ToArray();
+        Random.Shared.Shuffle(ids);
+        var half = ids.Length / 2;
+        for (var i = 0; i < ids.Length; i++)
+        {
+            _players[ids[i]].Side = i < half ? LobbySides.Conquer : LobbySides.Protect;
+        }
+
+        _matchStarted = true;
+        return true;
+    }
+
+    private sealed class LobbyPlayer(string name)
+    {
+        public string Name { get; set; } = name;
+
+        public bool Ready { get; set; }
+
+        public string? Side { get; set; }
+    }
+}
+
+public sealed class LobbySnapshot
+{
+    public required string Phase { get; init; }
+
+    public required List<SessionPlayer> Players { get; init; }
 }
