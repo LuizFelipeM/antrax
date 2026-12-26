@@ -18,7 +18,28 @@ internal static class HarnessLobbyClient
             case "odd-1":
             case "odd-2":
             case "odd-3":
-                await RunOddStayAsync(role);
+                await RunOddStayAsync(role, playerCount: 3);
+                break;
+            case "odd5-1":
+            case "odd5-2":
+            case "odd5-3":
+            case "odd5-4":
+            case "odd5-5":
+                await RunOddStayAsync(role, playerCount: 5);
+                break;
+            case "quad-1":
+            case "quad-2":
+            case "quad-3":
+            case "quad-4":
+                await RunGroupStartAsync(role, playerCount: 4);
+                break;
+            case "hex-1":
+            case "hex-2":
+            case "hex-3":
+            case "hex-4":
+            case "hex-5":
+            case "hex-6":
+                await RunGroupStartAsync(role, playerCount: 6);
                 break;
             case "cap-7":
                 await RunSeventhJoinAsync();
@@ -142,15 +163,16 @@ internal static class HarnessLobbyClient
         await WaitForFileAsync(Path.Combine(rendezvous, "start-a.started"), timeout.Token);
     }
 
-    private static async Task RunOddStayAsync(string role)
+    private static async Task RunOddStayAsync(string role, int playerCount)
     {
         var rendezvous = ReadRequiredEnv("ANTRAX_RENDEZVOUS_DIR");
         Directory.CreateDirectory(rendezvous);
         var host = ReadHost();
         var port = ReadPort();
-        var slot = role["odd-".Length..];
-        var name = ReadClientName($"harness-lobby-odd-{slot}");
-        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+        var prefix = playerCount == 5 ? "odd5" : "odd";
+        var slot = role[(prefix.Length + 1)..];
+        var name = ReadClientName($"harness-lobby-{prefix}-{slot}");
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(90));
 
         GD.Print($"CLIENT_CONNECT host={host} port={port} role={role} name={name}");
         using var channel = await ConnectAsync(host, port, timeout.Token);
@@ -158,34 +180,67 @@ internal static class HarnessLobbyClient
         var playerId = joinAck.PlayerId!.Value;
         GD.Print($"CLIENT_JOIN_ACK playerId={playerId} name={name}");
         await WriteRendezvousFileAsync(JoinedPath(rendezvous, role), $"playerId={playerId}\nname={name}\n", timeout.Token);
-        await WaitForFileAsync(JoinedPath(rendezvous, "odd-1"), timeout.Token);
-        await WaitForFileAsync(JoinedPath(rendezvous, "odd-2"), timeout.Token);
-        await WaitForFileAsync(JoinedPath(rendezvous, "odd-3"), timeout.Token);
+        await WaitForRoleFilesAsync(rendezvous, prefix, playerCount, "joined", timeout.Token);
 
         var lobbyReady = await SetReadyAsync(channel, ready: true, timeout.Token);
-        AssertLobbyCount(lobbyReady, 3);
+        AssertLobbyCount(lobbyReady, playerCount);
         GD.Print($"CLIENT_READY playerId={playerId}");
         await WriteRendezvousFileAsync(Path.Combine(rendezvous, $"{role}.ready"), "ok", timeout.Token);
-        await WaitForFileAsync(Path.Combine(rendezvous, "odd-1.ready"), timeout.Token);
-        await WaitForFileAsync(Path.Combine(rendezvous, "odd-2.ready"), timeout.Token);
-        await WaitForFileAsync(Path.Combine(rendezvous, "odd-3.ready"), timeout.Token);
+        await WaitForRoleFilesAsync(rendezvous, prefix, playerCount, "ready", timeout.Token);
 
         var stayed = await RequestLobbyAsync(channel, timeout.Token);
-        AssertLobbyCount(stayed, 3);
+        AssertLobbyCount(stayed, playerCount);
         AssertPhase(stayed, LobbyPhases.Lobby);
         AssertUnassigned(stayed);
         AssertAllReady(stayed);
-        AssertNoBots(stayed, expectedHumans: 3);
+        AssertNoBots(stayed, expectedHumans: playerCount);
         GD.Print($"CLIENT_ODD_STAY count={stayed.Players!.Count} phase={stayed.Phase}");
         await WriteRendezvousFileAsync(Path.Combine(rendezvous, $"{role}.stayed"), "ok", timeout.Token);
-        await WaitForFileAsync(Path.Combine(rendezvous, "odd-1.stayed"), timeout.Token);
-        await WaitForFileAsync(Path.Combine(rendezvous, "odd-2.stayed"), timeout.Token);
-        await WaitForFileAsync(Path.Combine(rendezvous, "odd-3.stayed"), timeout.Token);
+        await WaitForRoleFilesAsync(rendezvous, prefix, playerCount, "stayed", timeout.Token);
         await WaitForFileAsync(Path.Combine(rendezvous, "release"), timeout.Token);
 
-        const string pingId = "harness-odd-1";
-        await PingAsync(channel, $"{pingId}-{slot}", timeout.Token);
-        GD.Print($"CLIENT_PONG id={pingId}-{slot} playerId={playerId}");
+        await PingAsync(channel, $"harness-{prefix}-{slot}", timeout.Token);
+        GD.Print($"CLIENT_PONG id=harness-{prefix}-{slot} playerId={playerId}");
+    }
+
+    private static async Task RunGroupStartAsync(string role, int playerCount)
+    {
+        var rendezvous = ReadRequiredEnv("ANTRAX_RENDEZVOUS_DIR");
+        Directory.CreateDirectory(rendezvous);
+        var host = ReadHost();
+        var port = ReadPort();
+        var prefix = playerCount == 4 ? "quad" : "hex";
+        var slot = role[(prefix.Length + 1)..];
+        var name = ReadClientName($"harness-lobby-{prefix}-{slot}");
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(90));
+
+        GD.Print($"CLIENT_CONNECT host={host} port={port} role={role} name={name}");
+        using var channel = await ConnectAsync(host, port, timeout.Token);
+        var joinAck = await JoinAsync(channel, name, timeout.Token);
+        var playerId = joinAck.PlayerId!.Value;
+        GD.Print($"CLIENT_JOIN_ACK playerId={playerId} name={name}");
+        await WriteRendezvousFileAsync(JoinedPath(rendezvous, role), $"playerId={playerId}\nname={name}\n", timeout.Token);
+        await WaitForRoleFilesAsync(rendezvous, prefix, playerCount, "joined", timeout.Token);
+
+        var before = await RequestLobbyAsync(channel, timeout.Token);
+        AssertLobbyCount(before, playerCount);
+        AssertPhase(before, LobbyPhases.Lobby);
+        AssertUnassigned(before);
+        AssertNoBots(before, expectedHumans: playerCount);
+        GD.Print($"CLIENT_LOBBY_STATE phase={before.Phase} count={before.Players!.Count} assigned=false");
+        await WriteRendezvousFileAsync(Path.Combine(rendezvous, $"{role}.seen"), "ok", timeout.Token);
+        await WaitForRoleFilesAsync(rendezvous, prefix, playerCount, "seen", timeout.Token);
+
+        var afterReady = await SetReadyAsync(channel, ready: true, timeout.Token);
+        GD.Print($"CLIENT_READY playerId={playerId} phase={afterReady.Phase}");
+        await WriteRendezvousFileAsync(Path.Combine(rendezvous, $"{role}.ready"), "ok", timeout.Token);
+        await WaitForRoleFilesAsync(rendezvous, prefix, playerCount, "ready", timeout.Token);
+
+        var started = await WaitUntilStartedAsync(channel, playerCount, timeout.Token);
+        AssertEvenAssignment(started, playerCount);
+        GD.Print($"CLIENT_MATCH_START count={started.Players!.Count} playerId={playerId} side={SideOf(started, playerId)}");
+        await WriteRendezvousFileAsync(Path.Combine(rendezvous, $"{role}.started"), "ok", timeout.Token);
+        await WaitForRoleFilesAsync(rendezvous, prefix, playerCount, "started", timeout.Token);
     }
 
     private static async Task RunFullLobbyHoldAsync(string role)
@@ -596,6 +651,23 @@ internal static class HarnessLobbyClient
         var tempPath = path + ".tmp";
         await File.WriteAllTextAsync(tempPath, contents, cancellationToken);
         File.Move(tempPath, path, overwrite: true);
+    }
+
+    private static async Task WaitForRoleFilesAsync(
+        string rendezvous,
+        string prefix,
+        int playerCount,
+        string marker,
+        CancellationToken cancellationToken)
+    {
+        for (var slot = 1; slot <= playerCount; slot++)
+        {
+            var role = $"{prefix}-{slot.ToString(CultureInfo.InvariantCulture)}";
+            var path = marker == "joined"
+                ? JoinedPath(rendezvous, role)
+                : Path.Combine(rendezvous, $"{role}.{marker}");
+            await WaitForFileAsync(path, cancellationToken);
+        }
     }
 
     private static async Task WaitForFileAsync(string path, CancellationToken cancellationToken)

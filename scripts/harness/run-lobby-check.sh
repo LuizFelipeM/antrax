@@ -106,7 +106,7 @@ run_lobby_client() {
     ANTRAX_CLIENT_NAME="$name" \
     ANTRAX_RENDEZVOUS_DIR="$rendezvous" \
     XDG_DATA_HOME="$data_dir" \
-    timeout 90 "$godot" --headless --path "$root/client" \
+    timeout 150 "$godot" --headless --path "$root/client" \
     >"$client_log" 2>&1
 }
 
@@ -236,6 +236,112 @@ for pid in "${odd_pids[@]}"; do
 done
 cp "$log_dir/server.log" "$log_dir/server-lobby-odd.log"
 "$root/scripts/harness/stop-server.sh" | tee -a "$log_dir/lobby-check.log"
+
+# Five connected players may join, ready, and stay in the lobby.
+odd5_rendezvous="$log_dir/lobby-odd5-rendezvous"
+rm -rf "$odd5_rendezvous"
+rm -f "$log_dir"/client-lobby-odd5-*.log
+mkdir -p "$odd5_rendezvous"
+"$root/scripts/harness/start-server.sh" | tee -a "$log_dir/lobby-check.log"
+wait_for_server
+
+odd5_pids=()
+for slot in 1 2 3 4 5; do
+  run_lobby_client "odd5-${slot}" "harness-lobby-odd5-${slot}" "$odd5_rendezvous" "$log_dir/godot-data-lobby-odd5-${slot}" "$log_dir/client-lobby-odd5-${slot}.log" &
+  odd5_pids+=("$!")
+  pids+=("$!")
+done
+
+for slot in 1 2 3 4 5; do
+  if ! wait_for_log "$log_dir/client-lobby-odd5-${slot}.log" "CLIENT_ODD_STAY count=5 phase=lobby"; then
+    echo "Five-player lobby client ${slot} did not stay in the lobby" | tee -a "$log_dir/lobby-check.log" >&2
+    cat "$log_dir/client-lobby-odd5-${slot}.log" >&2 || true
+    exit 1
+  fi
+done
+
+if grep -q "MATCH_START" "$log_dir/server.log"; then
+  echo "Five-player lobby started a match" | tee -a "$log_dir/lobby-check.log" >&2
+  exit 1
+fi
+touch "$odd5_rendezvous/release"
+
+slot=1
+for pid in "${odd5_pids[@]}"; do
+  set +e
+  wait "$pid"
+  status=$?
+  set -e
+  require_ok "odd5-${slot}" "$status" "$log_dir/client-lobby-odd5-${slot}.log"
+  slot=$((slot + 1))
+done
+cp "$log_dir/server.log" "$log_dir/server-lobby-odd5.log"
+"$root/scripts/harness/stop-server.sh" | tee -a "$log_dir/lobby-check.log"
+
+run_even_start_phase() {
+  local prefix="$1"
+  local count="$2"
+  local half="$3"
+  local rendezvous="$log_dir/lobby-${prefix}-rendezvous"
+  rm -rf "$rendezvous"
+  rm -f "$log_dir"/client-lobby-"${prefix}"-*.log
+  mkdir -p "$rendezvous"
+  "$root/scripts/harness/start-server.sh" | tee -a "$log_dir/lobby-check.log"
+  wait_for_server
+
+  local phase_pids=()
+  local slot
+  for slot in $(seq 1 "$count"); do
+    run_lobby_client "${prefix}-${slot}" "harness-lobby-${prefix}-${slot}" "$rendezvous" "$log_dir/godot-data-lobby-${prefix}-${slot}" "$log_dir/client-lobby-${prefix}-${slot}.log" &
+    phase_pids+=("$!")
+    pids+=("$!")
+  done
+
+  for slot in $(seq 1 "$count"); do
+    set +e
+    wait "${phase_pids[$((slot - 1))]}"
+    status=$?
+    set -e
+    require_ok "${prefix}-${slot}" "$status" "$log_dir/client-lobby-${prefix}-${slot}.log"
+    if ! grep -q "CLIENT_LOBBY_STATE phase=lobby count=${count} assigned=false" "$log_dir/client-lobby-${prefix}-${slot}.log"; then
+      echo "${count}-player start client ${slot} saw a side assignment before the match was about to start" | tee -a "$log_dir/lobby-check.log" >&2
+      exit 1
+    fi
+    if ! grep -q "CLIENT_MATCH_START count=${count}" "$log_dir/client-lobby-${prefix}-${slot}.log"; then
+      echo "${count}-player start client ${slot} did not observe a match start" | tee -a "$log_dir/lobby-check.log" >&2
+      exit 1
+    fi
+  done
+
+  local conquer=0
+  local protect=0
+  for slot in $(seq 1 "$count"); do
+    local side
+    side="$(awk '{print $NF}' <<<"$(grep "CLIENT_MATCH_START" "$log_dir/client-lobby-${prefix}-${slot}.log")")"
+    side="${side#side=}"
+    if [[ "$side" == "conquer" ]]; then
+      conquer=$((conquer + 1))
+    elif [[ "$side" == "protect" ]]; then
+      protect=$((protect + 1))
+    else
+      echo "${count}-player start client ${slot} received invalid side=$side" | tee -a "$log_dir/lobby-check.log" >&2
+      exit 1
+    fi
+  done
+  if [[ "$conquer" -ne "$half" || "$protect" -ne "$half" ]]; then
+    echo "${count}-player start assigned conquer=${conquer} protect=${protect}; expected ${half}v${half}" | tee -a "$log_dir/lobby-check.log" >&2
+    exit 1
+  fi
+  if ! grep -q "MATCH_START count=${count} conquer=${half} protect=${half}" "$log_dir/server.log"; then
+    echo "Server log is missing ${count}-player MATCH_START" | tee -a "$log_dir/lobby-check.log" >&2
+    exit 1
+  fi
+  cp "$log_dir/server.log" "$log_dir/server-lobby-${prefix}.log"
+  "$root/scripts/harness/stop-server.sh" | tee -a "$log_dir/lobby-check.log"
+}
+
+run_even_start_phase quad 4 2
+run_even_start_phase hex 6 3
 
 # A seventh join is refused while six players stay in the lobby.
 cap_rendezvous="$log_dir/lobby-cap-rendezvous"
