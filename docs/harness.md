@@ -10,6 +10,8 @@ Before running the harness, install a .NET 10 SDK. A `dotnet` runtime alone is n
 
 `./scripts/harness/ensure-tools.sh` can install missing tools on this Linux path. That helper still needs the SDK, not only a runtime.
 
+Static analysis for the C# projects is a separate command: `./scripts/analysis/run-analysis.sh`. See [Code review](code-review.md).
+
 ## One command
 
 From the repo root:
@@ -60,6 +62,8 @@ The one-client command remains:
 ```
 
 See [Two-player session](two-player-session.md) for the connectivity rules this check proves.
+
+The six-client session check is specified in [Session up to 3v3](session-up-to-3v3.md) and belongs to the later implementation step. That later check must keep this two-player session check green.
 
 ## Install tools only
 

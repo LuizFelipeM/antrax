@@ -27,6 +27,21 @@ jobs:
           done < <(git log --format=%H origin/master..HEAD)
           exit "$failed"
 
+  static-analysis:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run static analysis
+        run: |
+          chmod +x scripts/analysis/*.sh scripts/harness/*.sh scripts/install-git-hooks.sh
+          ./scripts/analysis/run-analysis.sh
+      - name: Upload analysis logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: analysis-logs
+          path: logs/analysis/
+
   headless-round-trip:
     runs-on: ubuntu-latest
     steps:

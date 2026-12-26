@@ -25,6 +25,8 @@ Those topics stay out of the first harness on purpose. New design notes should l
 
 The current connectivity slice is [Two-player session](two-player-session.md): two clients on one dedicated server, unique player ids, both kept connected, and a shared session view.
 
+The next connectivity slice is specified in [Session up to 3v3](session-up-to-3v3.md): one dedicated server session sized for up to six clients. A later match may start short-handed with at least 2 players, sides must stay even, and empty slots are not filled with in-game bots. That page is a spec. It is not implemented yet.
+
 ## Current playable slice
 
 A headless Godot client can connect to the C# server on localhost, send `join`, receive `join_ack`, send `ping`, and receive `pong`. Two headless clients can join the same dedicated server at once, keep unique player ids, stay connected, and read the same session view. That is the whole match loop for now. See [Harness](harness.md).
