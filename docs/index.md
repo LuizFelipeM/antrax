@@ -14,7 +14,7 @@ Start here, then follow the page that matches the job.
 | [Session up to 3v3](session-up-to-3v3.md) | Spec for a session sized for up to six clients, short-handed even rosters, and no in-game bots |
 | [Harness](harness.md) | How an agent builds, starts the server, runs the one-client and two-player checks, and finds logs |
 | [Commit guardrails](commits.md) | Conventional Commits rule, hook install, and rejected examples |
-| [Code review](code-review.md) | Static analysis, code rubric with cited evidence, pass bar, code-review agent loop, and required review results in the pull request description |
+| [Code review](code-review.md) | Static analysis, code rubric scored from the diff, pass bar, code-review agent loop, and required review results in the pull request description |
 | [Publishing](publishing.md) | How to deploy these pages as a wiki later |
 
 ## Fast path for agents

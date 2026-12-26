@@ -1,21 +1,22 @@
 ---
-description: Require the code-review agent, not the author, to run the review loop before opening or updating a pull request, and require the last review results in the PR description
+description: Require the code-review agent, not the author, to score the diff before opening or updating a pull request, and require the last review results in the PR description
 alwaysApply: true
 ---
 
 Before opening a pull request, or before pushing commits that update an existing pull request:
 
 1. Delegate the review to the `code-review` agent. The author of the change must not score the change.
-2. Read the gate results, the rubric scores, the cited evidence, and the findings.
-3. Proceed only when every gate is `PASS`, there are no critical findings, every code criterion scores at least 4 out of 5, and every score has the required citation.
+2. Read the gate results, the rubric scores, the cited evidence, whether each citation is inside the diff against the base branch, and the findings.
+3. Proceed only when every gate is `PASS`, there are no critical findings, every code criterion scores at least 4 out of 5, every score has the required citation, and every score of 5 cites only evidence inside the diff, or uses the written docs-only meaning of 5 for that criterion.
 4. If any finding is critical, or any criterion scores 1 or 2, treat that as far from good enough. Fix it, then run the review loop again.
-5. If any criterion scores 3, any gate fails, or any citation is missing, the bar is still unmet. Fix it and rerun. A missing citation caps that score at 4 and fails the pass bar.
+5. If any criterion scores 3, any gate fails, any citation is missing, or any 5 cites unchanged code or a check that was already green on the base branch, the bar is still unmet. Fix it and rerun. A missing citation, or a 5 outside the diff, caps that score at 4 and fails the pass bar.
 6. Repeat until the `code-review` agent prints `REVIEW_PASS`.
 
 When opening a pull request, or when updating an existing pull request description after a new review run, the description must include the results of the last `code-review` agent run. That block is required. It must include:
 
 - every rubric criterion and its score from that last run
 - the cited evidence for every score
+- whether each citation is inside the diff against the base branch
 - every critical finding from that last run, or an explicit statement that there were none
 - the pass or fail result from that last run (`REVIEW_PASS` or `REVIEW_FAIL`)
 
