@@ -12,7 +12,7 @@ Before any later harness run of this slice, install a .NET 10 SDK. A `dotnet` ru
 
 The merged session holds up to six joined clients on one dedicated server, with unique player ids and a shared session view. Empty slots stay empty. See [Session up to 3v3](session-up-to-3v3.md).
 
-This spec adds the lobby on that session: side slots, server assignment of conquer or protect, even-side start with at least 2 players, ready-up, and lobby disconnect removal. Rounds, combat, and scoring stay for later specs.
+This spec adds the lobby on that session: side slots, server assignment of conquer or protect, even-side start with at least 2 players, ready-up, and lobby disconnect removal. Match and round phases are specified in [Match and round phases](match-and-round-phases.md). Combat stays for a later spec.
 
 ## Starting point on master
 
@@ -29,7 +29,7 @@ Read this against the six-client session already on master. See [Architecture](a
 - A two-client join still works
 - `session_state` lists each joined player's `playerId` and `name`
 - Empty slots stay empty. The session view does not list bots
-- How the server treats a seventh concurrent join stays unspecified
+- Master does not yet refuse a seventh concurrent join. The settled rule is that a seventh concurrent join is refused. See [Match and round phases](match-and-round-phases.md)
 - One-client check: `./scripts/harness/run-check.sh`
 - Two-player session check: `./scripts/harness/run-session-check.sh`
 - Six-client roster check: `./scripts/harness/run-roster-check.sh`
@@ -53,7 +53,7 @@ This slice covers:
 This slice does not cover:
 
 - Implementing the lobby in this docs change
-- Round timer, score, side swap, or return to lobby after a match
+- Implementing match and round phases. Those phases are specified in [Match and round phases](match-and-round-phases.md)
 - Combat, movement, camera, spawns, or the crystal objective
 - In-game bots
 - Matchmaking, accounts, hosting, or public servers
@@ -134,7 +134,7 @@ The disconnected player leaves lobby membership. The remaining connected players
 
 If that disconnect leaves fewer than 2 players, or leaves uneven sides, the remaining players stay in the lobby and a match does not start.
 
-This rule applies in the lobby, before a live round. A disconnect after the lobby has handed off to a later match step is left open here and belongs to a later spec.
+This rule applies in the lobby, before a live round. A disconnect during a live round continues that round short-handed. See [Match and round phases](match-and-round-phases.md). A disconnect during match start, round end, intermission, match end, or return to lobby stays open on that page.
 
 ## Protocol for this slice
 
@@ -181,7 +181,7 @@ The implementation step for this spec must prove all of the following with a hea
 9. A lobby disconnect before a live round removes that player. The remaining players stay in the lobby.
 10. Conventional Commits stay enforced, and the harness docs describe the new check. The .NET 10 SDK prerequisite stays visible.
 
-A passing even-side ready-up run, plus a lobby disconnect that leaves the remaining players in the lobby, is the proof that this lobby slice is done. Rounds, combat, and scoring stay for later steps.
+A passing even-side ready-up run, plus a lobby disconnect that leaves the remaining players in the lobby, is the proof that this lobby slice is done. Match and round phases are specified in [Match and round phases](match-and-round-phases.md). Combat stays for a later step.
 
 ## Open details
 
@@ -191,18 +191,20 @@ These are unstated. Do not treat them as settled rules in this slice:
 - When the server assigns a side
 - Whether a player may change side, or clear ready, after assignment or ready-up
 - Whether a lobby refuses a join while sides would be uneven
-- How the server treats a seventh concurrent join after six clients are already in the session
 - New protocol message names for ready-up and lobby state
 - Whether player ids are reused after a disconnect
 - Whether display names must be unique
 - An idle or heartbeat timeout
-- A disconnect after a match has left the lobby, including during a live round
-- Round timer, score, side swap, spawns, combat, and the crystal objective
+- A disconnect during match start, round end, intermission, match end, or return to lobby
+- Combat, the crystal claim method, health, and damage
 
-The seventh-join case is still open. The session on master requires holding up to six clients. It does not specify a seventh-join product rule. This lobby spec does not invent one.
+A seventh concurrent join is refused. That rule is specified in [Match and round phases](match-and-round-phases.md). It is not implemented on master yet.
+
+Live-round disconnect, the 180-second timer, protect win on timer expiry, side swap after 2 rounds, first to 3, late join, seventh-join refusal, and return to lobby are specified in [Match and round phases](match-and-round-phases.md).
 
 ## Related pages
 
+- [Match and round phases](match-and-round-phases.md)
 - [Session up to 3v3](session-up-to-3v3.md)
 - [Two-player session](two-player-session.md)
 - [Game concept](game-concept.md)

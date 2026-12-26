@@ -194,7 +194,7 @@ The headless harness proves all of the following, with no editor and no human at
 8. The session view lists only joined clients. No bot player is added to fill empty slots toward 3v3.
 9. Conventional Commits stay enforced, and the harness docs describe the new check. The .NET 10 SDK prerequisite stays visible.
 
-A passing two-client run plus a passing six-client run is the proof that this session slice is done. Lobby rules are specified in [Lobby](lobby.md). Combat and rounds stay for later steps.
+A passing two-client run plus a passing six-client run is the proof that this session slice is done. Lobby rules are specified in [Lobby](lobby.md). Match and round phases are specified in [Match and round phases](match-and-round-phases.md). Combat stays for a later step.
 
 Run that proof with:
 
@@ -211,14 +211,14 @@ These are unstated. Do not treat them as settled rules in this slice:
 - Whether player ids are reused after a disconnect
 - Whether display names must be unique
 - An idle or heartbeat timeout
-- How the server treats a seventh concurrent join after six clients are already in the session
 - Whether a later lobby refuses a join while sides would be uneven
 
-The seventh-join case is open because this slice only requires the session to hold up to six clients. This implementation does not invent a seventh-join product rule. Lobby slot, side assignment, ready-up, even-side start, and lobby disconnect rules are specified in [Lobby](lobby.md). That lobby spec still leaves the seventh-join case and an uneven-count join refusal open.
+This session slice requires holding up to six clients. Master does not yet refuse a seventh concurrent join. The settled rule is that a seventh concurrent join is refused. That rule is specified in [Match and round phases](match-and-round-phases.md). Lobby slot, side assignment, ready-up, even-side start, and lobby disconnect rules are specified in [Lobby](lobby.md). An uneven-count join refusal stays open.
 
 ## Related pages
 
 - [Lobby](lobby.md)
+- [Match and round phases](match-and-round-phases.md)
 - [Two-player session](two-player-session.md)
 - [Game concept](game-concept.md)
 - [Architecture](architecture.md)
