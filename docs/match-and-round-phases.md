@@ -12,7 +12,7 @@ Before any later harness run of this slice, install a .NET 10 SDK. A `dotnet` ru
 
 The lobby spec puts joined players on a 3v3 lobby, has the server assign conquer or protect, and starts a match only when at least 2 connected players have even sides and every connected player has readied. See [Lobby](lobby.md).
 
-This spec adds the phase machine that takes over after that lobby start: match start, live rounds, round end, intermission, side swap, late join, match end, and return to lobby. Combat numbers, the claim method, camera, and movement stay for later specs.
+This spec adds the phase machine that takes over after that lobby start: match start, live rounds, round end, intermission, side swap, late join, match end, and return to lobby. Camera, movement, and role spawns are specified in [Isometric arena](isometric-arena.md). Combat numbers and the claim method stay for later specs.
 
 ## Starting point on master
 
@@ -61,7 +61,8 @@ This slice does not cover:
 - Implementing the phases in this docs change
 - How the conquer team claims the crystal site
 - Health values, damage values, or how a player dies
-- Combat kit, movement, or the isometric camera
+- Implementing the isometric arena. Camera, movement, and role spawns are specified in [Isometric arena](isometric-arena.md)
+- Combat kit, health, or damage
 - In-game bots
 - Matchmaking, accounts, hosting, or public servers
 - Changing the server off C# or the client off the current Godot C# project
@@ -137,7 +138,7 @@ During a live round:
 - A disconnect continues the round short-handed.
 - A player who joined after match start cannot play until the next round. That player may play a later live round on the side the server assigned.
 
-How players move, how they attack, health, and damage stay open for later specs. This phase records that a round is live, timed, and closed only by a settled round-end event.
+How players move and aim is specified in [Isometric arena](isometric-arena.md). How they attack, health, and damage stay open for later specs. This phase records that a round is live, timed, and closed only by a settled round-end event.
 
 ## Round end
 
@@ -188,7 +189,7 @@ A dead player stays dead until the round ends.
 
 Death does not remove that player from the match. The player remains on the assigned side. That player does not return to play during the same live round.
 
-When the round ends, the stay-dead rule for that round is over. At the next live round, players who are still in the match spawn for the current role. Exact spawn points stay with the later arena spec. This page records that spawns follow the current role, including the new role after the swap.
+When the round ends, the stay-dead rule for that round is over. At the next live round, players who are still in the match spawn for the current role. Exact spawn points stay open on [Isometric arena](isometric-arena.md). This page records that spawns follow the current role, including the new role after the swap.
 
 ## Live-round disconnect
 
@@ -228,7 +229,7 @@ Spawns follow the current role.
 
 Before the swap, a player spawns on the spawn side for the role held in rounds 1 and 2. After the swap, that player spawns on the spawn side for the new role.
 
-Exact spawn points and the arena layout stay with the later arena spec. This page records the role rule only: spawns follow the new role after the swap.
+Exact spawn points stay open on [Isometric arena](isometric-arena.md). That page records the shared map and the fixed spawn side for each role. This page records the role rule only: spawns follow the new role after the swap.
 
 ## Intermission
 
@@ -329,7 +330,9 @@ These are unstated. Do not treat them as settled rules in this slice:
 - Whether player ids are reused after a disconnect
 - Whether display names must be unique
 - An idle or heartbeat timeout
-- Exact spawn points, movement, camera, and the combat kit
+- Exact spawn points, which stay open on [Isometric arena](isometric-arena.md)
+- Map size, spawn coordinates, move speed, camera angle or height, collision, and map art, which stay open on [Isometric arena](isometric-arena.md)
+- The combat kit
 
 Claim method, health, damage, intermission length, and how the server picks the late joiner's side are open on purpose. Later specs must ask for those details before implementation. They do not change the 180-second timer, the protect win on timer expiry, the seventh-join refusal, or the phase list on this page.
 
@@ -337,6 +340,7 @@ A seventh concurrent join is refused. That rule is settled.
 
 ## Related pages
 
+- [Isometric arena](isometric-arena.md)
 - [Lobby](lobby.md)
 - [Session up to 3v3](session-up-to-3v3.md)
 - [Two-player session](two-player-session.md)

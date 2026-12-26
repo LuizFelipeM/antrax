@@ -98,6 +98,8 @@ The lobby check is specified in [Lobby](lobby.md) and belongs to the later imple
 
 The match and round phase check is specified in [Match and round phases](match-and-round-phases.md) and belongs to a later implementation step. That later check must keep this six-client roster check green, along with the one-client, two-player, and lobby checks.
 
+The isometric arena check is specified in [Isometric arena](isometric-arena.md) and belongs to a later implementation step. That later check must keep this six-client roster check green, along with the one-client, two-player, lobby, and phase checks. That arena spec does not name a new harness command yet.
+
 ## Install tools only
 
 ```bash

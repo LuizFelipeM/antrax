@@ -12,7 +12,7 @@ Before any later harness run of this slice, install a .NET 10 SDK. A `dotnet` ru
 
 The merged session holds up to six joined clients on one dedicated server, with unique player ids and a shared session view. Empty slots stay empty. See [Session up to 3v3](session-up-to-3v3.md).
 
-This spec adds the lobby on that session: side slots, server assignment of conquer or protect, even-side start with at least 2 players, ready-up, and lobby disconnect removal. Match and round phases are specified in [Match and round phases](match-and-round-phases.md). Combat stays for a later spec.
+This spec adds the lobby on that session: side slots, server assignment of conquer or protect, even-side start with at least 2 players, ready-up, and lobby disconnect removal. Match and round phases are specified in [Match and round phases](match-and-round-phases.md). The isometric arena is specified in [Isometric arena](isometric-arena.md). Combat stays for a later spec.
 
 ## Starting point on master
 
@@ -54,7 +54,8 @@ This slice does not cover:
 
 - Implementing the lobby in this docs change
 - Implementing match and round phases. Those phases are specified in [Match and round phases](match-and-round-phases.md)
-- Combat, movement, camera, spawns, or the crystal objective
+- Implementing the isometric arena. Camera, movement, and spawns are specified in [Isometric arena](isometric-arena.md)
+- Combat or the crystal objective
 - In-game bots
 - Matchmaking, accounts, hosting, or public servers
 - Changing the server off C# or the client off the current Godot C# project
@@ -205,6 +206,7 @@ Live-round disconnect, the 180-second timer, protect win on timer expiry, side s
 ## Related pages
 
 - [Match and round phases](match-and-round-phases.md)
+- [Isometric arena](isometric-arena.md)
 - [Session up to 3v3](session-up-to-3v3.md)
 - [Two-player session](two-player-session.md)
 - [Game concept](game-concept.md)
