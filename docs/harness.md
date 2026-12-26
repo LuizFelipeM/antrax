@@ -114,8 +114,9 @@ That command:
 8. Starts a new server, joins four clients, has them all ready, and requires an even-side 2v2 start
 9. Starts a new server, joins six clients, has them all ready, and requires an even-side 3v3 start
 10. Starts a new server, joins six clients, and requires a seventh join to be refused while those six stay in the lobby
-11. Starts a new server, joins two clients, disconnects one, and requires the remaining client to stay in the lobby
-12. Stops the server
+11. Starts a new server, starts a 1v1 match, accepts four late joins that each receive a side, and requires a seventh join after that start to be refused
+12. Starts a new server, joins two clients, disconnects one, and requires the remaining client to stay in the lobby
+13. Stops the server
 
 A passing run prints `HARNESS_LOBBY_CHECK_OK` and exits `0`.
 
@@ -194,6 +195,10 @@ Harness logs go to `logs/harness/`:
 | `logs/harness/client-lobby-quad-1.log` … `client-lobby-quad-4.log` | Headless Godot clients for the 2v2 start |
 | `logs/harness/client-lobby-hex-1.log` … `client-lobby-hex-6.log` | Headless Godot clients for the 3v3 start |
 | `logs/harness/client-lobby-cap-1.log` … `client-lobby-cap-7.log` | Headless Godot clients for the seventh-join refusal |
+| `logs/harness/client-lobby-hold-a.log` | Headless Godot lobby client A that stays after a 1v1 start for the late-join check |
+| `logs/harness/client-lobby-hold-b.log` | Headless Godot lobby client B that stays after a 1v1 start for the late-join check |
+| `logs/harness/client-lobby-late-1.log` … `client-lobby-late-4.log` | Headless Godot clients that join after match start and receive a side |
+| `logs/harness/client-lobby-late-7.log` | Headless Godot client whose seventh join after match start is refused |
 | `logs/harness/client-lobby-drop-a.log` | Headless Godot lobby client that disconnects |
 | `logs/harness/client-lobby-drop-b.log` | Headless Godot lobby client that stays after the disconnect |
 | `logs/harness/server.pid` | Background server pid, if the server is running |
@@ -211,7 +216,7 @@ Harness logs go to `logs/harness/`:
 | `ANTRAX_TOOLS_DIR` | `~/.local` | Where `ensure-tools.sh` installs Godot |
 | `ANTRAX_CLIENT_NAME` | `harness-client` | Join name. The session check sets `harness-client-a` and `harness-client-b`. The roster check sets `harness-client-1` through `harness-client-6`. The lobby check sets names such as `harness-lobby-a` |
 | `ANTRAX_HARNESS_MODE` | unset | Set to `session` for the two-player path, `roster` for the six-client path, or `lobby` for the lobby path |
-| `ANTRAX_HARNESS_ROLE` | unset | `a` or `b` when `ANTRAX_HARNESS_MODE=session`; `1` through `6` when `ANTRAX_HARNESS_MODE=roster`; lobby roles such as `start-a`, `odd-1`, `odd5-1`, `quad-1`, `hex-1`, `cap-7`, or `drop-b` when `ANTRAX_HARNESS_MODE=lobby` |
+| `ANTRAX_HARNESS_ROLE` | unset | `a` or `b` when `ANTRAX_HARNESS_MODE=session`; `1` through `6` when `ANTRAX_HARNESS_MODE=roster`; lobby roles such as `start-a`, `odd-1`, `odd5-1`, `quad-1`, `hex-1`, `cap-7`, `hold-a`, `late-1`, `late-7`, or `drop-b` when `ANTRAX_HARNESS_MODE=lobby` |
 | `ANTRAX_RENDEZVOUS_DIR` | unset | Directory the session, roster, or lobby clients use to wait for each other |
 
 ## Failure checks
@@ -261,6 +266,9 @@ The lobby check also fails if:
 - Three ready players start a match or leave the lobby
 - Five ready players start a match or leave the lobby
 - A seventh join succeeds, or the six joined players leave the lobby
+- A join after match start is refused while fewer than six players are connected
+- A late join after match start receives no side
+- A seventh join after match start succeeds
 - A lobby disconnect drops the remaining player or leaves the disconnected player in the lobby
 
 ## Manual loop
