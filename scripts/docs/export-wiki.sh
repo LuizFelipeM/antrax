@@ -12,7 +12,7 @@ mkdir -p "$out"
 # GitHub wiki looks for Home.md as the landing page.
 cp "$root/docs/index.md" "$out/Home.md"
 
-for page in game-concept harness commits architecture two-player-session session-up-to-3v3 lobby code-review publishing; do
+for page in game-concept harness commits architecture two-player-session session-up-to-3v3 lobby match-and-round-phases code-review publishing; do
   cp "$root/docs/${page}.md" "$out/${page}.md"
 done
 

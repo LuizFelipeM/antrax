@@ -43,7 +43,9 @@ This is a development protocol, not the final match protocol. Later match code c
 
 One running dedicated server is one session. After a successful join, the player is in that session until the connection closes. `session_state` lists each joined player's `playerId` and `name`. Six clients can stay connected at once and read the same membership. A two-client join still works. Empty slots stay empty. See [Two-player session](two-player-session.md) and [Session up to 3v3](session-up-to-3v3.md). How the server treats a seventh concurrent join stays unspecified.
 
-The next slice is specified in [Lobby](lobby.md). That spec covers up to three slots per side, server assignment of conquer or protect, ready-up for all connected players, a minimum of 2 players, even sides only, no in-game bots, and lobby disconnect removal before a live round. It is not implemented on master yet. Combat and rounds are still later slices.
+The lobby is specified in [Lobby](lobby.md). That spec covers up to three slots per side, server assignment of conquer or protect, ready-up for all connected players, a minimum of 2 players, even sides only, no in-game bots, and lobby disconnect removal before a live round. It is not implemented on master yet.
+
+The next slice is specified in [Match and round phases](match-and-round-phases.md). That spec covers the server-authoritative phase machine: lobby, match start, round live, round end, intermission, match end, and return to lobby. A live round lasts 180 seconds. Protect wins if the timer expires. A live-round disconnect continues the round short-handed. Sides swap after 2 rounds. The match is first to 3. A late joiner cannot play until the next round. It is not implemented on master yet. Combat, the claim method, health, and damage are still later slices.
 
 ## Why the server is not a Godot process
 
