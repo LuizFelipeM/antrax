@@ -77,7 +77,7 @@ After both clients have joined, both TCP connections stay open.
 
 Each joined client can send `ping` and receive `pong` while the other client remains joined. One client's ping/pong does not drop the other client.
 
-If one client disconnects, the other client stays connected and can still complete ping/pong. Lobby disconnect rules belong to a later spec. This slice only requires that one drop does not take the other player down.
+If one client disconnects, the other client stays connected and can still complete ping/pong. Lobby disconnect rules are specified in [Lobby](lobby.md). This slice only requires that one drop does not take the other player down.
 
 The server does not need an idle timeout for this slice. A connection stays in the session until that connection closes or the server stops.
 
@@ -151,7 +151,7 @@ The headless harness proves all of the following, with no editor and no human at
 6. One client disconnecting leaves the other client connected and able to complete ping/pong.
 7. Conventional Commits stay enforced, and the harness docs describe the new check.
 
-A passing two-client run is the proof that this connectivity slice is done. Lobby, combat, and rounds stay for later steps.
+A passing two-client run is the proof that this connectivity slice is done. Lobby rules are specified in [Lobby](lobby.md). Combat and rounds stay for later steps.
 
 Run that proof with:
 
@@ -169,13 +169,13 @@ These are unstated. Do not treat them as settled rules in this slice:
 - Whether display names must be unique
 - An idle or heartbeat timeout
 - Session capacity above two clients
-- Any lobby, side, ready-up, or match-start rule
 
-Capacity above two is recorded in [Session up to 3v3](session-up-to-3v3.md). Lobby rules are specified after that session step.
+Capacity above two is recorded in [Session up to 3v3](session-up-to-3v3.md). Lobby rules are specified in [Lobby](lobby.md). This two-player slice does not implement them.
 
 ## Related pages
 
 - [Session up to 3v3](session-up-to-3v3.md)
+- [Lobby](lobby.md)
 - [Game concept](game-concept.md)
 - [Architecture](architecture.md)
 - [Harness](harness.md)

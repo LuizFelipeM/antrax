@@ -54,6 +54,7 @@ nav:
   - Architecture: architecture.md
   - Two-player session: two-player-session.md
   - Session up to 3v3: session-up-to-3v3.md
+  - Lobby: lobby.md
   - Harness: harness.md
   - Commit guardrails: commits.md
   - Code review: code-review.md
