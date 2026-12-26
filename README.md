@@ -4,6 +4,10 @@ Godot 4 multiplayer game with a dedicated C# server.
 
 Documentation entry point: [docs/index.md](docs/index.md)
 
+## Prerequisites
+
+Before running the harness, install a .NET 10 SDK. A `dotnet` runtime alone is not enough, because `global.json` requires SDK 10.0.100. Godot .NET is required to run the client.
+
 ## Agent quick start
 
 ```bash

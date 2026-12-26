@@ -17,6 +17,8 @@ Start here, then follow the page that matches the job.
 
 ## Fast path for agents
 
+Before running the harness, install a .NET 10 SDK. A `dotnet` runtime alone is not enough, because `global.json` requires SDK 10.0.100. Godot .NET is required to run the client.
+
 1. Install the commit hook: `./scripts/install-git-hooks.sh`
 2. Run the headless round-trip check: `./scripts/harness/run-check.sh`
 3. Run the two-player session check: `./scripts/harness/run-session-check.sh`

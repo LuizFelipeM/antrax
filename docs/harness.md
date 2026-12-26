@@ -4,6 +4,12 @@
 
 The harness lets an agent build, run, and test the client-server loop with no editor and no human at the machine.
 
+## Prerequisites
+
+Before running the harness, install a .NET 10 SDK. A `dotnet` runtime alone is not enough, because `global.json` requires SDK 10.0.100. Godot .NET is required to run the client.
+
+`./scripts/harness/ensure-tools.sh` can install missing tools on this Linux path. That helper still needs the SDK, not only a runtime.
+
 ## One command
 
 From the repo root:
@@ -132,6 +138,8 @@ Harness logs go to `logs/harness/`:
 
 The check fails if any of these happen:
 
+- A .NET 10 SDK is missing. A `dotnet` runtime alone is not enough, because `global.json` requires SDK 10.0.100
+- Godot .NET is missing, so the client cannot run
 - Tools cannot be installed or found
 - A C# project fails to build
 - The server never prints `SERVER_READY`
