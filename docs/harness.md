@@ -114,9 +114,10 @@ That command:
 8. Starts a new server, joins four clients, has them all ready, and requires an even-side 2v2 start
 9. Starts a new server, joins six clients, has them all ready, and requires an even-side 3v3 start
 10. Starts a new server, joins six clients, and requires a seventh join to be refused while those six stay in the lobby
-11. Starts a new server, starts a 1v1 match, accepts four late joins that each receive a side, and requires a seventh join after that start to be refused
-12. Starts a new server, joins two clients, disconnects one, and requires the remaining client to stay in the lobby
-13. Stops the server
+11. Starts a new server, starts a 1v1 match, accepts four late joins that each fill the smaller side or either open side on a tie, requires the side counts to differ by at most one after each late join, requires the filled roster to be 3v3, and requires a seventh join after that start to be refused
+12. Starts a new server, starts a 1v1 match, disconnects one player, and requires the remaining player to stay in the started match with the same side
+13. Starts a new server, joins two clients, disconnects one, and requires the remaining client to stay in the lobby
+14. Stops the server
 
 A passing run prints `HARNESS_LOBBY_CHECK_OK` and exits `0`.
 
@@ -197,8 +198,10 @@ Harness logs go to `logs/harness/`:
 | `logs/harness/client-lobby-cap-1.log` … `client-lobby-cap-7.log` | Headless Godot clients for the seventh-join refusal |
 | `logs/harness/client-lobby-hold-a.log` | Headless Godot lobby client A that stays after a 1v1 start for the late-join check |
 | `logs/harness/client-lobby-hold-b.log` | Headless Godot lobby client B that stays after a 1v1 start for the late-join check |
-| `logs/harness/client-lobby-late-1.log` … `client-lobby-late-4.log` | Headless Godot clients that join after match start and receive a side |
+| `logs/harness/client-lobby-late-1.log` … `client-lobby-late-4.log` | Headless Godot clients that join after match start and fill the smaller side |
 | `logs/harness/client-lobby-late-7.log` | Headless Godot client whose seventh join after match start is refused |
+| `logs/harness/client-lobby-dropstart-a.log` | Headless Godot client that disconnects after match start |
+| `logs/harness/client-lobby-dropstart-b.log` | Headless Godot client that stays in the short-handed started match |
 | `logs/harness/client-lobby-drop-a.log` | Headless Godot lobby client that disconnects |
 | `logs/harness/client-lobby-drop-b.log` | Headless Godot lobby client that stays after the disconnect |
 | `logs/harness/server.pid` | Background server pid, if the server is running |
@@ -216,7 +219,7 @@ Harness logs go to `logs/harness/`:
 | `ANTRAX_TOOLS_DIR` | `~/.local` | Where `ensure-tools.sh` installs Godot |
 | `ANTRAX_CLIENT_NAME` | `harness-client` | Join name. The session check sets `harness-client-a` and `harness-client-b`. The roster check sets `harness-client-1` through `harness-client-6`. The lobby check sets names such as `harness-lobby-a` |
 | `ANTRAX_HARNESS_MODE` | unset | Set to `session` for the two-player path, `roster` for the six-client path, or `lobby` for the lobby path |
-| `ANTRAX_HARNESS_ROLE` | unset | `a` or `b` when `ANTRAX_HARNESS_MODE=session`; `1` through `6` when `ANTRAX_HARNESS_MODE=roster`; lobby roles such as `start-a`, `odd-1`, `odd5-1`, `quad-1`, `hex-1`, `cap-7`, `hold-a`, `late-1`, `late-7`, or `drop-b` when `ANTRAX_HARNESS_MODE=lobby` |
+| `ANTRAX_HARNESS_ROLE` | unset | `a` or `b` when `ANTRAX_HARNESS_MODE=session`; `1` through `6` when `ANTRAX_HARNESS_MODE=roster`; lobby roles such as `start-a`, `odd-1`, `odd5-1`, `quad-1`, `hex-1`, `cap-7`, `hold-a`, `late-1`, `late-7`, `dropstart-b`, or `drop-b` when `ANTRAX_HARNESS_MODE=lobby` |
 | `ANTRAX_RENDEZVOUS_DIR` | unset | Directory the session, roster, or lobby clients use to wait for each other |
 
 ## Failure checks
@@ -268,7 +271,11 @@ The lobby check also fails if:
 - A seventh join succeeds, or the six joined players leave the lobby
 - A join after match start is refused while fewer than six players are connected
 - A late join after match start receives no side
+- A late join leaves the side counts differing by more than one
+- A late join does not fill the smaller side when the sides are uneven
+- The filled late-join roster is not 3v3
 - A seventh join after match start succeeds
+- A disconnect after match start drops the remaining player, reassigns that player's side, or ends the started match
 - A lobby disconnect drops the remaining player or leaves the disconnected player in the lobby
 
 ## Manual loop

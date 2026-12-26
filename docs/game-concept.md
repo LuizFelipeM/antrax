@@ -13,20 +13,20 @@ This page records the current concept only. Combat, art, and the later match rul
 - The client is a Godot 4 project.
 - The first development goal is a harness that agents can build, run headless, and test without the editor.
 - The first playable loop is connectivity: a client connects, the server acknowledges the join, and a ping/pong round-trip completes.
-- Lobby start, as recorded in [Lobby](lobby.md): up to three slots per side, the server assigns conquer or protect randomly when a match is about to start, a player cannot change side, a player may clear ready until the match starts, all connected players must ready up, a match may start with at least 2 players, sides must stay even, an odd player count may join and stays in the lobby, a seventh join is refused, no in-game bots, a lobby disconnect before a live round removes that player and stays in the lobby, and after a match starts a new join is accepted while fewer than six players are connected and is assigned a side immediately. That late join cannot play until the start of the next round.
+- Lobby start, as recorded in [Lobby](lobby.md): up to three slots per side, the server assigns conquer or protect randomly when a match is about to start, a player cannot change side, a player may clear ready until the match starts, all connected players must ready up, a match may start with at least 2 players, sides must stay even, an odd player count may join and stays in the lobby, a seventh join is refused, no in-game bots, a lobby disconnect before a live round removes that player and stays in the lobby, after a match starts a new join is accepted while fewer than six players are connected and fills the smaller side, and a disconnect after match start removes that player while the match continues short-handed with no side reassignment. That late join cannot play until the start of the next round. That restriction is not enforced in code yet, because rounds are not built.
 
 ## What is not decided yet
 
 - Combat, movement, and other in-match rules beyond the lobby start
 - Art direction, maps, and UI
 - Hosting, accounts, and public matchmaking
-- Later match details that the lobby slice leaves open, including a disconnect after a match has left the lobby
+- Later match details beyond the settled lobby start, late-join, and disconnect-after-start rules
 
 Those topics stay out of the first harness on purpose. New design notes should land on this page, or on a linked page added to the [index](index.md), as they are decided. Lobby start rules are recorded in [Lobby](lobby.md). Round timer, scoring, combat, and the crystal objective stay for later specs.
 
 The current connectivity slice is [Session up to 3v3](session-up-to-3v3.md): one dedicated server session sized for up to six clients. A later match may start short-handed with at least 2 players, sides must stay even, and empty slots are not filled with in-game bots. The earlier [Two-player session](two-player-session.md) remains the two-client join.
 
-The lobby is recorded in [Lobby](lobby.md): up to three slots per side, the server assigns conquer or protect randomly when a match is about to start, all connected players must ready up, a player may clear ready until the match starts, a match may start with at least 2 players, sides must stay even, an odd player count may join and stays in the lobby, a seventh join is refused, empty slots are not filled with in-game bots, a lobby disconnect before a live round removes that player and stays in the lobby, and after a match starts a new join is accepted while fewer than six players are connected and is assigned a side immediately. That late join cannot play until the start of the next round.
+The lobby is recorded in [Lobby](lobby.md): up to three slots per side, the server assigns conquer or protect randomly when a match is about to start, all connected players must ready up, a player may clear ready until the match starts, a match may start with at least 2 players, sides must stay even, an odd player count may join and stays in the lobby, a seventh join is refused, empty slots are not filled with in-game bots, a lobby disconnect before a live round removes that player and stays in the lobby, after a match starts a new join is accepted while fewer than six players are connected and fills the smaller side, and a disconnect after match start removes that player while the match continues short-handed with no side reassignment. That late join cannot play until the start of the next round. That restriction is not enforced in code yet, because rounds are not built.
 
 ## Current playable slice
 

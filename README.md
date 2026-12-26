@@ -34,7 +34,7 @@ Before running the harness, install a .NET 10 SDK. A `dotnet` runtime alone is n
 ./scripts/harness/run-lobby-check.sh
 ```
 
-`run-lobby-check.sh` keeps those checks green, then proves lobby assignment, ready-up, clear ready, even-side start, odd-count stay, seventh-join refusal, late join after match start, and lobby disconnect removal.
+`run-lobby-check.sh` keeps those checks green, then proves lobby assignment, ready-up, clear ready, even-side start, odd-count stay, seventh-join refusal, smaller-side late join after match start, short-handed disconnect after match start, and lobby disconnect removal.
 
 Before opening or updating a pull request, have the `code-review` agent run the review loop in [docs/code-review.md](docs/code-review.md) and put the last review run results in the pull request description.
 
