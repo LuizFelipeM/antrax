@@ -45,7 +45,7 @@ Analysis, harness, docs, scope, and commits are pass or fail. They are not score
 | Gate | Pass means |
 | --- | --- |
 | `analysis` | `./scripts/analysis/run-analysis.sh` prints `ANALYSIS_OK` |
-| `harness` | Both harness checks print their success lines |
+| `harness` | The one-client, two-player, and six-client harness checks print their success lines |
 | `docs` | Wiki-ready docs match the change, including the .NET 10 SDK prerequisite |
 | `scope` | The change stays inside the requested task |
 | `commits` | Conventional Commits hold, and the hook still rejects a bad message |

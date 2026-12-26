@@ -63,7 +63,36 @@ The one-client command remains:
 
 See [Two-player session](two-player-session.md) for the connectivity rules this check proves.
 
-The six-client session check is specified in [Session up to 3v3](session-up-to-3v3.md) and belongs to the later implementation step. That later check must keep this two-player session check green.
+## Six-client roster check
+
+From the repo root:
+
+```bash
+./scripts/harness/run-roster-check.sh
+```
+
+That command:
+
+1. Runs `./scripts/harness/run-check.sh` and requires `HARNESS_CHECK_OK`
+2. Runs `./scripts/harness/run-session-check.sh` and requires `HARNESS_SESSION_CHECK_OK`
+3. Starts one dedicated server
+4. Launches six headless Godot clients at once, named `harness-client-1` through `harness-client-6`
+5. Requires all six `join_ack` messages to carry different `playerId` values
+6. Requires each client to stay connected and complete ping/pong while the other five remain joined
+7. Requires each client to read the same `session_state` listing those six players and no extra bot players
+8. Disconnects client 1 and requires the other five to stay connected, complete ping/pong, and read a session view that lists only those five joined clients
+9. Stops the server
+
+A passing run prints `HARNESS_ROSTER_CHECK_OK` and exits `0`.
+
+The one-client and two-player commands remain:
+
+```bash
+./scripts/harness/run-check.sh
+./scripts/harness/run-session-check.sh
+```
+
+See [Session up to 3v3](session-up-to-3v3.md) for the connectivity rules this check proves. A seventh concurrent join stays unspecified.
 
 ## Install tools only
 
@@ -116,10 +145,12 @@ Harness logs go to `logs/harness/`:
 | --- | --- |
 | `logs/harness/check.log` | Full `run-check.sh` output |
 | `logs/harness/session-check.log` | Full `run-session-check.sh` output |
+| `logs/harness/roster-check.log` | Full `run-roster-check.sh` output |
 | `logs/harness/server.log` | Dedicated server stdout/stderr |
 | `logs/harness/client.log` | Headless Godot client stdout/stderr for the one-client check |
 | `logs/harness/client-a.log` | Headless Godot client A for the two-player session check |
 | `logs/harness/client-b.log` | Headless Godot client B for the two-player session check |
+| `logs/harness/client-roster-1.log` … `client-roster-6.log` | Headless Godot clients for the six-client roster check |
 | `logs/harness/server.pid` | Background server pid, if the server is running |
 
 `logs/` is gitignored.
@@ -133,10 +164,10 @@ Harness logs go to `logs/harness/`:
 | `ANTRAX_LOG_DIR` | `logs/harness` | Log directory |
 | `GODOT` | unset | Optional path to the Godot .NET binary |
 | `ANTRAX_TOOLS_DIR` | `~/.local` | Where `ensure-tools.sh` installs Godot |
-| `ANTRAX_CLIENT_NAME` | `harness-client` | Join name. The session check sets `harness-client-a` and `harness-client-b` |
-| `ANTRAX_HARNESS_MODE` | unset | Set to `session` to run the two-player session client path |
-| `ANTRAX_HARNESS_ROLE` | unset | `a` or `b` when `ANTRAX_HARNESS_MODE=session` |
-| `ANTRAX_RENDEZVOUS_DIR` | unset | Directory the two session clients use to wait for each other |
+| `ANTRAX_CLIENT_NAME` | `harness-client` | Join name. The session check sets `harness-client-a` and `harness-client-b`. The roster check sets `harness-client-1` through `harness-client-6` |
+| `ANTRAX_HARNESS_MODE` | unset | Set to `session` for the two-player path, or `roster` for the six-client path |
+| `ANTRAX_HARNESS_ROLE` | unset | `a` or `b` when `ANTRAX_HARNESS_MODE=session`; `1` through `6` when `ANTRAX_HARNESS_MODE=roster` |
+| `ANTRAX_RENDEZVOUS_DIR` | unset | Directory the session or roster clients use to wait for each other |
 
 ## Failure checks
 
@@ -160,6 +191,17 @@ The two-player session check also fails if:
 - The two session views do not list the same two players
 - Client A disconnecting drops client B or blocks B's later ping/pong
 
+The six-client roster check also fails if:
+
+- The one-client check does not print `HARNESS_CHECK_OK`
+- The two-player session check does not print `HARNESS_SESSION_CHECK_OK`
+- Any of the six roster clients fails to join, ping, or read `session_state`
+- The six `join_ack` messages do not carry six different `playerId` values
+- The six session views do not list the same six joined players
+- The session view lists a player that did not join, including a bot fill toward 3v3
+- Client 1 disconnecting drops any remaining client or blocks that client's later ping/pong
+- After that disconnect, a remaining client does not see a session view of exactly the five still-joined clients
+
 ## Manual loop
 
 ```bash
@@ -170,4 +212,4 @@ The two-player session check also fails if:
 ./scripts/harness/stop-server.sh
 ```
 
-Prefer `./scripts/harness/run-check.sh` for the one-client path, and `./scripts/harness/run-session-check.sh` when proving the two-player session.
+Prefer `./scripts/harness/run-check.sh` for the one-client path, `./scripts/harness/run-session-check.sh` when proving the two-player session, and `./scripts/harness/run-roster-check.sh` when proving the six-client roster.
