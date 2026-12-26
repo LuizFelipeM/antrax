@@ -13,21 +13,21 @@ This page records the current concept only. Combat, art, and the later match rul
 - The client is a Godot 4 project.
 - The first development goal is a harness that agents can build, run headless, and test without the editor.
 - The first playable loop is connectivity: a client connects, the server acknowledges the join, and a ping/pong round-trip completes.
-- Lobby start, as specified in [Lobby](lobby.md): up to three slots per side, the server assigns conquer or protect, all connected players must ready up, a match may start with at least 2 players, sides must stay even, no in-game bots, and a lobby disconnect before a live round removes that player and stays in the lobby. That lobby is specified. It is not built yet.
+- Lobby start, as recorded in [Lobby](lobby.md): up to three slots per side, the server assigns conquer or protect randomly when a match is about to start, a player cannot change side, a player may clear ready until the match starts, all connected players must ready up, a match may start with at least 2 players, sides must stay even, an odd player count may join and stays in the lobby, a seventh join is refused, no in-game bots, and a lobby disconnect before a live round removes that player and stays in the lobby.
 
 ## What is not decided yet
 
 - Combat, movement, and other in-match rules beyond the lobby start
 - Art direction, maps, and UI
 - Hosting, accounts, and public matchmaking
-- Later match details that the lobby spec leaves open, including how a seventh concurrent client is treated
+- Later match details that the lobby slice leaves open, including a disconnect after a match has left the lobby
 
-Those topics stay out of the first harness on purpose. New design notes should land on this page, or on a linked page added to the [index](index.md), as they are decided. Lobby start rules are specified in [Lobby](lobby.md). Round timer, scoring, combat, and the crystal objective stay for later specs.
+Those topics stay out of the first harness on purpose. New design notes should land on this page, or on a linked page added to the [index](index.md), as they are decided. Lobby start rules are recorded in [Lobby](lobby.md). Round timer, scoring, combat, and the crystal objective stay for later specs.
 
 The current connectivity slice is [Session up to 3v3](session-up-to-3v3.md): one dedicated server session sized for up to six clients. A later match may start short-handed with at least 2 players, sides must stay even, and empty slots are not filled with in-game bots. The earlier [Two-player session](two-player-session.md) remains the two-client join.
 
-The next slice is specified in [Lobby](lobby.md): up to three slots per side, the server assigns conquer or protect, all connected players must ready up, a match may start with at least 2 players, sides must stay even, empty slots are not filled with in-game bots, and a lobby disconnect before a live round removes that player and stays in the lobby. That page is a spec. It is not implemented yet.
+The lobby is recorded in [Lobby](lobby.md): up to three slots per side, the server assigns conquer or protect randomly when a match is about to start, all connected players must ready up, a player may clear ready until the match starts, a match may start with at least 2 players, sides must stay even, an odd player count may join and stays in the lobby, a seventh join is refused, empty slots are not filled with in-game bots, and a lobby disconnect before a live round removes that player and stays in the lobby.
 
 ## Current playable slice
 
-A headless Godot client can connect to the C# server on localhost, send `join`, receive `join_ack`, send `ping`, and receive `pong`. Two headless clients can join the same dedicated server at once, keep unique player ids, stay connected, and read the same session view. Six headless clients can do the same on that server, and the session view lists only those joined clients. That is the whole match loop for now. See [Harness](harness.md).
+A headless Godot client can connect to the C# server on localhost, send `join`, receive `join_ack`, send `ping`, and receive `pong`. Two headless clients can join the same dedicated server at once, keep unique player ids, stay connected, and read the same session view. Six headless clients can do the same on that server, and the session view lists only those joined clients. Joined clients wait in the lobby, ready up, and a 1v1 match can start when both players are ready. Rounds, combat, and scoring are not built yet. See [Harness](harness.md).

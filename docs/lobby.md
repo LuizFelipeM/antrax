@@ -2,39 +2,44 @@
 
 [Back to index](index.md)
 
-This page specifies the lobby slice for Antrax. It does not implement the lobby.
+This page records the lobby slice for Antrax. Joined players wait in a lobby sized for 3v3. Each side has up to three slots. The server assigns conquer or protect randomly, and only when a match is about to start. A player cannot change side. A player may clear ready until the match starts. A match may start with at least 2 players. Sides must stay even. An odd player count may join and stays in the lobby. A seventh join is refused. Empty slots stay empty. There are no in-game bots. All connected players must ready up. A lobby disconnect before a live round removes that player, and the remaining players stay in the lobby.
 
-Joined players wait in a lobby sized for 3v3. Each side has up to three slots. The server assigns conquer or protect. A match may start with at least 2 players. Sides must stay even. Empty slots stay empty. There are no in-game bots. All connected players must ready up. A lobby disconnect before a live round removes that player, and the remaining players stay in the lobby.
-
-Before any later harness run of this slice, install a .NET 10 SDK. A `dotnet` runtime alone is not enough, because `global.json` requires SDK 10.0.100. Godot .NET is required to run the client.
+Before any harness run of this slice, install a .NET 10 SDK. A `dotnet` runtime alone is not enough, because `global.json` requires SDK 10.0.100. Godot .NET is required to run the client.
 
 ## Purpose
 
 The merged session holds up to six joined clients on one dedicated server, with unique player ids and a shared session view. Empty slots stay empty. See [Session up to 3v3](session-up-to-3v3.md).
 
-This spec adds the lobby on that session: side slots, server assignment of conquer or protect, even-side start with at least 2 players, ready-up, and lobby disconnect removal. Rounds, combat, and scoring stay for later specs.
+This slice adds the lobby on that session: side slots, server assignment of conquer or protect at match start, even-side start with at least 2 players, ready-up, clear ready, odd-count stay, seventh-join refusal, and lobby disconnect removal. Rounds, combat, and scoring stay for later specs.
 
-## Starting point on master
+## Current lobby
 
-Read this against the six-client session already on master. See [Architecture](architecture.md), [Harness](harness.md), and [Session up to 3v3](session-up-to-3v3.md).
+See [Architecture](architecture.md), [Harness](harness.md), and [Session up to 3v3](session-up-to-3v3.md).
 
 - Godot 4 C# client in `client/`
 - Dedicated C# server in `src/Antrax.Server/`
 - Shared C# protocol in `src/Antrax.Protocol/` (TCP newline JSON)
 - Default endpoint `127.0.0.1:17777`, overridable with `ANTRAX_HOST` and `ANTRAX_PORT`
-- Current messages: `join`, `join_ack`, `ping`, `pong`, `session`, `session_state`, `error`
+- Messages: `join`, `join_ack`, `ping`, `pong`, `session`, `session_state`, `ready`, `unready`, `lobby`, `lobby_state`, `error`
 - `join_ack` returns a server-assigned `playerId`
 - One dedicated server process is one session of currently joined players
-- Six clients can stay connected at once and read the same session view
-- A two-client join still works
-- `session_state` lists each joined player's `playerId` and `name`
-- Empty slots stay empty. The session view does not list bots
-- How the server treats a seventh concurrent join stays unspecified
+- After join, those players are in the lobby until a match starts
+- Six clients can stay connected at once. A seventh join is refused
+- An odd player count may join and stays in the lobby
+- Sides stay unassigned until a match is about to start
+- The server assigns conquer or protect randomly at that moment
+- A client cannot choose or change side
+- All connected players must ready up. A player may clear ready until the match starts
+- A match starts only with 2, 4, or 6 connected players, even sides, and every connected player ready
+- A match does not start with 1, 3, or 5 players
+- Empty slots stay empty. The lobby view does not list bots
+- A lobby disconnect removes that player. The remaining players stay in the lobby
 - One-client check: `./scripts/harness/run-check.sh`
 - Two-player session check: `./scripts/harness/run-session-check.sh`
 - Six-client roster check: `./scripts/harness/run-roster-check.sh`
+- Lobby check: `./scripts/harness/run-lobby-check.sh`
 
-Until this slice is implemented, the live loop remains that six-client session. Master proves connectivity. It does not yet assign sides or wait for ready-up.
+The live loop includes this lobby. The one-client, two-player, and six-client harnesses remain the connectivity checks.
 
 ## Scope
 
@@ -42,9 +47,14 @@ This slice covers:
 
 - A lobby on one dedicated C# server session
 - Up to three slots per side
-- Server assignment of conquer or protect
+- Server assignment of conquer or protect, randomly, only when a match is about to start
+- A player cannot change side
+- A player may clear ready until the match starts
 - A match start with at least 2 players
 - Even sides only
+- An odd player count may join and stays in the lobby
+- A match still cannot start with 1, 3, or 5 players
+- A seventh join is refused
 - No in-game bots
 - All connected players must ready up
 - A lobby disconnect before a live round removes that player, and the remaining players stay in the lobby
@@ -52,7 +62,6 @@ This slice covers:
 
 This slice does not cover:
 
-- Implementing the lobby in this docs change
 - Round timer, score, side swap, or return to lobby after a match
 - Combat, movement, camera, spawns, or the crystal objective
 - In-game bots
@@ -63,9 +72,9 @@ A legal match start is 1v1, 2v2, or 3v3. Those starts follow from 3v3, a minimum
 
 ## Lobby
 
-One running dedicated server process is one session. After join, the players in that session are in the lobby until a later match step takes over.
+One running dedicated server process is one session. After join, the players in that session are in the lobby until a match starts.
 
-The lobby is sized for 3v3. Conquer has up to three slots. Protect has up to three slots. Six joined humans is the full lobby.
+The lobby is sized for 3v3. Conquer has up to three slots. Protect has up to three slots. Six joined humans is the full lobby. A seventh concurrent join is refused.
 
 The session may still hold one joined client. A match may not start with one player. The minimum to start is 2 players.
 
@@ -81,19 +90,23 @@ When fewer than six players are in the lobby, the unused slots stay empty. The s
 
 A short-handed lobby may have one occupied slot on each side, two occupied slots on each side, or three occupied slots on each side. A 2v1 split is not a legal lobby for a match start.
 
+Until a match is about to start, joined players have no side. Slots fill only after that assignment.
+
 ## Server assigns conquer or protect
 
 The server assigns each lobby player to conquer or protect. A client does not choose its side.
 
 The assigned side is lobby state owned by the server. Clients may read that assignment. They may not set it.
 
-The method the server uses to split players across the two sides is open, as long as the server is the assigner and a legal match start has even sides.
+The server assigns sides randomly, and only when a match is about to start. A match is about to start when every connected player is ready, the connected count is at least 2, and that count is even. Until that moment, lobby players stay unassigned.
+
+A player cannot change side. After assignment, the side stays with that player for this lobby handoff. This slice does not swap sides.
 
 ## Minimum players and even sides
 
 A match may start with at least 2 players. Sides must stay even.
 
-For this lobby spec, that means:
+For this lobby slice, that means:
 
 - Two connected players may start. That is the 1v1 case.
 - Four connected players may start. That is the 2v2 case.
@@ -102,9 +115,15 @@ For this lobby spec, that means:
 - Three or five connected players may not start, because sides would be uneven.
 - The lobby does not create extra players to make the sides even.
 
-One, three, or five joined clients may still exist as lobby membership, including after a disconnect. Those counts stay in the lobby. They are not a match start.
+One, three, or five joined clients may still exist as lobby membership, including after a disconnect. Those counts may join. They stay in the lobby. They are not a match start.
 
-This slice records the even-side start check. Whether a join is refused while the current count is odd stays open. The session slice does not refuse those joins.
+The lobby does not refuse a join because the current count is odd.
+
+## Seventh join
+
+The lobby holds at most six joined clients.
+
+A seventh concurrent join is refused. The server replies with `error`. The six joined players stay in the lobby.
 
 ## No in-game bots
 
@@ -124,6 +143,8 @@ If any connected player has not readied, the lobby does not start a match. The p
 
 Ready-up is per connected player. The server records whether each connected player is ready. A client does not mark another player ready.
 
+A player may clear ready until the match starts. After the match starts, ready-up for that start is finished.
+
 After a lobby disconnect, the remaining connected players are the set that must ready up.
 
 ## Lobby disconnect before a live round
@@ -134,72 +155,87 @@ The disconnected player leaves lobby membership. The remaining connected players
 
 If that disconnect leaves fewer than 2 players, or leaves uneven sides, the remaining players stay in the lobby and a match does not start.
 
+If that disconnect leaves an even count of at least 2, and every remaining connected player is already ready, the match may start.
+
 This rule applies in the lobby, before a live round. A disconnect after the lobby has handed off to a later match step is left open here and belongs to a later spec.
 
 ## Protocol for this slice
 
 Keep the current TCP newline JSON framing. Later match code can extend `Antrax.Protocol`.
 
-This spec does not name new message types. The later implementation step may add messages so a joined client can ready up and so lobby state can be read. Those names are open until that step.
+| Direction | Type | Purpose |
+| --- | --- | --- |
+| Client → server | `ready` | Mark this joined player ready. Requires a prior join. |
+| Client → server | `unready` | Clear this joined player's ready flag until the match starts. Requires a prior join. |
+| Client → server | `lobby` | Ask for the current lobby view. Requires a prior join. |
+| Server → client | `lobby_state` | Reply with `phase` and the players currently in the lobby. |
 
-The server remains the source of side assignment, ready state, and match-start eligibility. A client must not be trusted to assign a side, to set another player's ready state, or to declare that a match may start.
+`lobby_state` carries `phase` (`lobby` or `started`) and a `players` array. Each entry has `playerId`, `name`, `ready`, and `side`. `side` is omitted until the server assigns conquer or protect at match start.
 
-`join`, `join_ack`, `ping`, `pong`, `session`, `session_state`, and `error` keep their current meaning. Existing harnesses must still succeed after this slice is implemented.
+A successful `ready` or `unready` replies with `lobby_state`.
+
+The server remains the source of side assignment, ready state, and match-start eligibility. A client must not be trusted to assign a side, to set another player's ready state, or to declare that a match may start. The server rejects a client-supplied `playerId`, `side`, `ready`, or `phase`.
+
+`join`, `join_ack`, `ping`, `pong`, `session`, `session_state`, and `error` keep their current meaning. `session_state` still lists each joined player's `playerId` and `name`. Existing harnesses still succeed.
 
 A client that has not joined does not take lobby actions. The server replies with `error`, using the same "join required" rule as ping.
 
+A seventh join receives `error` with `lobby is full`. That connection does not join.
+
 ## Compatibility with the current harness
 
-`./scripts/harness/run-check.sh` must still succeed after this slice is implemented.
+`./scripts/harness/run-check.sh` still succeeds.
 
 That check still means: one client connects, receives `join_ack`, completes ping/pong, and the run prints `HARNESS_CHECK_OK`.
 
-`./scripts/harness/run-session-check.sh` must still succeed after this slice is implemented.
+`./scripts/harness/run-session-check.sh` still succeeds.
 
 That check still means: the one-client check stays green, two headless clients join the same server at once, both receive different `playerId` values, both stay connected, both read the same session view, and one disconnect leaves the other client able to ping/pong. A passing run prints `HARNESS_SESSION_CHECK_OK`.
 
-`./scripts/harness/run-roster-check.sh` must still succeed after this slice is implemented.
+`./scripts/harness/run-roster-check.sh` still succeeds.
 
 That check still means: the one-client and two-player checks stay green, six headless clients join the same server at once, all six receive different `playerId` values, all six stay connected, all six read the same session view of those six players, and one disconnect leaves the other five connected. A passing run prints `HARNESS_ROSTER_CHECK_OK`.
 
-The implementation step may update harness scripts so those paths still prove the same rules. It must also extend the harness so lobby assignment, even-side start, ready-up, and lobby disconnect removal can be proved.
-
 The harness remains a development harness. It is not an in-game bot.
 
-## What the later implementation step must prove
+## What the harness proves
 
-The implementation step for this spec must prove all of the following with a headless harness, with no editor and no human at the machine:
+The headless harness proves all of the following, with no editor and no human at the machine:
 
 1. The existing one-client check still passes: connect, `join_ack`, ping/pong, `HARNESS_CHECK_OK`.
 2. The existing two-player session check still passes: two clients join one dedicated server, receive different `playerId` values, stay connected, read the same session view, and one disconnect leaves the other able to ping/pong. `HARNESS_SESSION_CHECK_OK`.
 3. The existing six-client roster check still passes: six clients join one dedicated server, receive six different `playerId` values, stay connected, read the same session view, and one disconnect leaves the other five able to ping/pong. `HARNESS_ROSTER_CHECK_OK`.
-4. The server assigns conquer or protect. Clients do not choose sides.
+4. The server assigns conquer or protect. Clients do not choose sides. Assignment happens only when a match is about to start.
 5. Each side has at most three slots. Empty slots stay empty. No bot fills a slot.
-6. A match may start with 2, 4, or 6 connected players when sides are even and every connected player has readied.
-7. A match does not start with 1 connected player, or with 3 or 5 connected players.
+6. A match may start with 2 connected players when sides are even and every connected player has readied.
+7. A match does not start with 1 connected player, or with 3 connected players.
 8. A match does not start while any connected player has not readied.
-9. A lobby disconnect before a live round removes that player. The remaining players stay in the lobby.
-10. Conventional Commits stay enforced, and the harness docs describe the new check. The .NET 10 SDK prerequisite stays visible.
+9. A player may clear ready until the match starts.
+10. An odd player count may join, ready, and stay in the lobby.
+11. A seventh join is refused. The six joined players stay in the lobby.
+12. A lobby disconnect before a live round removes that player. The remaining players stay in the lobby.
+13. Conventional Commits stay enforced, and the harness docs describe the new check. The .NET 10 SDK prerequisite stays visible.
 
 A passing even-side ready-up run, plus a lobby disconnect that leaves the remaining players in the lobby, is the proof that this lobby slice is done. Rounds, combat, and scoring stay for later steps.
+
+Run that proof with:
+
+```bash
+./scripts/harness/run-lobby-check.sh
+```
+
+A passing run prints `HARNESS_LOBBY_CHECK_OK`. The one-client check still prints `HARNESS_CHECK_OK`. The two-player session check still prints `HARNESS_SESSION_CHECK_OK`. The six-client roster check still prints `HARNESS_ROSTER_CHECK_OK`.
 
 ## Open details
 
 These are unstated. Do not treat them as settled rules in this slice:
 
-- How the server splits players across conquer and protect
-- When the server assigns a side
-- Whether a player may change side, or clear ready, after assignment or ready-up
-- Whether a lobby refuses a join while sides would be uneven
-- How the server treats a seventh concurrent join after six clients are already in the session
-- New protocol message names for ready-up and lobby state
 - Whether player ids are reused after a disconnect
 - Whether display names must be unique
 - An idle or heartbeat timeout
+- Whether a join is accepted after a match has started
 - A disconnect after a match has left the lobby, including during a live round
 - Round timer, score, side swap, spawns, combat, and the crystal objective
-
-The seventh-join case is still open. The session on master requires holding up to six clients. It does not specify a seventh-join product rule. This lobby spec does not invent one.
 
 ## Related pages
 
