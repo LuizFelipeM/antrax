@@ -94,6 +94,8 @@ The one-client and two-player commands remain:
 
 See [Session up to 3v3](session-up-to-3v3.md) for the connectivity rules this check proves. A seventh concurrent join stays unspecified.
 
+The lobby check is specified in [Lobby](lobby.md) and belongs to the later implementation step. That later check must keep this six-client roster check green, along with the one-client and two-player checks.
+
 ## Install tools only
 
 ```bash

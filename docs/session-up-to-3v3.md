@@ -10,7 +10,7 @@ Before any harness run of this slice, install a .NET 10 SDK. A `dotnet` runtime 
 
 ## Purpose
 
-The two-player session puts two clients on one dedicated server with unique player ids and a shared session view. A full first match is 3v3, which needs six humans in that same session. This slice sizes the session for that roster, keeps a two-client join working, and leaves lobby assignment for the next spec.
+The two-player session puts two clients on one dedicated server with unique player ids and a shared session view. A full first match is 3v3, which needs six humans in that same session. This slice sizes the session for that roster, keeps a two-client join working, and leaves lobby assignment for the next spec. See [Lobby](lobby.md).
 
 ## Current session
 
@@ -56,7 +56,7 @@ This slice does not cover:
 - Matchmaking, accounts, hosting, or public servers
 - Changing the server off C# or the client off the current Godot C# project
 
-A later match is 3v3. It may start short-handed with at least 2 players. Sides must stay even, so a legal later start is 1v1, 2v2, or 3v3. Those roster rules explain why this session must hold two, four, and six humans, and why empty slots stay empty. Side assignment, ready-up, and the even-side start check belong to the later lobby spec. They are not behavior this slice implements.
+A later match is 3v3. It may start short-handed with at least 2 players. Sides must stay even, so a legal later start is 1v1, 2v2, or 3v3. Those roster rules explain why this session must hold two, four, and six humans, and why empty slots stay empty. Side assignment, ready-up, and the even-side start check are specified in [Lobby](lobby.md). They are not behavior this slice implements.
 
 ## Session
 
@@ -79,7 +79,7 @@ For this session slice, that means:
 - Two joined clients remain a valid session. That is the 1v1 case.
 - Four joined clients are a valid session. That is the 2v2 case.
 - Six joined clients are a valid full 3v3 session.
-- One, three, or five joined clients may exist as session membership, including after a disconnect. Starting a match with an uneven count is a later lobby rule. This slice does not refuse those joins.
+- One, three, or five joined clients may exist as session membership, including after a disconnect. Starting a match with an uneven count is specified in [Lobby](lobby.md). This slice does not refuse those joins.
 - The session does not create extra players to complete a side.
 
 This slice does not assign conquer or protect, and it does not split the session into sides.
@@ -110,7 +110,7 @@ After the clients have joined, their TCP connections stay open.
 
 Each joined client can send `ping` and receive `pong` while the other clients remain joined. One client's ping/pong does not drop another client.
 
-If one client disconnects, every remaining client stays connected and can still complete ping/pong. That holds after a two-client session loses one player, and after a six-client session loses one player. Lobby disconnect rules belong to a later spec. This slice only requires that one drop does not take the other players down.
+If one client disconnects, every remaining client stays connected and can still complete ping/pong. That holds after a two-client session loses one player, and after a six-client session loses one player. Lobby disconnect rules are specified in [Lobby](lobby.md). This slice only requires that one drop does not take the other players down.
 
 The server does not need an idle timeout for this slice. A connection stays in the session until that connection closes or the server stops.
 
@@ -194,7 +194,7 @@ The headless harness proves all of the following, with no editor and no human at
 8. The session view lists only joined clients. No bot player is added to fill empty slots toward 3v3.
 9. Conventional Commits stay enforced, and the harness docs describe the new check. The .NET 10 SDK prerequisite stays visible.
 
-A passing two-client run plus a passing six-client run is the proof that this session slice is done. Lobby, combat, and rounds stay for later steps.
+A passing two-client run plus a passing six-client run is the proof that this session slice is done. Lobby rules are specified in [Lobby](lobby.md). Combat and rounds stay for later steps.
 
 Run that proof with:
 
@@ -213,12 +213,12 @@ These are unstated. Do not treat them as settled rules in this slice:
 - An idle or heartbeat timeout
 - How the server treats a seventh concurrent join after six clients are already in the session
 - Whether a later lobby refuses a join while sides would be uneven
-- Any lobby slot, side assignment, ready-up, or match-start rule
 
-The seventh-join case is open because this slice only requires the session to hold up to six clients. This implementation does not invent a seventh-join product rule. Lobby rules are specified after this session step.
+The seventh-join case is open because this slice only requires the session to hold up to six clients. This implementation does not invent a seventh-join product rule. Lobby slot, side assignment, ready-up, even-side start, and lobby disconnect rules are specified in [Lobby](lobby.md). That lobby spec still leaves the seventh-join case and an uneven-count join refusal open.
 
 ## Related pages
 
+- [Lobby](lobby.md)
 - [Two-player session](two-player-session.md)
 - [Game concept](game-concept.md)
 - [Architecture](architecture.md)
