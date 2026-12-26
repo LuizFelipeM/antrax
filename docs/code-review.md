@@ -32,43 +32,59 @@ No paid analysis service is used. The tools come with the .NET 10 SDK.
 
 | Piece | Path | Role |
 | --- | --- | --- |
-| Skill | `.cursor/skills/code-review/SKILL.md` | Runs the review and returns rubric scores |
-| Agent | `.cursor/agents/code-review.md` | Delegated reviewer that follows that skill |
-| Rule | `.cursor/rules/pre-pr-review.mdc` | Forces the loop before a pull request is opened or updated, and requires the last review results in the pull request description |
+| Skill | `.cursor/skills/code-review/SKILL.md` | Defines the gates, the code rubric, the citation rule, and the pass bar |
+| Agent | `.cursor/agents/code-review.md` | The only reviewer that may score the change |
+| Rule | `.cursor/rules/pre-pr-review.mdc` | Forces the `code-review` agent to run before a pull request is opened or updated, and requires the last review results in the pull request description |
 
-The skill is the source of the rubric and the pass bar. The agent must follow the skill. The rule tells every agent to run that loop, to withhold the pull request until the bar is met, and to put the last review run into the pull request description.
+The author of the change must not score their own work. The skill is the source of the rubric and the pass bar. The agent must follow the skill. The rule tells every agent to withhold the pull request until the bar is met, and to put the last review run into the pull request description.
+
+## Gates
+
+Analysis, harness, docs, scope, and commits are pass or fail. They are not scored from 1 to 5.
+
+| Gate | Pass means |
+| --- | --- |
+| `analysis` | `./scripts/analysis/run-analysis.sh` prints `ANALYSIS_OK` |
+| `harness` | Both harness checks print their success lines |
+| `docs` | Wiki-ready docs match the change, including the .NET 10 SDK prerequisite |
+| `scope` | The change stays inside the requested task |
+| `commits` | Conventional Commits hold, and the hook still rejects a bad message |
+
+A failed gate is a critical finding.
 
 ## Pass bar
 
 A change may go to a pull request only when:
 
+- Every gate is `PASS`
 - There are no critical findings
-- Every rubric criterion scores at least 4 out of 5
+- Every code criterion scores at least 4 out of 5
+- Every score has the required citation
 
-A score of 1 or 2, or any critical finding, is far from good enough and must be fixed before the pull request opens. A score of 3 also fails the bar. Repeat until the review prints `REVIEW_PASS`.
+A score of 1 or 2, or any critical finding, is far from good enough and must be fixed before the pull request opens. A score of 3 also fails the bar. A missing citation caps that criterion at 4 and fails the pass bar. Repeat until the `code-review` agent prints `REVIEW_PASS`.
 
-## Rubric
+## Code rubric
 
-Each criterion is scored from 1 to 5:
+Each criterion is scored from 1 to 5. The skill writes the meaning of every score. A vague `correctness` score is not used.
 
 | Id | Criterion |
 | --- | --- |
-| `correctness` | The change does what it claims |
-| `static_analysis` | Analysis passes and C# stays consistent with the analyzers and `dotnet format` |
-| `verification` | Harness checks still pass when needed, and the change can be proved |
-| `security` | No secrets or unsafe trust beyond the current protocol |
-| `docs` | Wiki-ready docs match the change, including the .NET 10 SDK prerequisite |
-| `scope` | The change stays inside the requested task |
-| `commits` | Conventional Commits hold, and the hook still rejects a bad message |
+| `behavior` | Behavior against the claimed contract |
+| `error_paths` | Error paths and invalid input |
+| `state_concurrency` | State and concurrency |
+| `trust_boundary` | Protocol trust boundaries |
+| `failing_test` | Tests that would fail if the bug existed |
+
+A score of 5 requires a cited file and line, a check output, or an explicit statement that the diff has no code for that criterion. Every other score also needs a citation. A missing citation caps the score at 4 and fails the pass bar.
 
 ## Pre-PR loop
 
 1. Finish the change on the working branch.
-2. Run the `code-review` skill, or ask the `code-review` agent to run it.
-3. Read `logs/review/latest.md` and the scores in the review reply.
-4. If the result is `REVIEW_FAIL`, fix every critical finding and every criterion below 4, then run the loop again.
+2. Ask the `code-review` agent to run the review. Do not score the change as the author.
+3. Read `logs/review/latest.md` and the scores, evidence, and findings in the review reply.
+4. If the result is `REVIEW_FAIL`, fix every critical finding, every failed gate, every missing citation, and every criterion below 4, then run the loop again.
 5. Open or update the pull request only after `REVIEW_PASS`.
-6. Put the last agent review run in the pull request description. This is required. The description must include every rubric score from that run, every critical finding or an explicit statement that there were none, and `REVIEW_PASS` or `REVIEW_FAIL`.
+6. Put the last `code-review` agent run in the pull request description. This is required. The description must include every rubric score from that run, the cited evidence for every score, every critical finding or an explicit statement that there were none, and `REVIEW_PASS` or `REVIEW_FAIL`.
 
 Do not merge from this loop.
 

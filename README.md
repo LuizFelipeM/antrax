@@ -24,6 +24,6 @@ Before running the harness, install a .NET 10 SDK. A `dotnet` runtime alone is n
 
 `run-session-check.sh` keeps that one-client check green, then runs two headless clients against one dedicated server. Logs land in `logs/harness/`.
 
-Before opening or updating a pull request, run the review loop in [docs/code-review.md](docs/code-review.md) and put the last review run results in the pull request description.
+Before opening or updating a pull request, have the `code-review` agent run the review loop in [docs/code-review.md](docs/code-review.md) and put the last review run results in the pull request description.
 
 Details: [docs/harness.md](docs/harness.md), [docs/code-review.md](docs/code-review.md), and [docs/commits.md](docs/commits.md).

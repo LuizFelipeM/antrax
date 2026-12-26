@@ -1,22 +1,24 @@
 ---
-description: Require the Antrax code review loop before opening or updating a pull request, and require the last review results in the PR description
+description: Require the code-review agent, not the author, to run the review loop before opening or updating a pull request, and require the last review results in the PR description
 alwaysApply: true
 ---
 
 Before opening a pull request, or before pushing commits that update an existing pull request:
 
-1. Run the `code-review` skill, or delegate that review to the `code-review` agent.
-2. Read the rubric scores and findings.
-3. Proceed only when there are no critical findings and every rubric criterion scores at least 4 out of 5.
+1. Delegate the review to the `code-review` agent. The author of the change must not score the change.
+2. Read the gate results, the rubric scores, the cited evidence, and the findings.
+3. Proceed only when every gate is `PASS`, there are no critical findings, every code criterion scores at least 4 out of 5, and every score has the required citation.
 4. If any finding is critical, or any criterion scores 1 or 2, treat that as far from good enough. Fix it, then run the review loop again.
-5. If any criterion scores 3, the bar is still unmet. Fix it and rerun.
-6. Repeat until the review prints `REVIEW_PASS`.
+5. If any criterion scores 3, any gate fails, or any citation is missing, the bar is still unmet. Fix it and rerun. A missing citation caps that score at 4 and fails the pass bar.
+6. Repeat until the `code-review` agent prints `REVIEW_PASS`.
 
-When opening a pull request, or when updating an existing pull request description after a new review run, the description must include the results of the last agent review run. That block is required. It must include:
+When opening a pull request, or when updating an existing pull request description after a new review run, the description must include the results of the last `code-review` agent run. That block is required. It must include:
 
 - every rubric criterion and its score from that last run
+- the cited evidence for every score
 - every critical finding from that last run, or an explicit statement that there were none
 - the pass or fail result from that last run (`REVIEW_PASS` or `REVIEW_FAIL`)
 
 Do not open or update the pull request while the latest review is `REVIEW_FAIL`.
 Do not open or update the pull request with a description that omits the last review run results.
+Do not treat an author self-review as the last review run.
