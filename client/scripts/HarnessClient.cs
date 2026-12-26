@@ -23,6 +23,11 @@ public partial class HarnessClient : Node
                 await RunRosterClientAsync();
                 GD.Print("HARNESS_ROSTER_OK");
             }
+            else if (string.Equals(mode, "lobby", StringComparison.OrdinalIgnoreCase))
+            {
+                await HarnessLobbyClient.RunAsync();
+                GD.Print("HARNESS_LOBBY_OK");
+            }
             else
             {
                 await RunRoundTripAsync();

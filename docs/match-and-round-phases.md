@@ -4,7 +4,7 @@
 
 This page specifies the server-authoritative phase machine for Antrax. It does not implement the phases.
 
-The settled phases are lobby, match start, round live, round end, intermission, match end, and return to lobby. A live round lasts 180 seconds. Protect wins if that timer expires. A round also ends on the crystal objective or on full elimination. Claim method, health, and damage stay open. A disconnect during a live round continues the round short-handed. Sides swap after 2 rounds. Spawns follow the new role after the swap. Dead players stay dead until the round ends. The match is first to 3 round wins. After a match starts, a late joiner is accepted while fewer than six players are connected, assigned a side immediately, and cannot play until the next round. A seventh concurrent join is refused.
+The settled phases are lobby, match start, round live, round end, intermission, match end, and return to lobby. A live round lasts 180 seconds. Protect wins if that timer expires. A round also ends on the crystal objective or on full elimination. Claim method, health, and damage stay open. A disconnect during a live round continues the round short-handed. Sides swap after 2 rounds. Spawns follow the new role after the swap. Dead players stay dead until the round ends. The match is first to 3 round wins. After a match starts, a late joiner is accepted while fewer than six players are connected, assigned a side immediately, fills the smaller side or either open side on a tie, and cannot play until the next round. A seventh concurrent join is refused.
 
 Before any later harness run of this slice, install a .NET 10 SDK. A `dotnet` runtime alone is not enough, because `global.json` requires SDK 10.0.100. Godot .NET is required to run the client.
 
@@ -29,13 +29,13 @@ Read this against the six-client session and the lobby spec already on master. S
 - A two-client join still works
 - `session_state` lists each joined player's `playerId` and `name`
 - Empty slots stay empty. The session view does not list bots
-- Master does not yet refuse a seventh concurrent join. The settled rule on this page is that a seventh concurrent join is refused
-- Lobby start is specified in [Lobby](lobby.md). It is not implemented on master yet
+- A seventh concurrent join is refused. See [Lobby](lobby.md)
+- Lobby start is recorded in [Lobby](lobby.md)
 - One-client check: `./scripts/harness/run-check.sh`
 - Two-player session check: `./scripts/harness/run-session-check.sh`
 - Six-client roster check: `./scripts/harness/run-roster-check.sh`
 
-Until this slice is implemented, the live loop remains that six-client session. Master proves connectivity. The lobby and these phases are specified. They are not built yet.
+Until this slice is implemented, the live loop remains the lobby. The lobby is built. These phases are specified. They are not built yet.
 
 ## Scope
 
@@ -51,7 +51,7 @@ This slice covers:
 - Spawns follow the new role after the swap
 - Dead players stay dead until the round ends
 - The match is first to 3 round wins
-- A late joiner is accepted after the match starts while fewer than six players are connected, assigned a side immediately, and cannot play until the next round
+- A late joiner is accepted after the match starts while fewer than six players are connected, assigned a side immediately, fills the smaller side or either open side on a tie, and cannot play until the next round
 - A seventh concurrent join is refused
 - After match end, players return to the lobby
 - The existing one-client, two-player, and six-client harnesses remaining green
@@ -206,7 +206,7 @@ After a match starts, a new join is accepted while fewer than six players are co
 
 The late joiner is in the match and has a side. During the current live round, that player does not play. When the next round goes live, that player may play on the assigned side.
 
-The server chooses the side. A client does not choose it. How the server picks conquer or protect for a late joiner is open, as long as the assignment happens immediately.
+The server chooses the side. A client does not choose it. The late join goes to the side with fewer players. Only on a tie does the server pick randomly among sides that still have an open slot. Each side still has at most three slots. A 1v1 match plus one late join becomes 2v1 on the smaller side. That 2v1 is correct. See [Lobby](lobby.md).
 
 The session is sized for up to six clients. A seventh concurrent join is refused. That refusal applies in the lobby and after a match has started. The six connected players stay in the session. The refused client does not join, does not receive a side, and does not enter the match.
 
@@ -306,7 +306,7 @@ The implementation step for this spec must prove all of the following with a hea
 8. After 2 rounds, sides swap. Spawns for the next round follow the new role.
 9. A dead player stays dead until the round ends.
 10. The match ends when one team reaches 3 round wins. Players then return to the lobby.
-11. After a match starts, a late joiner is accepted while fewer than six players are connected, assigned a side immediately, and cannot play until the next round.
+11. After a match starts, a late joiner is accepted while fewer than six players are connected, assigned a side immediately, fills the smaller side or either open side on a tie, and cannot play until the next round.
 12. A seventh concurrent join is refused. The six connected players stay in the session.
 13. Conventional Commits stay enforced, and the harness docs describe the new check. The .NET 10 SDK prerequisite stays visible.
 
@@ -321,8 +321,6 @@ These are unstated. Do not treat them as settled rules in this slice:
 - How long match start lasts before the first live round
 - How long intermission lasts
 - Whether players may move, fight, or ready during match start, round end, intermission, or match end
-- How the server picks conquer or protect for a late joiner
-- Whether a late join is refused when sides would become uneven
 - A disconnect during match start, round end, intermission, match end, or return to lobby
 - Which round-end event wins if two settled end events happen at the same moment
 - New protocol message names for phase, timer, sides, and score
@@ -331,7 +329,7 @@ These are unstated. Do not treat them as settled rules in this slice:
 - An idle or heartbeat timeout
 - Exact spawn points, movement, camera, and the combat kit
 
-Claim method, health, damage, intermission length, and how the server picks the late joiner's side are open on purpose. Later specs must ask for those details before implementation. They do not change the 180-second timer, the protect win on timer expiry, the seventh-join refusal, or the phase list on this page.
+Claim method, health, damage, and intermission length are open on purpose. Later specs must ask for those details before implementation. They do not change the 180-second timer, the protect win on timer expiry, the seventh-join refusal, the smaller-side late join, or the phase list on this page.
 
 A seventh concurrent join is refused. That rule is settled.
 

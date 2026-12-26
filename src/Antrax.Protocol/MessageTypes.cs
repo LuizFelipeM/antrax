@@ -8,5 +8,9 @@ public static class MessageTypes
     public const string Pong = "pong";
     public const string Session = "session";
     public const string SessionState = "session_state";
+    public const string Ready = "ready";
+    public const string Unready = "unready";
+    public const string Lobby = "lobby";
+    public const string LobbyState = "lobby_state";
     public const string Error = "error";
 }
