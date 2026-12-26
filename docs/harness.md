@@ -110,9 +110,12 @@ That command:
 4. Starts one dedicated server
 5. Launches two headless Godot clients, proves sides stay unassigned, rejects a client-chosen side, proves ready-up and clear ready, then requires an even-side 1v1 start with server-assigned conquer and protect
 6. Starts a new server, joins three clients, has them all ready, and requires them to stay in the lobby
-7. Starts a new server, joins six clients, and requires a seventh join to be refused while those six stay in the lobby
-8. Starts a new server, joins two clients, disconnects one, and requires the remaining client to stay in the lobby
-9. Stops the server
+7. Starts a new server, joins five clients, has them all ready, and requires them to stay in the lobby
+8. Starts a new server, joins four clients, has them all ready, and requires an even-side 2v2 start
+9. Starts a new server, joins six clients, has them all ready, and requires an even-side 3v3 start
+10. Starts a new server, joins six clients, and requires a seventh join to be refused while those six stay in the lobby
+11. Starts a new server, joins two clients, disconnects one, and requires the remaining client to stay in the lobby
+12. Stops the server
 
 A passing run prints `HARNESS_LOBBY_CHECK_OK` and exits `0`.
 
@@ -186,7 +189,10 @@ Harness logs go to `logs/harness/`:
 | `logs/harness/client-roster-1.log` … `client-roster-6.log` | Headless Godot clients for the six-client roster check |
 | `logs/harness/client-lobby-a.log` | Headless Godot lobby client A for even-side start |
 | `logs/harness/client-lobby-b.log` | Headless Godot lobby client B for even-side start |
-| `logs/harness/client-lobby-odd-1.log` … `client-lobby-odd-3.log` | Headless Godot clients for the odd-count stay |
+| `logs/harness/client-lobby-odd-1.log` … `client-lobby-odd-3.log` | Headless Godot clients for the three-player stay |
+| `logs/harness/client-lobby-odd5-1.log` … `client-lobby-odd5-5.log` | Headless Godot clients for the five-player stay |
+| `logs/harness/client-lobby-quad-1.log` … `client-lobby-quad-4.log` | Headless Godot clients for the 2v2 start |
+| `logs/harness/client-lobby-hex-1.log` … `client-lobby-hex-6.log` | Headless Godot clients for the 3v3 start |
 | `logs/harness/client-lobby-cap-1.log` … `client-lobby-cap-7.log` | Headless Godot clients for the seventh-join refusal |
 | `logs/harness/client-lobby-drop-a.log` | Headless Godot lobby client that disconnects |
 | `logs/harness/client-lobby-drop-b.log` | Headless Godot lobby client that stays after the disconnect |
@@ -205,7 +211,7 @@ Harness logs go to `logs/harness/`:
 | `ANTRAX_TOOLS_DIR` | `~/.local` | Where `ensure-tools.sh` installs Godot |
 | `ANTRAX_CLIENT_NAME` | `harness-client` | Join name. The session check sets `harness-client-a` and `harness-client-b`. The roster check sets `harness-client-1` through `harness-client-6`. The lobby check sets names such as `harness-lobby-a` |
 | `ANTRAX_HARNESS_MODE` | unset | Set to `session` for the two-player path, `roster` for the six-client path, or `lobby` for the lobby path |
-| `ANTRAX_HARNESS_ROLE` | unset | `a` or `b` when `ANTRAX_HARNESS_MODE=session`; `1` through `6` when `ANTRAX_HARNESS_MODE=roster`; lobby roles such as `start-a`, `odd-1`, `cap-7`, or `drop-b` when `ANTRAX_HARNESS_MODE=lobby` |
+| `ANTRAX_HARNESS_ROLE` | unset | `a` or `b` when `ANTRAX_HARNESS_MODE=session`; `1` through `6` when `ANTRAX_HARNESS_MODE=roster`; lobby roles such as `start-a`, `odd-1`, `odd5-1`, `quad-1`, `hex-1`, `cap-7`, or `drop-b` when `ANTRAX_HARNESS_MODE=lobby` |
 | `ANTRAX_RENDEZVOUS_DIR` | unset | Directory the session, roster, or lobby clients use to wait for each other |
 
 ## Failure checks
@@ -250,7 +256,10 @@ The lobby check also fails if:
 - A client can choose a side
 - Ready-up or clear ready does not update lobby state
 - Two ready players do not start an even 1v1 with one conquer and one protect
+- Four ready players do not start an even 2v2 with two conquer and two protect
+- Six ready players do not start an even 3v3 with three conquer and three protect
 - Three ready players start a match or leave the lobby
+- Five ready players start a match or leave the lobby
 - A seventh join succeeds, or the six joined players leave the lobby
 - A lobby disconnect drops the remaining player or leaves the disconnected player in the lobby
 

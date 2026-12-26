@@ -207,8 +207,8 @@ The headless harness proves all of the following, with no editor and no human at
 3. The existing six-client roster check still passes: six clients join one dedicated server, receive six different `playerId` values, stay connected, read the same session view, and one disconnect leaves the other five able to ping/pong. `HARNESS_ROSTER_CHECK_OK`.
 4. The server assigns conquer or protect. Clients do not choose sides. Assignment happens only when a match is about to start.
 5. Each side has at most three slots. Empty slots stay empty. No bot fills a slot.
-6. A match may start with 2 connected players when sides are even and every connected player has readied.
-7. A match does not start with 1 connected player, or with 3 connected players.
+6. A match may start with 2, 4, or 6 connected players when sides are even and every connected player has readied.
+7. A match does not start with 1 connected player, or with 3 or 5 connected players.
 8. A match does not start while any connected player has not readied.
 9. A player may clear ready until the match starts.
 10. An odd player count may join, ready, and stay in the lobby.
