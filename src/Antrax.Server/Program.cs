@@ -79,6 +79,12 @@ static async Task HandleClientAsync(TcpClient client, int playerId, GameSession 
             switch (message.Type)
             {
                 case MessageTypes.Join:
+                    if (message.PlayerId is not null)
+                    {
+                        await SendErrorAsync(channel, "client cannot choose playerId", cancellationToken).ConfigureAwait(false);
+                        break;
+                    }
+
                     var name = message.Name ?? "";
                     joined = true;
                     session.AddOrUpdate(playerId, name);
@@ -91,7 +97,7 @@ static async Task HandleClientAsync(TcpClient client, int playerId, GameSession 
                             Name = message.Name,
                         },
                         cancellationToken).ConfigureAwait(false);
-                    Console.WriteLine($"JOIN_ACK playerId={playerId} name={name}");
+                    Console.WriteLine($"JOIN_ACK playerId={playerId} name={name} count={session.Count}");
                     Console.Out.Flush();
                     break;
 
@@ -99,6 +105,12 @@ static async Task HandleClientAsync(TcpClient client, int playerId, GameSession 
                     if (!joined)
                     {
                         await SendJoinRequiredAsync(channel, "ping", cancellationToken).ConfigureAwait(false);
+                        break;
+                    }
+
+                    if (message.PlayerId is not null)
+                    {
+                        await SendErrorAsync(channel, "client cannot choose playerId", cancellationToken).ConfigureAwait(false);
                         break;
                     }
 
@@ -121,6 +133,12 @@ static async Task HandleClientAsync(TcpClient client, int playerId, GameSession 
                         break;
                     }
 
+                    if (message.Players is not null || message.PlayerId is not null)
+                    {
+                        await SendErrorAsync(channel, "client cannot set session membership", cancellationToken).ConfigureAwait(false);
+                        break;
+                    }
+
                     var players = session.Snapshot();
                     await channel.SendAsync(
                         new ProtocolMessage
@@ -134,13 +152,7 @@ static async Task HandleClientAsync(TcpClient client, int playerId, GameSession 
                     break;
 
                 default:
-                    await channel.SendAsync(
-                        new ProtocolMessage
-                        {
-                            Type = MessageTypes.Error,
-                            Error = $"unknown type '{message.Type}'",
-                        },
-                        cancellationToken).ConfigureAwait(false);
+                    await SendErrorAsync(channel, $"unknown type '{message.Type}'", cancellationToken).ConfigureAwait(false);
                     break;
             }
         }
@@ -163,7 +175,7 @@ static async Task HandleClientAsync(TcpClient client, int playerId, GameSession 
         if (joined)
         {
             session.Remove(playerId);
-            Console.WriteLine($"SESSION_LEAVE playerId={playerId}");
+            Console.WriteLine($"SESSION_LEAVE playerId={playerId} count={session.Count}");
             Console.Out.Flush();
         }
     }
@@ -171,11 +183,16 @@ static async Task HandleClientAsync(TcpClient client, int playerId, GameSession 
 
 static Task SendJoinRequiredAsync(LineChannel channel, string action, CancellationToken cancellationToken)
 {
+    return SendErrorAsync(channel, $"join required before {action}", cancellationToken);
+}
+
+static Task SendErrorAsync(LineChannel channel, string error, CancellationToken cancellationToken)
+{
     return channel.SendAsync(
         new ProtocolMessage
         {
             Type = MessageTypes.Error,
-            Error = $"join required before {action}",
+            Error = error,
         },
         cancellationToken);
 }

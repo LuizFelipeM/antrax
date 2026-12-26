@@ -41,9 +41,9 @@ Messages are one JSON object per line.
 
 This is a development protocol, not the final match protocol. Later match code can extend the same shared library.
 
-One running dedicated server is one session. After a successful join, the player is in that session until the connection closes. `session_state` lists each joined player's `playerId` and `name`. Two clients can stay connected at once and read the same membership. See [Two-player session](two-player-session.md).
+One running dedicated server is one session. After a successful join, the player is in that session until the connection closes. `session_state` lists each joined player's `playerId` and `name`. Six clients can stay connected at once and read the same membership. A two-client join still works. Empty slots stay empty. See [Two-player session](two-player-session.md) and [Session up to 3v3](session-up-to-3v3.md). How the server treats a seventh concurrent join stays unspecified.
 
-The next connectivity slice is specified in [Session up to 3v3](session-up-to-3v3.md). That spec sizes the session for up to six joined clients, keeps a two-client join working, and leaves empty slots empty. It is not implemented on master yet. Lobby, combat, and rounds are still later slices.
+Lobby, combat, and rounds are still later slices.
 
 ## Why the server is not a Godot process
 

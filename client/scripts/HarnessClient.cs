@@ -18,6 +18,11 @@ public partial class HarnessClient : Node
                 await RunSessionClientAsync();
                 GD.Print("HARNESS_SESSION_OK");
             }
+            else if (string.Equals(mode, "roster", StringComparison.OrdinalIgnoreCase))
+            {
+                await RunRosterClientAsync();
+                GD.Print("HARNESS_ROSTER_OK");
+            }
             else
             {
                 await RunRoundTripAsync();
@@ -76,7 +81,7 @@ public partial class HarnessClient : Node
         var joinAck = await JoinAsync(channel, name, timeout.Token);
         var playerId = joinAck.PlayerId!.Value;
         GD.Print($"CLIENT_JOIN_ACK playerId={playerId} name={name}");
-        await File.WriteAllTextAsync(JoinedPath(rendezvous, role), $"playerId={playerId}\nname={name}\n", timeout.Token);
+        await WriteRendezvousFileAsync(JoinedPath(rendezvous, role), $"playerId={playerId}\nname={name}\n", timeout.Token);
 
         var peerRole = role == "a" ? "b" : "a";
         await WaitForFileAsync(JoinedPath(rendezvous, peerRole), timeout.Token);
@@ -93,7 +98,7 @@ public partial class HarnessClient : Node
         await PingAsync(channel, firstPingId, timeout.Token);
         GD.Print($"CLIENT_PONG id={firstPingId} playerId={playerId}");
 
-        await File.WriteAllTextAsync(Path.Combine(rendezvous, $"{role}.pinged"), firstPingId, timeout.Token);
+        await WriteRendezvousFileAsync(Path.Combine(rendezvous, $"{role}.pinged"), firstPingId, timeout.Token);
         await WaitForFileAsync(Path.Combine(rendezvous, $"{peerRole}.pinged"), timeout.Token);
 
         var expected = new Dictionary<int, string>
@@ -104,7 +109,7 @@ public partial class HarnessClient : Node
         var sessionPlayers = await RequestSessionAsync(channel, timeout.Token);
         AssertSessionPlayers(sessionPlayers, expected);
         GD.Print($"CLIENT_SESSION_STATE count={sessionPlayers.Count} playerIds={string.Join(",", sessionPlayers.Select(player => player.PlayerId))}");
-        await File.WriteAllTextAsync(Path.Combine(rendezvous, $"{role}.session"), "ok", timeout.Token);
+        await WriteRendezvousFileAsync(Path.Combine(rendezvous, $"{role}.session"), "ok", timeout.Token);
         await WaitForFileAsync(Path.Combine(rendezvous, $"{peerRole}.session"), timeout.Token);
 
         if (role == "a")
@@ -125,6 +130,78 @@ public partial class HarnessClient : Node
             remaining,
             new Dictionary<int, string> { [selfJoin.PlayerId] = selfJoin.Name });
         GD.Print($"CLIENT_SESSION_STATE_AFTER_LEAVE count={remaining.Count} playerId={selfJoin.PlayerId}");
+    }
+
+    private static async Task RunRosterClientAsync()
+    {
+        var role = ReadRequiredEnv("ANTRAX_HARNESS_ROLE");
+        if (!int.TryParse(role, NumberStyles.Integer, CultureInfo.InvariantCulture, out var slot) || slot is < 1 or > ProtocolDefaults.FullRosterSize)
+        {
+            throw new InvalidOperationException(
+                $"ANTRAX_HARNESS_ROLE must be 1..{ProtocolDefaults.FullRosterSize} for the roster harness, got '{role}'");
+        }
+
+        var rendezvous = ReadRequiredEnv("ANTRAX_RENDEZVOUS_DIR");
+        Directory.CreateDirectory(rendezvous);
+
+        var host = System.Environment.GetEnvironmentVariable("ANTRAX_HOST") ?? ProtocolDefaults.Host;
+        var port = ReadPort();
+        var name = ReadClientName($"harness-client-{slot}");
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(90));
+
+        GD.Print($"CLIENT_CONNECT host={host} port={port} role={role} name={name}");
+        using var channel = await LineChannel.ConnectAsync(host, port, timeout.Token);
+
+        var joinAck = await JoinAsync(channel, name, timeout.Token);
+        var playerId = joinAck.PlayerId!.Value;
+        GD.Print($"CLIENT_JOIN_ACK playerId={playerId} name={name}");
+        await WriteRendezvousFileAsync(JoinedPath(rendezvous, role), $"playerId={playerId}\nname={name}\n", timeout.Token);
+
+        var roster = await WaitForRosterJoinsAsync(rendezvous, timeout.Token);
+        AssertUniquePlayerIds(roster);
+        var selfJoin = roster[role];
+        GD.Print($"CLIENT_ROSTER_JOINED count={roster.Count} playerId={selfJoin.PlayerId}");
+
+        var firstPingId = $"harness-{role}-1";
+        await PingAsync(channel, firstPingId, timeout.Token);
+        GD.Print($"CLIENT_PONG id={firstPingId} playerId={playerId}");
+
+        await WriteRendezvousFileAsync(Path.Combine(rendezvous, $"{role}.pinged"), firstPingId, timeout.Token);
+        await WaitForRosterMarkersAsync(rendezvous, "pinged", timeout.Token);
+
+        var expected = roster.ToDictionary(pair => pair.Value.PlayerId, pair => pair.Value.Name);
+        var sessionPlayers = await RequestSessionAsync(channel, timeout.Token);
+        AssertSessionPlayers(sessionPlayers, expected);
+        GD.Print($"CLIENT_SESSION_STATE count={sessionPlayers.Count} playerIds={string.Join(",", sessionPlayers.Select(player => player.PlayerId))}");
+        await WriteRendezvousFileAsync(Path.Combine(rendezvous, $"{role}.session"), "ok", timeout.Token);
+        await WaitForRosterMarkersAsync(rendezvous, "session", timeout.Token);
+
+        const string leaveRole = "1";
+        if (role == leaveRole)
+        {
+            GD.Print("CLIENT_DISCONNECT role=1");
+            return;
+        }
+
+        await WaitForFileAsync(Path.Combine(rendezvous, $"{leaveRole}.left"), timeout.Token);
+        var goneId = roster[leaveRole].PlayerId;
+        await WaitUntilRosterHasPlayersAsync(channel, selfJoin.PlayerId, goneId, ProtocolDefaults.FullRosterSize - 1, timeout.Token);
+
+        var secondPingId = $"harness-{role}-2";
+        await PingAsync(channel, secondPingId, timeout.Token);
+        GD.Print($"CLIENT_PONG id={secondPingId} playerId={playerId}");
+
+        expected.Remove(goneId);
+        var remaining = await RequestSessionAsync(channel, timeout.Token);
+        AssertSessionPlayers(remaining, expected);
+        GD.Print($"CLIENT_SESSION_STATE_AFTER_LEAVE count={remaining.Count} playerId={selfJoin.PlayerId}");
+        await WriteRendezvousFileAsync(Path.Combine(rendezvous, $"{role}.left-check"), "ok", timeout.Token);
+        for (var remainSlot = 2; remainSlot <= ProtocolDefaults.FullRosterSize; remainSlot++)
+        {
+            await WaitForFileAsync(
+                Path.Combine(rendezvous, $"{remainSlot.ToString(CultureInfo.InvariantCulture)}.left-check"),
+                timeout.Token);
+        }
     }
 
     private static async Task<ProtocolMessage> JoinAsync(LineChannel channel, string name, CancellationToken cancellationToken)
@@ -187,17 +264,67 @@ public partial class HarnessClient : Node
         int goneId,
         CancellationToken cancellationToken)
     {
+        await WaitUntilRosterHasPlayersAsync(channel, selfId, goneId, 1, cancellationToken);
+    }
+
+    private static async Task WaitUntilRosterHasPlayersAsync(
+        LineChannel channel,
+        int selfId,
+        int goneId,
+        int expectedCount,
+        CancellationToken cancellationToken)
+    {
         while (true)
         {
             cancellationToken.ThrowIfCancellationRequested();
             var players = await RequestSessionAsync(channel, cancellationToken);
             var ids = players.Select(player => player.PlayerId).ToHashSet();
-            if (ids.Contains(selfId) && !ids.Contains(goneId) && ids.Count == 1)
+            if (ids.Contains(selfId) && !ids.Contains(goneId) && ids.Count == expectedCount)
             {
                 return;
             }
 
             await Task.Delay(50, cancellationToken);
+        }
+    }
+
+    private static async Task<Dictionary<string, (int PlayerId, string Name)>> WaitForRosterJoinsAsync(
+        string rendezvous,
+        CancellationToken cancellationToken)
+    {
+        var roster = new Dictionary<string, (int PlayerId, string Name)>(StringComparer.Ordinal);
+        for (var slot = 1; slot <= ProtocolDefaults.FullRosterSize; slot++)
+        {
+            var role = slot.ToString(CultureInfo.InvariantCulture);
+            var path = JoinedPath(rendezvous, role);
+            await WaitForFileAsync(path, cancellationToken);
+            roster[role] = ReadJoinedFile(path);
+        }
+
+        return roster;
+    }
+
+    private static async Task WaitForRosterMarkersAsync(
+        string rendezvous,
+        string marker,
+        CancellationToken cancellationToken)
+    {
+        for (var slot = 1; slot <= ProtocolDefaults.FullRosterSize; slot++)
+        {
+            await WaitForFileAsync(Path.Combine(rendezvous, $"{slot}.{marker}"), cancellationToken);
+        }
+    }
+
+    private static void AssertUniquePlayerIds(Dictionary<string, (int PlayerId, string Name)> roster)
+    {
+        var seen = new HashSet<int>();
+        foreach (var pair in roster)
+        {
+            if (!seen.Add(pair.Value.PlayerId))
+            {
+                throw new InvalidOperationException(
+                    $"Roster clients received a duplicate playerId={pair.Value.PlayerId}");
+            }
         }
     }
 
@@ -254,6 +381,13 @@ public partial class HarnessClient : Node
         }
 
         return (playerId.Value, name);
+    }
+
+    private static async Task WriteRendezvousFileAsync(string path, string contents, CancellationToken cancellationToken)
+    {
+        var tempPath = path + ".tmp";
+        await File.WriteAllTextAsync(tempPath, contents, cancellationToken);
+        File.Move(tempPath, path, overwrite: true);
     }
 
     private static async Task WaitForFileAsync(string path, CancellationToken cancellationToken)
