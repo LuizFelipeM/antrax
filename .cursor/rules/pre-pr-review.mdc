@@ -1,0 +1,15 @@
+---
+description: Require the Antrax code review loop before opening or updating a pull request
+alwaysApply: true
+---
+
+Before opening a pull request, or before pushing commits that update an existing pull request:
+
+1. Run the `code-review` skill, or delegate that review to the `code-review` agent.
+2. Read the rubric scores and findings.
+3. Proceed only when there are no critical findings and every rubric criterion scores at least 4 out of 5.
+4. If any finding is critical, or any criterion scores 1 or 2, treat that as far from good enough. Fix it, then run the review loop again.
+5. If any criterion scores 3, the bar is still unmet. Fix it and rerun.
+6. Repeat until the review prints `REVIEW_PASS`.
+
+Do not open or update the pull request while the latest review is `REVIEW_FAIL`.

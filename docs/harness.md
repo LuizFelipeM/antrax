@@ -10,6 +10,8 @@ Before running the harness, install a .NET 10 SDK. A `dotnet` runtime alone is n
 
 `./scripts/harness/ensure-tools.sh` can install missing tools on this Linux path. That helper still needs the SDK, not only a runtime.
 
+Static analysis for the C# projects is a separate command: `./scripts/analysis/run-analysis.sh`. See [Code review](code-review.md).
+
 ## One command
 
 From the repo root:

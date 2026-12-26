@@ -1,6 +1,9 @@
+using System.Globalization;
 using System.Threading.Tasks;
 using Antrax.Protocol;
 using Godot;
+
+namespace Antrax.Client;
 
 public partial class HarnessClient : Node
 {
@@ -237,7 +240,7 @@ public partial class HarnessClient : Node
         {
             if (line.StartsWith("playerId=", StringComparison.Ordinal))
             {
-                playerId = int.Parse(line["playerId=".Length..]);
+                playerId = int.Parse(line["playerId=".Length..], CultureInfo.InvariantCulture);
             }
             else if (line.StartsWith("name=", StringComparison.Ordinal))
             {
