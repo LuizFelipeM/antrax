@@ -534,6 +534,13 @@ for role in hold-a hold-b; do
     exit 1
   fi
 done
+for slot in 1 2 3 4; do
+  if ! wait_for_log "$log_dir/client-lobby-late-${slot}.log" "CLIENT_LATE_JOIN_HELD"; then
+    echo "Late join client ${slot} did not keep the six-player started roster after the seventh join" | tee -a "$log_dir/lobby-check.log" >&2
+    cat "$log_dir/client-lobby-late-${slot}.log" >&2 || true
+    exit 1
+  fi
+done
 touch "$late_rendezvous/release"
 
 for pid in "${late_pids[@]}"; do
