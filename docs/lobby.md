@@ -134,7 +134,7 @@ The disconnected player leaves lobby membership. The remaining connected players
 
 If that disconnect leaves fewer than 2 players, or leaves uneven sides, the remaining players stay in the lobby and a match does not start.
 
-This rule applies in the lobby, before a live round. A disconnect during a live round belongs to a later spec: the round continues short-handed.
+This rule applies in the lobby, before a live round. A disconnect after the lobby has handed off to a later match step is left open here and belongs to a later spec.
 
 ## Protocol for this slice
 
