@@ -29,7 +29,7 @@ Read this against the six-client session already on master. See [Architecture](a
 - A two-client join still works
 - `session_state` lists each joined player's `playerId` and `name`
 - Empty slots stay empty. The session view does not list bots
-- How the server treats a seventh concurrent join stays unspecified
+- A seventh concurrent join is refused. See [Match and round phases](match-and-round-phases.md)
 - One-client check: `./scripts/harness/run-check.sh`
 - Two-player session check: `./scripts/harness/run-session-check.sh`
 - Six-client roster check: `./scripts/harness/run-roster-check.sh`
@@ -191,7 +191,6 @@ These are unstated. Do not treat them as settled rules in this slice:
 - When the server assigns a side
 - Whether a player may change side, or clear ready, after assignment or ready-up
 - Whether a lobby refuses a join while sides would be uneven
-- How the server treats a seventh concurrent join after six clients are already in the session
 - New protocol message names for ready-up and lobby state
 - Whether player ids are reused after a disconnect
 - Whether display names must be unique
@@ -199,9 +198,9 @@ These are unstated. Do not treat them as settled rules in this slice:
 - A disconnect during match start, round end, intermission, match end, or return to lobby
 - Combat, the crystal claim method, health, and damage
 
-The seventh-join case is still open. The session on master requires holding up to six clients. It does not specify a seventh-join product rule. This lobby spec does not invent one.
+A seventh concurrent join is refused. That rule is specified in [Match and round phases](match-and-round-phases.md).
 
-Live-round disconnect, the 180-second timer, protect win on timer expiry, side swap after 2 rounds, first to 3, late join, and return to lobby are specified in [Match and round phases](match-and-round-phases.md).
+Live-round disconnect, the 180-second timer, protect win on timer expiry, side swap after 2 rounds, first to 3, late join, seventh-join refusal, and return to lobby are specified in [Match and round phases](match-and-round-phases.md).
 
 ## Related pages
 

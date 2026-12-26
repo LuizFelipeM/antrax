@@ -14,7 +14,7 @@ This page records the current concept only. Lobby start and the match phases are
 - The first development goal is a harness that agents can build, run headless, and test without the editor.
 - The first playable loop is connectivity: a client connects, the server acknowledges the join, and a ping/pong round-trip completes.
 - Lobby start, as specified in [Lobby](lobby.md): up to three slots per side, the server assigns conquer or protect, all connected players must ready up, a match may start with at least 2 players, sides must stay even, no in-game bots, and a lobby disconnect before a live round removes that player and stays in the lobby. That lobby is specified. It is not built yet.
-- Match and round phases, as specified in [Match and round phases](match-and-round-phases.md): lobby, match start, round live, round end, intermission, match end, and return to lobby. A live round lasts 180 seconds. Protect wins if the timer expires. A round also ends on the crystal objective or on full elimination. A live-round disconnect continues the round short-handed. Sides swap after 2 rounds. Spawns follow the new role after the swap. Dead players stay dead until the round ends. The match is first to 3. A late joiner is accepted, assigned a side immediately, and cannot play until the next round. Those phases are specified. They are not built yet.
+- Match and round phases, as specified in [Match and round phases](match-and-round-phases.md): lobby, match start, round live, round end, intermission, match end, and return to lobby. A live round lasts 180 seconds. Protect wins if the timer expires. A round also ends on the crystal objective or on full elimination. A live-round disconnect continues the round short-handed. Sides swap after 2 rounds. Spawns follow the new role after the swap. Dead players stay dead until the round ends. The match is first to 3. A late joiner is accepted while fewer than six players are connected, assigned a side immediately, and cannot play until the next round. A seventh concurrent join is refused. Those phases are specified. They are not built yet.
 
 ## What is not decided yet
 
@@ -23,7 +23,7 @@ This page records the current concept only. Lobby start and the match phases are
 - Health and damage values
 - Art direction, maps, and UI
 - Hosting, accounts, and public matchmaking
-- Later match details that the lobby and phase specs leave open, including how a seventh concurrent client is treated
+- Later match details that the lobby and phase specs leave open
 
 Those topics stay out of the first harness on purpose. New design notes should land on this page, or on a linked page added to the [index](index.md), as they are decided. Lobby start rules are specified in [Lobby](lobby.md). Match and round phases are specified in [Match and round phases](match-and-round-phases.md). Claim method, health, damage, combat, and the crystal claim details stay for later specs.
 
