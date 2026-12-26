@@ -105,6 +105,14 @@ static async Task HandleClientAsync(TcpClient client, int playerId, GameSession 
                         },
                         cancellationToken).ConfigureAwait(false);
                     Console.WriteLine($"JOIN_ACK playerId={playerId} name={name} count={session.Count}");
+                    var afterJoin = session.LobbySnapshot();
+                    if (afterJoin.Phase == LobbyPhases.Started)
+                    {
+                        var latePlayer = afterJoin.Players.Single(player => player.PlayerId == playerId);
+                        Console.WriteLine(
+                            $"LATE_JOIN playerId={playerId} side={latePlayer.Side} count={afterJoin.Players.Count}");
+                    }
+
                     Console.Out.Flush();
                     break;
 

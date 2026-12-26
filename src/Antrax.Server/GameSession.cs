@@ -8,6 +8,8 @@ namespace Antrax.Server;
 /// a two-client join. Empty places stay empty: snapshots list only clients
 /// that have joined on an open connection. A seventh concurrent join is refused.
 /// Sides stay unassigned until a match is about to start.
+/// After a match starts, a join is accepted while fewer than six players
+/// are connected, and that player is assigned a side immediately.
 /// </summary>
 public sealed class GameSession
 {
@@ -41,7 +43,13 @@ public sealed class GameSession
                 return false;
             }
 
-            _players[playerId] = new LobbyPlayer(name);
+            var player = new LobbyPlayer(name);
+            if (_matchStarted)
+            {
+                player.Side = AssignLateSideLocked();
+            }
+
+            _players[playerId] = player;
             return true;
         }
     }
@@ -149,6 +157,30 @@ public sealed class GameSession
 
         _matchStarted = true;
         return true;
+    }
+
+    private string AssignLateSideLocked()
+    {
+        var conquer = _players.Values.Count(player => player.Side == LobbySides.Conquer);
+        var protect = _players.Values.Count(player => player.Side == LobbySides.Protect);
+        var conquerOpen = conquer < ProtocolDefaults.MaxSlotsPerSide;
+        var protectOpen = protect < ProtocolDefaults.MaxSlotsPerSide;
+        if (conquerOpen && protectOpen)
+        {
+            return Random.Shared.Next(2) == 0 ? LobbySides.Conquer : LobbySides.Protect;
+        }
+
+        if (conquerOpen)
+        {
+            return LobbySides.Conquer;
+        }
+
+        if (protectOpen)
+        {
+            return LobbySides.Protect;
+        }
+
+        throw new InvalidOperationException("A late join has no open side slot.");
     }
 
     private sealed class LobbyPlayer(string name)
