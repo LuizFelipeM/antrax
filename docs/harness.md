@@ -133,7 +133,7 @@ See [Lobby](lobby.md) for the lobby rules this check proves.
 
 The match and round phase check is specified in [Match and round phases](match-and-round-phases.md) and belongs to a later implementation step. That later check must keep this six-client roster check green, along with the one-client, two-player, and lobby checks. That phase page records late-join assignment to the side with fewer players, or either open side on a tie, a 1v1 start plus one late join that becomes 2v1, and a post-start disconnect that removes the player, continues short-handed, and does not reassign sides.
 
-The isometric arena check is specified in [Isometric arena](isometric-arena.md) and belongs to a later implementation step. That later check must keep this six-client roster check green, along with the one-client, two-player, lobby, and phase checks. That arena spec does not name a new harness command yet.
+The isometric arena check is specified in [Isometric arena](isometric-arena.md) and belongs to a later implementation step. That later check must keep this six-client roster check green, along with the one-client, two-player, lobby, and phase checks. That arena spec records the required isometric camera and the semi-fixed camera that follows the player's character and moves toward the mouse direction. It does not name a new harness command yet.
 
 ## Install tools only
 

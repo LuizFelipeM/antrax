@@ -12,7 +12,7 @@ Before any later harness run of this slice, install a .NET 10 SDK. A `dotnet` ru
 
 The lobby spec puts joined players on a 3v3 lobby, has the server assign conquer or protect, and starts a match only when at least 2 connected players have even sides and every connected player has readied. See [Lobby](lobby.md).
 
-This spec adds the phase machine that takes over after that lobby start: match start, live rounds, round end, intermission, side swap, late join, match end, and return to lobby. Camera, movement, and role spawns are specified in [Isometric arena](isometric-arena.md). Combat numbers and the claim method stay for later specs.
+This spec adds the phase machine that takes over after that lobby start: match start, live rounds, round end, intermission, side swap, late join, match end, and return to lobby. Camera, movement, and role spawns are specified in [Isometric arena](isometric-arena.md). Each player's camera is semi-fixed: it follows that player's character, and it also moves toward the mouse direction, up to a maximum distance where the player's character is still visible on one edge of the camera. This is exactly how Battlerite does it. Combat numbers and the claim method stay for later specs.
 
 ## Starting point on master
 
@@ -139,7 +139,7 @@ During a live round:
 - A disconnect removes that player. The round continues short-handed. Remaining players keep their sides.
 - A player who joined after match start cannot play until the next round. That player may play a later live round on the side the server assigned.
 
-How players move and aim is specified in [Isometric arena](isometric-arena.md). How they attack, health, and damage stay open for later specs. This phase records that a round is live, timed, and closed only by a settled round-end event.
+How players move and aim, and how each player's semi-fixed camera follows that player's character and moves toward the mouse direction, are specified in [Isometric arena](isometric-arena.md). How they attack, health, and damage stay open for later specs. This phase records that a round is live, timed, and closed only by a settled round-end event.
 
 ## Round end
 
