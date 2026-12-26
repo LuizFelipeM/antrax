@@ -44,7 +44,7 @@ This slice does not cover:
 - Combat, movement, camera, spawns, or the crystal objective
 - In-game bots
 - Matchmaking, accounts, hosting, or public servers
-- A session sized for up to 3v3, which is the next spec after this slice is implemented
+- A session sized for up to 3v3, which is specified in [Session up to 3v3](session-up-to-3v3.md)
 - Changing the server off C# or the client off the current Godot C# project
 
 A later match may start with 2 players, and sides must stay even, so that first short-handed match is 1v1. Those match rules are context for why two clients matter. They are not behavior this slice implements.
@@ -55,7 +55,7 @@ One running dedicated server process is one session.
 
 A player is in the session after a successful `join` / `join_ack` on an open TCP connection.
 
-The session view lists every player currently in the session. For this slice the session must hold two joined clients at once. Capacity beyond two belongs to the later session spec.
+The session view lists every player currently in the session. For this slice the session must hold two joined clients at once. Capacity up to six clients is specified in [Session up to 3v3](session-up-to-3v3.md).
 
 The server stays authoritative. Clients send intent. The server owns player ids, who is in the session, and the session view.
 
@@ -171,10 +171,11 @@ These are unstated. Do not treat them as settled rules in this slice:
 - Session capacity above two clients
 - Any lobby, side, ready-up, or match-start rule
 
-Capacity above two is specified in the next session step. Lobby rules are specified after that.
+Capacity above two is specified in [Session up to 3v3](session-up-to-3v3.md). Lobby rules are specified after that session step.
 
 ## Related pages
 
+- [Session up to 3v3](session-up-to-3v3.md)
 - [Game concept](game-concept.md)
 - [Architecture](architecture.md)
 - [Harness](harness.md)

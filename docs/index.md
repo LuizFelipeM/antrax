@@ -11,6 +11,7 @@ Start here, then follow the page that matches the job.
 | [Game concept](game-concept.md) | High-level idea for Antrax and what exists today |
 | [Architecture](architecture.md) | Client, dedicated server, and shared protocol |
 | [Two-player session](two-player-session.md) | Two clients on one dedicated server, unique ids, and a shared session view |
+| [Session up to 3v3](session-up-to-3v3.md) | Spec for a session sized for up to six clients, short-handed even rosters, and no in-game bots |
 | [Harness](harness.md) | How an agent builds, starts the server, runs the one-client and two-player checks, and finds logs |
 | [Commit guardrails](commits.md) | Conventional Commits rule, hook install, and rejected examples |
 | [Publishing](publishing.md) | How to deploy these pages as a wiki later |
