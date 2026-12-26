@@ -397,7 +397,8 @@ done
 cp "$log_dir/server.log" "$log_dir/server-lobby-cap.log"
 "$root/scripts/harness/stop-server.sh" | tee -a "$log_dir/lobby-check.log"
 
-# After a match starts, a late join is accepted, gets a side, and a seventh join is still refused.
+# After a match starts, a late join fills the smaller side, the filled roster is 3v3,
+# and a seventh join is still refused.
 late_rendezvous="$log_dir/lobby-late-rendezvous"
 rm -rf "$late_rendezvous"
 rm -f "$log_dir"/client-lobby-hold-*.log "$log_dir"/client-lobby-late-*.log
@@ -440,10 +441,41 @@ for slot in 1 2 3 4; do
     cat "$log_dir/client-lobby-late-${slot}.log" >&2 || true
     exit 1
   fi
-  late_side="$(awk '{for (i = 1; i <= NF; i++) if ($i ~ /^side=/) { print substr($i, 6); exit }}' "$log_dir/client-lobby-late-${slot}.log")"
+  late_line="$(grep "CLIENT_LATE_JOIN " "$log_dir/client-lobby-late-${slot}.log" | head -n 1)"
+  late_side="$(awk '{for (i = 1; i <= NF; i++) if ($i ~ /^side=/) { print substr($i, 6); exit }}' <<<"$late_line")"
+  late_conquer="$(awk '{for (i = 1; i <= NF; i++) if ($i ~ /^conquer=/) { print substr($i, 9); exit }}' <<<"$late_line")"
+  late_protect="$(awk '{for (i = 1; i <= NF; i++) if ($i ~ /^protect=/) { print substr($i, 9); exit }}' <<<"$late_line")"
   if [[ "$late_side" != "conquer" && "$late_side" != "protect" ]]; then
     echo "Late join client ${slot} did not receive a side" | tee -a "$log_dir/lobby-check.log" >&2
     cat "$log_dir/client-lobby-late-${slot}.log" >&2 || true
+    exit 1
+  fi
+  if [[ -z "$late_conquer" || -z "$late_protect" ]]; then
+    echo "Late join client ${slot} did not report side counts" | tee -a "$log_dir/lobby-check.log" >&2
+    cat "$log_dir/client-lobby-late-${slot}.log" >&2 || true
+    exit 1
+  fi
+  late_diff=$((late_conquer - late_protect))
+  if [[ "$late_diff" -lt 0 ]]; then
+    late_diff=$((-late_diff))
+  fi
+  if [[ "$late_diff" -gt 1 ]]; then
+    echo "Late join client ${slot} left sides conquer=${late_conquer} protect=${late_protect}; difference is greater than one" | tee -a "$log_dir/lobby-check.log" >&2
+    exit 1
+  fi
+  prior_conquer="$late_conquer"
+  prior_protect="$late_protect"
+  if [[ "$late_side" == "conquer" ]]; then
+    prior_conquer=$((prior_conquer - 1))
+  else
+    prior_protect=$((prior_protect - 1))
+  fi
+  if [[ "$prior_conquer" -lt "$prior_protect" && "$late_side" != "conquer" ]]; then
+    echo "Late join client ${slot} joined ${late_side} while conquer was smaller" | tee -a "$log_dir/lobby-check.log" >&2
+    exit 1
+  fi
+  if [[ "$prior_protect" -lt "$prior_conquer" && "$late_side" != "protect" ]]; then
+    echo "Late join client ${slot} joined ${late_side} while protect was smaller" | tee -a "$log_dir/lobby-check.log" >&2
     exit 1
   fi
 done
@@ -460,6 +492,22 @@ if grep "LATE_JOIN " "$log_dir/server.log" | grep -Evq "side=(conquer|protect)";
   echo "A late join was accepted without a conquer or protect side" | tee -a "$log_dir/lobby-check.log" >&2
   exit 1
 fi
+first_late="$(grep "LATE_JOIN " "$log_dir/server.log" | head -n 1)"
+if ! grep -q "count=3" <<<"$first_late"; then
+  echo "First late join after 1v1 did not produce a three-player started match" | tee -a "$log_dir/lobby-check.log" >&2
+  exit 1
+fi
+if ! grep -Eq "conquer=2 protect=1|conquer=1 protect=2" <<<"$first_late"; then
+  echo "First late join after 1v1 was not 2v1" | tee -a "$log_dir/lobby-check.log" >&2
+  exit 1
+fi
+for role in hold-a hold-b; do
+  if ! wait_for_log "$log_dir/client-lobby-${role}.log" "CLIENT_LATE_HOLD count=6 phase=started conquer=3 protect=3"; then
+    echo "Late-join hold client ${role} did not observe a filled 3v3 roster" | tee -a "$log_dir/lobby-check.log" >&2
+    cat "$log_dir/client-lobby-${role}.log" >&2 || true
+    exit 1
+  fi
+done
 
 run_lobby_client late-7 "harness-lobby-late-7" "$late_rendezvous" "$log_dir/godot-data-lobby-late-7" "$log_dir/client-lobby-late-7.log" &
 late_pids+=("$!")
@@ -504,6 +552,53 @@ for slot in 1 2 3 4 7; do
   require_ok "late-${slot}" 0 "$log_dir/client-lobby-late-${slot}.log"
 done
 cp "$log_dir/server.log" "$log_dir/server-lobby-late.log"
+"$root/scripts/harness/stop-server.sh" | tee -a "$log_dir/lobby-check.log"
+
+# A disconnect after match start removes that player. The match continues short-handed.
+dropstart_rendezvous="$log_dir/lobby-dropstart-rendezvous"
+rm -rf "$dropstart_rendezvous"
+rm -f "$log_dir"/client-lobby-dropstart-*.log
+mkdir -p "$dropstart_rendezvous"
+"$root/scripts/harness/start-server.sh" | tee -a "$log_dir/lobby-check.log"
+wait_for_server
+
+run_lobby_client dropstart-a "harness-lobby-dropstart-a" "$dropstart_rendezvous" "$log_dir/godot-data-lobby-dropstart-a" "$log_dir/client-lobby-dropstart-a.log" &
+pid_dropstart_a=$!
+pids+=("$pid_dropstart_a")
+run_lobby_client dropstart-b "harness-lobby-dropstart-b" "$dropstart_rendezvous" "$log_dir/godot-data-lobby-dropstart-b" "$log_dir/client-lobby-dropstart-b.log" &
+pid_dropstart_b=$!
+pids+=("$pid_dropstart_b")
+
+if ! wait_for_log "$log_dir/client-lobby-dropstart-a.log" "CLIENT_MATCH_START count=2"; then
+  echo "Started-disconnect client A did not observe a 1v1 match start" | tee -a "$log_dir/lobby-check.log" >&2
+  cat "$log_dir/client-lobby-dropstart-a.log" >&2 || true
+  exit 1
+fi
+if ! wait_for_log "$log_dir/client-lobby-dropstart-b.log" "CLIENT_MATCH_START count=2"; then
+  echo "Started-disconnect client B did not observe a 1v1 match start" | tee -a "$log_dir/lobby-check.log" >&2
+  cat "$log_dir/client-lobby-dropstart-b.log" >&2 || true
+  exit 1
+fi
+set +e
+wait "$pid_dropstart_a"
+status_dropstart_a=$?
+set -e
+touch "$dropstart_rendezvous/dropstart-a.left"
+set +e
+wait "$pid_dropstart_b"
+status_dropstart_b=$?
+set -e
+require_ok dropstart-a "$status_dropstart_a" "$log_dir/client-lobby-dropstart-a.log"
+require_ok dropstart-b "$status_dropstart_b" "$log_dir/client-lobby-dropstart-b.log"
+if ! grep -q "CLIENT_STARTED_LEAVE count=1 phase=started" "$log_dir/client-lobby-dropstart-b.log"; then
+  echo "Remaining started client did not stay in the short-handed match" | tee -a "$log_dir/lobby-check.log" >&2
+  exit 1
+fi
+if ! grep -q "CLIENT_PONG id=harness-dropstart-b" "$log_dir/client-lobby-dropstart-b.log"; then
+  echo "Remaining started client could not ping after the disconnect" | tee -a "$log_dir/lobby-check.log" >&2
+  exit 1
+fi
+cp "$log_dir/server.log" "$log_dir/server-lobby-dropstart.log"
 "$root/scripts/harness/stop-server.sh" | tee -a "$log_dir/lobby-check.log"
 
 # Lobby disconnect removes that player and the rest stay in the lobby.
