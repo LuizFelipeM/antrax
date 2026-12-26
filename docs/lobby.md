@@ -135,7 +135,7 @@ The disconnected player leaves lobby membership. The remaining connected players
 
 If that disconnect leaves fewer than 2 players, or leaves uneven sides, the remaining players stay in the lobby and a match does not start.
 
-This rule applies in the lobby, before a live round. A disconnect during a live round continues that round short-handed. See [Match and round phases](match-and-round-phases.md). A disconnect during match start, round end, intermission, match end, or return to lobby stays open on that page.
+This rule applies in the lobby, before a live round. A disconnect after match start removes that player. The match continues short-handed. Remaining players keep their sides. There is no side reassignment. See [Match and round phases](match-and-round-phases.md).
 
 ## Protocol for this slice
 
@@ -196,12 +196,11 @@ These are unstated. Do not treat them as settled rules in this slice:
 - Whether player ids are reused after a disconnect
 - Whether display names must be unique
 - An idle or heartbeat timeout
-- A disconnect during match start, round end, intermission, match end, or return to lobby
 - Combat, the crystal claim method, health, and damage
 
 A seventh concurrent join is refused. That rule is specified in [Match and round phases](match-and-round-phases.md). It is not implemented on master yet.
 
-Live-round disconnect, the 180-second timer, protect win on timer expiry, side swap after 2 rounds, first to 3, late join, seventh-join refusal, and return to lobby are specified in [Match and round phases](match-and-round-phases.md).
+Disconnect after match start, the 180-second timer, protect win on timer expiry, side swap after 2 rounds, first to 3, late join, seventh-join refusal, and return to lobby are specified in [Match and round phases](match-and-round-phases.md). Late join is assigned to the side with fewer players, or randomly on a tie, and that player cannot play until the next round.
 
 ## Related pages
 

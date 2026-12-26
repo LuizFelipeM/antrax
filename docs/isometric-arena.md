@@ -157,9 +157,9 @@ Whether players may move, fight, or ready during match start, round end, intermi
 
 ## Late join
 
-After a match starts, a late join is assigned to the side with fewer players. On a tie, the server picks randomly. That player cannot play until the next round.
+After a match starts, a late join is accepted while fewer than six players are connected. The server assigns that player a side immediately: to the side with fewer players, or randomly on a tie. That player cannot play until the next round.
 
-[Match and round phases](match-and-round-phases.md) currently records that a late joiner is accepted while fewer than six players are connected, assigned a side immediately, and cannot play until the next round. That page currently leaves how the server picks conquer or protect for a late joiner open. This arena spec records the settled late-join assignment above. It does not edit [Lobby](lobby.md), and it does not edit open lobby implementation work.
+See [Match and round phases](match-and-round-phases.md). This docs change does not edit open lobby implementation work on PR #7.
 
 The late joiner is in the match and has a side. During the current live round, that player does not play on this map. When the next round goes live, that player may play and spawns for the current role.
 
@@ -169,9 +169,9 @@ A seventh concurrent join remains refused. See [Match and round phases](match-an
 
 A disconnect after match start removes that player. The match continues short-handed. Remaining players keep their sides. There is no side reassignment.
 
-[Match and round phases](match-and-round-phases.md) currently records that a disconnect during a live round continues that round short-handed. That page currently leaves a disconnect during match start, round end, intermission, match end, or return to lobby open. This arena spec records the settled disconnect rule above for the match after start. It does not edit [Lobby](lobby.md), and it does not edit open lobby implementation work.
+See [Match and round phases](match-and-round-phases.md). This docs change does not edit open lobby implementation work on PR #7.
 
-A lobby disconnect before a live round still uses the lobby rule: remove that player and stay in the lobby. See [Lobby](lobby.md).
+A lobby disconnect before a live round still uses the lobby rule: remove that player and stay in the lobby. See [Lobby](lobby.md). After match end, players return to the lobby, and a later lobby disconnect uses that lobby rule.
 
 ## Protocol for this slice
 

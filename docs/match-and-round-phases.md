@@ -4,7 +4,7 @@
 
 This page specifies the server-authoritative phase machine for Antrax. It does not implement the phases.
 
-The settled phases are lobby, match start, round live, round end, intermission, match end, and return to lobby. A live round lasts 180 seconds. Protect wins if that timer expires. A round also ends on the crystal objective or on full elimination. Claim method, health, and damage stay open. A disconnect during a live round continues the round short-handed. Sides swap after 2 rounds. Spawns follow the new role after the swap. Dead players stay dead until the round ends. The match is first to 3 round wins. After a match starts, a late joiner is accepted while fewer than six players are connected, assigned a side immediately, and cannot play until the next round. A seventh concurrent join is refused.
+The settled phases are lobby, match start, round live, round end, intermission, match end, and return to lobby. A live round lasts 180 seconds. Protect wins if that timer expires. A round also ends on the crystal objective or on full elimination. Claim method, health, and damage stay open. A disconnect after match start removes that player. The match continues short-handed. Remaining players keep their sides. There is no side reassignment. Sides swap after 2 rounds. Spawns follow the new role after the swap. Dead players stay dead until the round ends. The match is first to 3 round wins. After a match starts, a late joiner is accepted while fewer than six players are connected, assigned immediately to the side with fewer players, or randomly on a tie, and cannot play until the next round. A seventh concurrent join is refused.
 
 Before any later harness run of this slice, install a .NET 10 SDK. A `dotnet` runtime alone is not enough, because `global.json` requires SDK 10.0.100. Godot .NET is required to run the client.
 
@@ -46,12 +46,12 @@ This slice covers:
 - A live-round timer of 180 seconds
 - Protect wins the round if that timer expires
 - A round also ends on the crystal objective or on full elimination
-- A live-round disconnect continues the round short-handed
+- A disconnect after match start removes that player, continues the match short-handed, and leaves remaining players on their current sides
 - Sides swap after 2 rounds have been played
 - Spawns follow the new role after the swap
 - Dead players stay dead until the round ends
 - The match is first to 3 round wins
-- A late joiner is accepted after the match starts while fewer than six players are connected, assigned a side immediately, and cannot play until the next round
+- A late joiner is accepted after the match starts while fewer than six players are connected, assigned immediately to the side with fewer players, or randomly on a tie, and cannot play until the next round
 - A seventh concurrent join is refused
 - After match end, players return to the lobby
 - The existing one-client, two-player, and six-client harnesses remaining green
@@ -135,7 +135,7 @@ During a live round:
 - Spawns follow the current role. After the side swap, spawns follow the new role.
 - The conquer team tries to claim the crystal site. The protect team tries to stop that.
 - A dead player stays dead until the round ends.
-- A disconnect continues the round short-handed.
+- A disconnect removes that player. The round continues short-handed. Remaining players keep their sides.
 - A player who joined after match start cannot play until the next round. That player may play a later live round on the side the server assigned.
 
 How players move and aim is specified in [Isometric arena](isometric-arena.md). How they attack, health, and damage stay open for later specs. This phase records that a round is live, timed, and closed only by a settled round-end event.
@@ -191,15 +191,15 @@ Death does not remove that player from the match. The player remains on the assi
 
 When the round ends, the stay-dead rule for that round is over. At the next live round, players who are still in the match spawn for the current role. Exact spawn points stay open on [Isometric arena](isometric-arena.md). This page records that spawns follow the current role, including the new role after the swap.
 
-## Live-round disconnect
+## Disconnect after match start
 
-A disconnect during a live round continues the round short-handed.
+A disconnect after match start removes that player. The match continues short-handed. Remaining players keep their sides. There is no side reassignment.
 
-The remaining connected players stay in that live round. The round does not return to the lobby because one player dropped. The server does not add a bot to replace the disconnected player.
+That rule covers match start, round live, round end, intermission, and match end. The remaining connected players stay in the match. The match does not return to the lobby because one player dropped. The server does not add a bot to replace the disconnected player. The server does not move a remaining player to the other side.
 
-That live round still ends on the objective, on full elimination, or on the 180-second timer. Protect still wins if the timer expires.
+During a live round, that live round still ends on the objective, on full elimination, or on the 180-second timer. Protect still wins if the timer expires.
 
-This rule is the live-round rule. The lobby disconnect rule still applies in the lobby, before a live round: remove that player and stay in the lobby.
+After match end, players return to the lobby. A lobby disconnect after that return uses the lobby disconnect rule: remove that player and stay in the lobby. See [Lobby](lobby.md).
 
 ## Late join
 
@@ -207,7 +207,7 @@ After a match starts, a new join is accepted while fewer than six players are co
 
 The late joiner is in the match and has a side. During the current live round, that player does not play. When the next round goes live, that player may play on the assigned side.
 
-The server chooses the side. A client does not choose it. How the server picks conquer or protect for a late joiner is open, as long as the assignment happens immediately.
+The server chooses the side. A client does not choose it. The server assigns the late joiner to the side with fewer players. On a tie, the server picks randomly. That assignment happens immediately.
 
 The session is sized for up to six clients. A seventh concurrent join is refused. That refusal applies in the lobby and after a match has started. The six connected players stay in the session. The refused client does not join, does not receive a side, and does not enter the match.
 
@@ -303,15 +303,15 @@ The implementation step for this spec must prove all of the following with a hea
 4. After a legal lobby start, the server moves through match start into a live round.
 5. A live round uses a 180-second timer. If that timer expires, protect wins the round.
 6. A live round also ends on the crystal objective or on full elimination, once those later specs define how those events are produced. This spec does not require a claim method, health value, or damage value.
-7. A disconnect during a live round continues the round short-handed. Remaining players stay in that round.
+7. A disconnect after match start removes that player. The match continues short-handed. Remaining players keep their sides. There is no side reassignment.
 8. After 2 rounds, sides swap. Spawns for the next round follow the new role.
 9. A dead player stays dead until the round ends.
 10. The match ends when one team reaches 3 round wins. Players then return to the lobby.
-11. After a match starts, a late joiner is accepted while fewer than six players are connected, assigned a side immediately, and cannot play until the next round.
+11. After a match starts, a late joiner is accepted while fewer than six players are connected, assigned immediately to the side with fewer players, or randomly on a tie, and cannot play until the next round.
 12. A seventh concurrent join is refused. The six connected players stay in the session.
 13. Conventional Commits stay enforced, and the harness docs describe the new check. The .NET 10 SDK prerequisite stays visible.
 
-A passing phase run that shows lobby start, a timed live round, protect win on timer expiry, short-handed continue after a live-round disconnect, swap after 2 rounds, first to 3, late join waiting until the next round, seventh-join refusal, and return to lobby is the proof that this phase slice is done. Claim method, health, and damage stay for later steps.
+A passing phase run that shows lobby start, a timed live round, protect win on timer expiry, short-handed continue after a post-start disconnect with no side reassignment, swap after 2 rounds, first to 3, late join to the side with fewer players and waiting until the next round, seventh-join refusal, and return to lobby is the proof that this phase slice is done. Claim method, health, and damage stay for later steps.
 
 ## Open details
 
@@ -322,9 +322,6 @@ These are unstated. Do not treat them as settled rules in this slice:
 - How long match start lasts before the first live round
 - How long intermission lasts
 - Whether players may move, fight, or ready during match start, round end, intermission, or match end
-- How the server picks conquer or protect for a late joiner
-- Whether a late join is refused when sides would become uneven
-- A disconnect during match start, round end, intermission, match end, or return to lobby
 - Which round-end event wins if two settled end events happen at the same moment
 - New protocol message names for phase, timer, sides, and score
 - Whether player ids are reused after a disconnect
@@ -334,7 +331,7 @@ These are unstated. Do not treat them as settled rules in this slice:
 - Map size, spawn coordinates, move speed, camera angle or height, collision, and map art, which stay open on [Isometric arena](isometric-arena.md)
 - The combat kit
 
-Claim method, health, damage, intermission length, and how the server picks the late joiner's side are open on purpose. Later specs must ask for those details before implementation. They do not change the 180-second timer, the protect win on timer expiry, the seventh-join refusal, or the phase list on this page.
+Claim method, health, damage, and intermission length are open on purpose. Later specs must ask for those details before implementation. They do not change the 180-second timer, the protect win on timer expiry, the seventh-join refusal, late-join assignment to the side with fewer players, post-start disconnect removal with no side reassignment, or the phase list on this page.
 
 A seventh concurrent join is refused. That rule is settled.
 
