@@ -22,6 +22,15 @@ public sealed class ProtocolMessage
     [JsonPropertyName("players")]
     public List<SessionPlayer>? Players { get; set; }
 
+    [JsonPropertyName("phase")]
+    public string? Phase { get; set; }
+
+    [JsonPropertyName("ready")]
+    public bool? Ready { get; set; }
+
+    [JsonPropertyName("side")]
+    public string? Side { get; set; }
+
     [JsonPropertyName("error")]
     public string? Error { get; set; }
 }

@@ -9,4 +9,10 @@ public sealed class SessionPlayer
 
     [JsonPropertyName("name")]
     public string? Name { get; set; }
+
+    [JsonPropertyName("ready")]
+    public bool? Ready { get; set; }
+
+    [JsonPropertyName("side")]
+    public string? Side { get; set; }
 }

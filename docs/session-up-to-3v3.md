@@ -211,9 +211,8 @@ These are unstated. Do not treat them as settled rules in this slice:
 - Whether player ids are reused after a disconnect
 - Whether display names must be unique
 - An idle or heartbeat timeout
-- Whether a later lobby refuses a join while sides would be uneven
 
-This session slice requires holding up to six clients. Master does not yet refuse a seventh concurrent join. The settled rule is that a seventh concurrent join is refused. That rule is specified in [Match and round phases](match-and-round-phases.md). Lobby slot, side assignment, ready-up, even-side start, and lobby disconnect rules are specified in [Lobby](lobby.md). An uneven-count join refusal stays open.
+The seventh-join case is settled in [Lobby](lobby.md): a seventh concurrent join is refused. This session slice still only requires holding up to six clients. An odd player count may join and stays in the lobby. Lobby slot, side assignment, ready-up, even-side start, and lobby disconnect rules are recorded in [Lobby](lobby.md). Match and round phases are specified in [Match and round phases](match-and-round-phases.md).
 
 ## Related pages
 

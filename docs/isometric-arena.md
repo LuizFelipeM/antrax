@@ -10,7 +10,7 @@ Before any later harness run of this slice, install a .NET 10 SDK. A `dotnet` ru
 
 ## Purpose
 
-The lobby spec puts joined players on a 3v3 lobby, has the server assign conquer or protect, and starts a match only when at least 2 connected players have even sides and every connected player has readied. See [Lobby](lobby.md).
+The lobby puts joined players on a 3v3 lobby, has the server assign conquer or protect randomly when a match is about to start, and starts a match only when at least 2 connected players have even sides and every connected player has readied. See [Lobby](lobby.md).
 
 The phase spec takes over after that lobby start: match start, live rounds, round end, intermission, side swap, late join, match end, and return to lobby. See [Match and round phases](match-and-round-phases.md).
 
@@ -18,27 +18,31 @@ This spec adds the shared arena those live rounds use: the required isometric ca
 
 ## Starting point on master
 
-Read this against the six-client session, the lobby spec, and the phase spec already on master. See [Architecture](architecture.md), [Harness](harness.md), [Session up to 3v3](session-up-to-3v3.md), [Lobby](lobby.md), and [Match and round phases](match-and-round-phases.md).
+Read this against the live lobby, the six-client session, and the phase spec already on master. See [Architecture](architecture.md), [Harness](harness.md), [Session up to 3v3](session-up-to-3v3.md), [Lobby](lobby.md), and [Match and round phases](match-and-round-phases.md).
 
 - Godot 4 C# client in `client/`
 - Dedicated C# server in `src/Antrax.Server/`
 - Shared C# protocol in `src/Antrax.Protocol/` (TCP newline JSON)
 - Default endpoint `127.0.0.1:17777`, overridable with `ANTRAX_HOST` and `ANTRAX_PORT`
-- Current messages: `join`, `join_ack`, `ping`, `pong`, `session`, `session_state`, `error`
+- Current messages: `join`, `join_ack`, `ping`, `pong`, `session`, `session_state`, `ready`, `unready`, `lobby`, `lobby_state`, `error`
 - `join_ack` returns a server-assigned `playerId`
 - One dedicated server process is one session of currently joined players
-- Six clients can stay connected at once and read the same session view
-- A two-client join still works
+- After join, those players are in the lobby until a match starts
+- Six clients can stay connected at once. A seventh join is refused
+- The server assigns conquer or protect randomly when a match is about to start
+- After a match starts, a late join fills the side with fewer players, or either open side on a tie
+- A 1v1 start plus one late join is 2v1, and that 2v1 is correct
+- A disconnect after match start removes that player. The match continues short-handed. Remaining players keep their sides
 - `session_state` lists each joined player's `playerId` and `name`
 - Empty slots stay empty. The session view does not list bots
-- Master does not yet refuse a seventh concurrent join. The settled rule is that a seventh concurrent join is refused. See [Match and round phases](match-and-round-phases.md)
-- Lobby start is specified in [Lobby](lobby.md). It is not implemented on master yet
+- Lobby is recorded in [Lobby](lobby.md). It is built on master
 - Match and round phases are specified in [Match and round phases](match-and-round-phases.md). They are not implemented on master yet
 - One-client check: `./scripts/harness/run-check.sh`
 - Two-player session check: `./scripts/harness/run-session-check.sh`
 - Six-client roster check: `./scripts/harness/run-roster-check.sh`
+- Lobby check: `./scripts/harness/run-lobby-check.sh`
 
-Until this slice is implemented, the live loop remains that six-client session. Master proves connectivity. The lobby, the phases, and this arena are specified. They are not built yet.
+Until this slice is implemented, the live loop remains the lobby. Master proves connectivity and lobby start. The phases and this arena are specified. They are not built yet.
 
 ## Scope
 
@@ -52,7 +56,7 @@ This slice covers:
 - Mouse aim
 - Battlerite-style, gamepad-portable controls, with LMB as the basic attack and RMB, Q, E, R, and F as reserved skill inputs
 - Server authority, with clients sending intent
-- The existing one-client, two-player, and six-client harnesses remaining green
+- The existing one-client, two-player, six-client, and lobby harnesses remaining green
 
 This slice does not cover:
 
@@ -62,7 +66,7 @@ This slice does not cover:
 - In-game bots
 - Matchmaking, accounts, hosting, or public servers
 - Changing the server off C# or the client off the current Godot C# project
-- Changing [Lobby](lobby.md) or open lobby implementation work
+- Changing the lobby rules recorded in [Lobby](lobby.md)
 
 A legal match start remains 1v1, 2v2, or 3v3. Those starts follow from 3v3, a minimum of 2 players, and even sides.
 
@@ -137,11 +141,11 @@ Gamepad-portable means the same control roles must be portable to a gamepad. Thi
 
 The lobby remains the wait before a match. See [Lobby](lobby.md).
 
-That lobby page records a 3v3 lobby, up to three slots per side, server assignment of conquer or protect, a match start with at least 2 players, even sides only, no in-game bots, ready-up for every connected player, and a lobby disconnect before a live round that removes that player and leaves the remaining players in the lobby.
+That lobby page records a 3v3 lobby, up to three slots per side, random server assignment of conquer or protect when a match is about to start, a match start with at least 2 players, even sides at match start, no in-game bots, ready-up for every connected player, and a lobby disconnect before a match starts that removes that player and leaves the remaining players in the lobby. After a match starts, a late join fills the smaller side, or either open side on a tie. A 1v1 start plus one late join is 2v1, and that 2v1 is correct. A disconnect after match start removes that player, continues the match short-handed, and does not reassign sides.
 
 This arena slice uses the sides that lobby start already assigns. A player who is still in the lobby is not playing a live round on this map.
 
-This page does not change lobby start rules. How the server splits players across conquer and protect stays as [Lobby](lobby.md) currently records it.
+This page does not change those lobby rules. How the server splits players across conquer and protect stays as [Lobby](lobby.md) currently records it.
 
 ## Relation to match and round phases
 
@@ -157,9 +161,9 @@ Whether players may move, fight, or ready during match start, round end, intermi
 
 ## Late join
 
-After a match starts, a late join is accepted while fewer than six players are connected. The server assigns that player a side immediately: to the side with fewer players, or randomly on a tie. That player cannot play until the next round.
+After a match starts, a late join is accepted while fewer than six players are connected. The late join goes to the side with fewer players. Only on a tie does the server pick randomly among sides that still have an open slot. That player cannot play until the next round.
 
-See [Match and round phases](match-and-round-phases.md). This docs change does not edit open lobby implementation work on PR #7.
+A 1v1 match plus one late join becomes 2v1 on the smaller side. That 2v1 is correct. See [Lobby](lobby.md) and [Match and round phases](match-and-round-phases.md).
 
 The late joiner is in the match and has a side. During the current live round, that player does not play on this map. When the next round goes live, that player may play and spawns for the current role.
 
@@ -169,7 +173,7 @@ A seventh concurrent join remains refused. See [Match and round phases](match-an
 
 A disconnect after match start removes that player. The match continues short-handed. Remaining players keep their sides. There is no side reassignment.
 
-See [Match and round phases](match-and-round-phases.md). This docs change does not edit open lobby implementation work on PR #7.
+See [Lobby](lobby.md) and [Match and round phases](match-and-round-phases.md).
 
 A lobby disconnect before a live round still uses the lobby rule: remove that player and stay in the lobby. See [Lobby](lobby.md). After match end, players return to the lobby, and a later lobby disconnect uses that lobby rule.
 
@@ -181,7 +185,7 @@ This spec does not name new message types. The later implementation step may add
 
 The server remains the source of positions, spawns, sides, and who may play. A client must not be trusted to set those.
 
-`join`, `join_ack`, `ping`, `pong`, `session`, `session_state`, and `error` keep their current meaning. Existing harnesses must still succeed after this slice is implemented.
+`join`, `join_ack`, `ping`, `pong`, `session`, `session_state`, `ready`, `unready`, `lobby`, `lobby_state`, and `error` keep their current meaning. Existing harnesses must still succeed after this slice is implemented.
 
 A client that has not joined does not take arena actions. The server replies with `error`, using the same "join required" rule as ping.
 
@@ -199,6 +203,10 @@ That check still means: the one-client check stays green, two headless clients j
 
 That check still means: the one-client and two-player checks stay green, six headless clients join the same server at once, all six receive different `playerId` values, all six stay connected, all six read the same session view of those six players, and one disconnect leaves the other five connected. A passing run prints `HARNESS_ROSTER_CHECK_OK`.
 
+`./scripts/harness/run-lobby-check.sh` must still succeed after this slice is implemented.
+
+That check still means: even-side start, smaller-side late join, 2v1 after a 1v1 start plus one late join, and short-handed disconnect after match start. A passing run prints `HARNESS_LOBBY_CHECK_OK`.
+
 The implementation step may update harness scripts so those paths still prove the same rules. It must also extend the harness so the arena slice can be proved as far as a headless run allows. Combat kit, health, and damage are not required for that first arena proof, because those details stay open.
 
 The harness remains a development harness. It is not an in-game bot.
@@ -210,14 +218,15 @@ The implementation step for this spec must prove all of the following with a hea
 1. The existing one-client check still passes: connect, `join_ack`, ping/pong, `HARNESS_CHECK_OK`.
 2. The existing two-player session check still passes: two clients join one dedicated server, receive different `playerId` values, stay connected, read the same session view, and one disconnect leaves the other able to ping/pong. `HARNESS_SESSION_CHECK_OK`.
 3. The existing six-client roster check still passes: six clients join one dedicated server, receive six different `playerId` values, stay connected, read the same session view, and one disconnect leaves the other five able to ping/pong. `HARNESS_ROSTER_CHECK_OK`.
-4. A live round uses the isometric camera. A placeholder camera is not the first playable match camera.
-5. Players in that live round share one map.
-6. Playing players spawn on the spawn side for the current role. After the side swap, they spawn for the new role.
-7. Movement intent is WASD. Aim intent is the mouse. The server stays authoritative. Clients send intent.
-8. LMB is the basic-attack input. RMB, Q, E, R, and F are reserved skill inputs. This step does not require a designed combat kit, health value, or damage value.
-9. A late join is assigned to the side with fewer players, or randomly on a tie, and cannot play until the next round.
-10. A disconnect after match start removes that player. The match continues short-handed. Remaining players keep their sides.
-11. Conventional Commits stay enforced, and the harness docs describe the new check. The .NET 10 SDK prerequisite stays visible.
+4. The existing lobby check still passes: even-side start, smaller-side late join, 2v1 after a 1v1 start plus one late join, and short-handed disconnect after match start. `HARNESS_LOBBY_CHECK_OK`.
+5. A live round uses the isometric camera. A placeholder camera is not the first playable match camera.
+6. Players in that live round share one map.
+7. Playing players spawn on the spawn side for the current role. After the side swap, they spawn for the new role.
+8. Movement intent is WASD. Aim intent is the mouse. The server stays authoritative. Clients send intent.
+9. LMB is the basic-attack input. RMB, Q, E, R, and F are reserved skill inputs. This step does not require a designed combat kit, health value, or damage value.
+10. A late join fills the smaller side, or either open side on a tie, and cannot play until the next round. A 1v1 start plus one late join is 2v1, and that 2v1 is correct.
+11. A disconnect after match start removes that player. The match continues short-handed. Remaining players keep their sides.
+12. Conventional Commits stay enforced, and the harness docs describe the new check. The .NET 10 SDK prerequisite stays visible.
 
 A passing arena run that shows shared-map play, role spawns, spawn-side change after the swap, WASD and mouse intent, reserved skill inputs, late-join wait until the next round, and short-handed continue after a post-start disconnect is the proof that this arena slice is done. Combat kit, health, damage, map size, spawn coordinates, move speed, camera angle, camera height, collision, and map art stay open.
 
