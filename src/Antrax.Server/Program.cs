@@ -91,7 +91,7 @@ static async Task HandleClientAsync(TcpClient client, int playerId, GameSession 
                             Name = message.Name,
                         },
                         cancellationToken).ConfigureAwait(false);
-                    Console.WriteLine($"JOIN_ACK playerId={playerId} name={name}");
+                    Console.WriteLine($"JOIN_ACK playerId={playerId} name={name} count={session.Count}");
                     Console.Out.Flush();
                     break;
 
@@ -163,7 +163,7 @@ static async Task HandleClientAsync(TcpClient client, int playerId, GameSession 
         if (joined)
         {
             session.Remove(playerId);
-            Console.WriteLine($"SESSION_LEAVE playerId={playerId}");
+            Console.WriteLine($"SESSION_LEAVE playerId={playerId} count={session.Count}");
             Console.Out.Flush();
         }
     }
