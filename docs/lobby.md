@@ -29,7 +29,7 @@ Read this against the six-client session already on master. See [Architecture](a
 - A two-client join still works
 - `session_state` lists each joined player's `playerId` and `name`
 - Empty slots stay empty. The session view does not list bots
-- A seventh concurrent join is refused. See [Match and round phases](match-and-round-phases.md)
+- Master does not yet refuse a seventh concurrent join. The settled rule is that a seventh concurrent join is refused. See [Match and round phases](match-and-round-phases.md)
 - One-client check: `./scripts/harness/run-check.sh`
 - Two-player session check: `./scripts/harness/run-session-check.sh`
 - Six-client roster check: `./scripts/harness/run-roster-check.sh`
@@ -198,7 +198,7 @@ These are unstated. Do not treat them as settled rules in this slice:
 - A disconnect during match start, round end, intermission, match end, or return to lobby
 - Combat, the crystal claim method, health, and damage
 
-A seventh concurrent join is refused. That rule is specified in [Match and round phases](match-and-round-phases.md).
+A seventh concurrent join is refused. That rule is specified in [Match and round phases](match-and-round-phases.md). It is not implemented on master yet.
 
 Live-round disconnect, the 180-second timer, protect win on timer expiry, side swap after 2 rounds, first to 3, late join, seventh-join refusal, and return to lobby are specified in [Match and round phases](match-and-round-phases.md).
 

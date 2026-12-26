@@ -213,7 +213,7 @@ These are unstated. Do not treat them as settled rules in this slice:
 - An idle or heartbeat timeout
 - Whether a later lobby refuses a join while sides would be uneven
 
-This session slice requires holding up to six clients. A seventh concurrent join is refused. That rule is specified in [Match and round phases](match-and-round-phases.md). Lobby slot, side assignment, ready-up, even-side start, and lobby disconnect rules are specified in [Lobby](lobby.md). An uneven-count join refusal stays open.
+This session slice requires holding up to six clients. Master does not yet refuse a seventh concurrent join. The settled rule is that a seventh concurrent join is refused. That rule is specified in [Match and round phases](match-and-round-phases.md). Lobby slot, side assignment, ready-up, even-side start, and lobby disconnect rules are specified in [Lobby](lobby.md). An uneven-count join refusal stays open.
 
 ## Related pages
 

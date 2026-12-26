@@ -41,7 +41,7 @@ Messages are one JSON object per line.
 
 This is a development protocol, not the final match protocol. Later match code can extend the same shared library.
 
-One running dedicated server is one session. After a successful join, the player is in that session until the connection closes. `session_state` lists each joined player's `playerId` and `name`. Six clients can stay connected at once and read the same membership. A two-client join still works. Empty slots stay empty. See [Two-player session](two-player-session.md) and [Session up to 3v3](session-up-to-3v3.md). A seventh concurrent join is refused. See [Match and round phases](match-and-round-phases.md).
+One running dedicated server is one session. After a successful join, the player is in that session until the connection closes. `session_state` lists each joined player's `playerId` and `name`. Six clients can stay connected at once and read the same membership. A two-client join still works. Empty slots stay empty. See [Two-player session](two-player-session.md) and [Session up to 3v3](session-up-to-3v3.md). Master does not yet refuse a seventh concurrent join. The settled rule is that a seventh concurrent join is refused. See [Match and round phases](match-and-round-phases.md).
 
 The lobby is specified in [Lobby](lobby.md). That spec covers up to three slots per side, server assignment of conquer or protect, ready-up for all connected players, a minimum of 2 players, even sides only, no in-game bots, and lobby disconnect removal before a live round. It is not implemented on master yet.
 
