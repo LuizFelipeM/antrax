@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Prove the lobby slice: assignment at match start, ready-up, clear ready,
-# even-side start, odd-count stay, seventh-join refusal, and lobby disconnect.
+# even-side start, odd-count stay, seventh-join refusal, late join after start,
+# and lobby disconnect.
 # Also runs the existing one-client, two-player, and six-client checks.
 set -euo pipefail
 
@@ -394,6 +395,115 @@ for pid in "${cap_pids[@]}"; do
   slot=$((slot + 1))
 done
 cp "$log_dir/server.log" "$log_dir/server-lobby-cap.log"
+"$root/scripts/harness/stop-server.sh" | tee -a "$log_dir/lobby-check.log"
+
+# After a match starts, a late join is accepted, gets a side, and a seventh join is still refused.
+late_rendezvous="$log_dir/lobby-late-rendezvous"
+rm -rf "$late_rendezvous"
+rm -f "$log_dir"/client-lobby-hold-*.log "$log_dir"/client-lobby-late-*.log
+mkdir -p "$late_rendezvous"
+"$root/scripts/harness/start-server.sh" | tee -a "$log_dir/lobby-check.log"
+wait_for_server
+
+late_pids=()
+run_lobby_client hold-a "harness-lobby-hold-a" "$late_rendezvous" "$log_dir/godot-data-lobby-hold-a" "$log_dir/client-lobby-hold-a.log" &
+late_pids+=("$!")
+pids+=("$!")
+run_lobby_client hold-b "harness-lobby-hold-b" "$late_rendezvous" "$log_dir/godot-data-lobby-hold-b" "$log_dir/client-lobby-hold-b.log" &
+late_pids+=("$!")
+pids+=("$!")
+
+if ! wait_for_log "$log_dir/client-lobby-hold-a.log" "CLIENT_MATCH_START count=2"; then
+  echo "Late-join hold client A did not observe a 1v1 match start" | tee -a "$log_dir/lobby-check.log" >&2
+  cat "$log_dir/client-lobby-hold-a.log" >&2 || true
+  exit 1
+fi
+if ! wait_for_log "$log_dir/client-lobby-hold-b.log" "CLIENT_MATCH_START count=2"; then
+  echo "Late-join hold client B did not observe a 1v1 match start" | tee -a "$log_dir/lobby-check.log" >&2
+  cat "$log_dir/client-lobby-hold-b.log" >&2 || true
+  exit 1
+fi
+if ! wait_for_log "$log_dir/server.log" "MATCH_START count=2 conquer=1 protect=1"; then
+  echo "Late-join server log is missing even-side MATCH_START" | tee -a "$log_dir/lobby-check.log" >&2
+  exit 1
+fi
+
+for slot in 1 2 3 4; do
+  run_lobby_client "late-${slot}" "harness-lobby-late-${slot}" "$late_rendezvous" "$log_dir/godot-data-lobby-late-${slot}" "$log_dir/client-lobby-late-${slot}.log" &
+  late_pids+=("$!")
+  pids+=("$!")
+done
+
+for slot in 1 2 3 4; do
+  if ! wait_for_log "$log_dir/client-lobby-late-${slot}.log" "CLIENT_LATE_JOIN"; then
+    echo "Late join client ${slot} was not accepted after match start" | tee -a "$log_dir/lobby-check.log" >&2
+    cat "$log_dir/client-lobby-late-${slot}.log" >&2 || true
+    exit 1
+  fi
+  late_side="$(awk '{for (i = 1; i <= NF; i++) if ($i ~ /^side=/) { print substr($i, 6); exit }}' "$log_dir/client-lobby-late-${slot}.log")"
+  if [[ "$late_side" != "conquer" && "$late_side" != "protect" ]]; then
+    echo "Late join client ${slot} did not receive a side" | tee -a "$log_dir/lobby-check.log" >&2
+    cat "$log_dir/client-lobby-late-${slot}.log" >&2 || true
+    exit 1
+  fi
+done
+if ! grep -q "LATE_JOIN " "$log_dir/server.log"; then
+  echo "Server log is missing LATE_JOIN after match start" | tee -a "$log_dir/lobby-check.log" >&2
+  exit 1
+fi
+late_join_count="$(grep -c "LATE_JOIN " "$log_dir/server.log" || true)"
+if [[ "$late_join_count" -ne 4 ]]; then
+  echo "Late-join server log has ${late_join_count} LATE_JOIN lines; expected 4" | tee -a "$log_dir/lobby-check.log" >&2
+  exit 1
+fi
+if grep "LATE_JOIN " "$log_dir/server.log" | grep -Evq "side=(conquer|protect)"; then
+  echo "A late join was accepted without a conquer or protect side" | tee -a "$log_dir/lobby-check.log" >&2
+  exit 1
+fi
+
+run_lobby_client late-7 "harness-lobby-late-7" "$late_rendezvous" "$log_dir/godot-data-lobby-late-7" "$log_dir/client-lobby-late-7.log" &
+late_pids+=("$!")
+pids+=("$!")
+
+if ! wait_for_log "$log_dir/client-lobby-late-7.log" "CLIENT_JOIN_REFUSED"; then
+  echo "Seventh join after match start was not refused" | tee -a "$log_dir/lobby-check.log" >&2
+  cat "$log_dir/client-lobby-late-7.log" >&2 || true
+  exit 1
+fi
+if ! grep -q "JOIN_REFUSED" "$log_dir/server.log"; then
+  echo "Server log is missing JOIN_REFUSED for the seventh join after match start" | tee -a "$log_dir/lobby-check.log" >&2
+  exit 1
+fi
+join_ack_count="$(grep -c "JOIN_ACK " "$log_dir/server.log" || true)"
+if [[ "$join_ack_count" -ne 6 ]]; then
+  echo "Late-join server log has ${join_ack_count} JOIN_ACK lines; expected exactly 6" | tee -a "$log_dir/lobby-check.log" >&2
+  exit 1
+fi
+for role in hold-a hold-b; do
+  if ! wait_for_log "$log_dir/client-lobby-${role}.log" "CLIENT_LATE_FULL_HELD count=6"; then
+    echo "Late-join hold client ${role} did not keep six started players after the seventh join" | tee -a "$log_dir/lobby-check.log" >&2
+    cat "$log_dir/client-lobby-${role}.log" >&2 || true
+    exit 1
+  fi
+done
+touch "$late_rendezvous/release"
+
+for pid in "${late_pids[@]}"; do
+  set +e
+  wait "$pid"
+  status=$?
+  set -e
+  if [[ $status -ne 0 ]]; then
+    echo "Late-join lobby client failed (exit $status)" | tee -a "$log_dir/lobby-check.log" >&2
+    exit 1
+  fi
+done
+require_ok hold-a 0 "$log_dir/client-lobby-hold-a.log"
+require_ok hold-b 0 "$log_dir/client-lobby-hold-b.log"
+for slot in 1 2 3 4 7; do
+  require_ok "late-${slot}" 0 "$log_dir/client-lobby-late-${slot}.log"
+done
+cp "$log_dir/server.log" "$log_dir/server-lobby-late.log"
 "$root/scripts/harness/stop-server.sh" | tee -a "$log_dir/lobby-check.log"
 
 # Lobby disconnect removes that player and the rest stay in the lobby.

@@ -56,6 +56,19 @@ internal static class HarnessLobbyClient
             case "drop-b":
                 await RunDisconnectAsync(role);
                 break;
+            case "hold-a":
+            case "hold-b":
+                await RunLateHoldAsync(role);
+                break;
+            case "late-1":
+            case "late-2":
+            case "late-3":
+            case "late-4":
+                await RunLateJoinAsync(role);
+                break;
+            case "late-7":
+                await RunLateSeventhJoinAsync();
+                break;
             default:
                 throw new InvalidOperationException($"Unknown lobby harness role '{role}'");
         }
@@ -241,6 +254,142 @@ internal static class HarnessLobbyClient
         GD.Print($"CLIENT_MATCH_START count={started.Players!.Count} playerId={playerId} side={SideOf(started, playerId)}");
         await WriteRendezvousFileAsync(Path.Combine(rendezvous, $"{role}.started"), "ok", timeout.Token);
         await WaitForRoleFilesAsync(rendezvous, prefix, playerCount, "started", timeout.Token);
+    }
+
+    private static async Task RunLateHoldAsync(string role)
+    {
+        var rendezvous = ReadRequiredEnv("ANTRAX_RENDEZVOUS_DIR");
+        Directory.CreateDirectory(rendezvous);
+        var host = ReadHost();
+        var port = ReadPort();
+        var name = ReadClientName(role == "hold-a" ? "harness-lobby-hold-a" : "harness-lobby-hold-b");
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(90));
+
+        GD.Print($"CLIENT_CONNECT host={host} port={port} role={role} name={name}");
+        using var channel = await ConnectAsync(host, port, timeout.Token);
+        var joinAck = await JoinAsync(channel, name, timeout.Token);
+        var playerId = joinAck.PlayerId!.Value;
+        GD.Print($"CLIENT_JOIN_ACK playerId={playerId} name={name}");
+        await WriteRendezvousFileAsync(JoinedPath(rendezvous, role), $"playerId={playerId}\nname={name}\n", timeout.Token);
+        await WaitForFileAsync(JoinedPath(rendezvous, "hold-a"), timeout.Token);
+        await WaitForFileAsync(JoinedPath(rendezvous, "hold-b"), timeout.Token);
+
+        var before = await RequestLobbyAsync(channel, timeout.Token);
+        AssertLobbyCount(before, 2);
+        AssertPhase(before, LobbyPhases.Lobby);
+        AssertUnassigned(before);
+        await SetReadyAsync(channel, ready: true, timeout.Token);
+        GD.Print($"CLIENT_READY playerId={playerId}");
+        await WriteRendezvousFileAsync(Path.Combine(rendezvous, $"{role}.ready"), "ok", timeout.Token);
+        await WaitForFileAsync(Path.Combine(rendezvous, "hold-a.ready"), timeout.Token);
+        await WaitForFileAsync(Path.Combine(rendezvous, "hold-b.ready"), timeout.Token);
+
+        var started = await WaitUntilStartedAsync(channel, expectedCount: 2, timeout.Token);
+        AssertEvenAssignment(started, expectedCount: 2);
+        GD.Print($"CLIENT_MATCH_START count={started.Players!.Count} playerId={playerId} side={SideOf(started, playerId)}");
+        await WriteRendezvousFileAsync(Path.Combine(rendezvous, $"{role}.started"), "ok", timeout.Token);
+        await WaitForFileAsync(Path.Combine(rendezvous, "hold-a.started"), timeout.Token);
+        await WaitForFileAsync(Path.Combine(rendezvous, "hold-b.started"), timeout.Token);
+
+        await WaitForFileAsync(Path.Combine(rendezvous, "late-1.assigned"), timeout.Token);
+        await WaitForFileAsync(Path.Combine(rendezvous, "late-2.assigned"), timeout.Token);
+        await WaitForFileAsync(Path.Combine(rendezvous, "late-3.assigned"), timeout.Token);
+        await WaitForFileAsync(Path.Combine(rendezvous, "late-4.assigned"), timeout.Token);
+        var filled = await RequestLobbyAsync(channel, timeout.Token);
+        AssertLobbyCount(filled, ProtocolDefaults.FullRosterSize);
+        AssertPhase(filled, LobbyPhases.Started);
+        AssertEveryPlayerHasSide(filled);
+        GD.Print($"CLIENT_LATE_HOLD count={filled.Players!.Count} phase={filled.Phase}");
+        await WriteRendezvousFileAsync(Path.Combine(rendezvous, $"{role}.filled"), "ok", timeout.Token);
+        await WaitForFileAsync(Path.Combine(rendezvous, "late-7.refused"), timeout.Token);
+
+        var afterRefuse = await RequestLobbyAsync(channel, timeout.Token);
+        AssertLobbyCount(afterRefuse, ProtocolDefaults.FullRosterSize);
+        AssertPhase(afterRefuse, LobbyPhases.Started);
+        AssertEveryPlayerHasSide(afterRefuse);
+        GD.Print($"CLIENT_LATE_FULL_HELD count={afterRefuse.Players!.Count}");
+        await WriteRendezvousFileAsync(Path.Combine(rendezvous, $"{role}.confirmed"), "ok", timeout.Token);
+        await WaitForFileAsync(Path.Combine(rendezvous, "release"), timeout.Token);
+        await PingAsync(channel, $"harness-{role}", timeout.Token);
+        GD.Print($"CLIENT_PONG id=harness-{role} playerId={playerId}");
+    }
+
+    private static async Task RunLateJoinAsync(string role)
+    {
+        var rendezvous = ReadRequiredEnv("ANTRAX_RENDEZVOUS_DIR");
+        Directory.CreateDirectory(rendezvous);
+        var host = ReadHost();
+        var port = ReadPort();
+        var slot = role["late-".Length..];
+        var name = ReadClientName($"harness-lobby-late-{slot}");
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(90));
+
+        await WaitForFileAsync(Path.Combine(rendezvous, "hold-a.started"), timeout.Token);
+        await WaitForFileAsync(Path.Combine(rendezvous, "hold-b.started"), timeout.Token);
+
+        GD.Print($"CLIENT_CONNECT host={host} port={port} role={role} name={name}");
+        using var channel = await ConnectAsync(host, port, timeout.Token);
+        var joinAck = await JoinAsync(channel, name, timeout.Token);
+        var playerId = joinAck.PlayerId!.Value;
+        GD.Print($"CLIENT_JOIN_ACK playerId={playerId} name={name}");
+
+        var lobby = await RequestLobbyAsync(channel, timeout.Token);
+        AssertPhase(lobby, LobbyPhases.Started);
+        AssertEveryPlayerHasSide(lobby);
+        var side = SideOf(lobby, playerId);
+        if (side != LobbySides.Conquer && side != LobbySides.Protect)
+        {
+            throw new InvalidOperationException($"Late join player {playerId} has invalid side '{side}'");
+        }
+
+        GD.Print($"CLIENT_LATE_JOIN playerId={playerId} side={side} count={lobby.Players!.Count} phase={lobby.Phase}");
+        await WriteRendezvousFileAsync(Path.Combine(rendezvous, $"{role}.assigned"), $"playerId={playerId}\nside={side}\n", timeout.Token);
+        await WaitForFileAsync(Path.Combine(rendezvous, "late-7.refused"), timeout.Token);
+
+        var afterRefuse = await RequestLobbyAsync(channel, timeout.Token);
+        AssertLobbyCount(afterRefuse, ProtocolDefaults.FullRosterSize);
+        AssertPhase(afterRefuse, LobbyPhases.Started);
+        AssertEveryPlayerHasSide(afterRefuse);
+        if (SideOf(afterRefuse, playerId) != side)
+        {
+            throw new InvalidOperationException($"Late join player {playerId} changed side after assignment");
+        }
+
+        GD.Print($"CLIENT_LATE_JOIN_HELD playerId={playerId} side={side}");
+        await WaitForFileAsync(Path.Combine(rendezvous, "release"), timeout.Token);
+        await PingAsync(channel, $"harness-{role}", timeout.Token);
+        GD.Print($"CLIENT_PONG id=harness-{role} playerId={playerId}");
+    }
+
+    private static async Task RunLateSeventhJoinAsync()
+    {
+        var rendezvous = ReadRequiredEnv("ANTRAX_RENDEZVOUS_DIR");
+        Directory.CreateDirectory(rendezvous);
+        var host = ReadHost();
+        var port = ReadPort();
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(90));
+
+        await WaitForFileAsync(Path.Combine(rendezvous, "hold-a.filled"), timeout.Token);
+        await WaitForFileAsync(Path.Combine(rendezvous, "hold-b.filled"), timeout.Token);
+
+        var name = ReadClientName("harness-lobby-late-7");
+        GD.Print($"CLIENT_CONNECT host={host} port={port} role=late-7 name={name}");
+        using var channel = await ConnectAsync(host, port, timeout.Token);
+        await channel.SendAsync(
+            new ProtocolMessage
+            {
+                Type = MessageTypes.Join,
+                Name = name,
+            },
+            timeout.Token);
+        var reply = await channel.ReceiveAsync(timeout.Token);
+        if (reply.Type != MessageTypes.Error || string.IsNullOrWhiteSpace(reply.Error) || !reply.Error.Contains("full", StringComparison.OrdinalIgnoreCase))
+        {
+            throw new InvalidOperationException($"Expected seventh join refusal after match start, got type={reply.Type} ok={reply.Ok} error={reply.Error}");
+        }
+
+        GD.Print($"CLIENT_JOIN_REFUSED error={reply.Error}");
+        await WriteRendezvousFileAsync(Path.Combine(rendezvous, "late-7.refused"), reply.Error, timeout.Token);
     }
 
     private static async Task RunFullLobbyHoldAsync(string role)
@@ -595,6 +744,17 @@ internal static class HarnessLobbyClient
         {
             throw new InvalidOperationException(
                 $"Expected even sides, got conquer={conquer} protect={protect} count={expectedCount}");
+        }
+    }
+
+    private static void AssertEveryPlayerHasSide(ProtocolMessage lobby)
+    {
+        foreach (var player in lobby.Players!)
+        {
+            if (player.Side != LobbySides.Conquer && player.Side != LobbySides.Protect)
+            {
+                throw new InvalidOperationException($"Player {player.PlayerId} has no assigned side after match start");
+            }
         }
     }
 
