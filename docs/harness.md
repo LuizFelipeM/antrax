@@ -92,7 +92,7 @@ The one-client and two-player commands remain:
 ./scripts/harness/run-session-check.sh
 ```
 
-See [Session up to 3v3](session-up-to-3v3.md) for the connectivity rules this check proves. The lobby check then proves that a seventh concurrent join is refused.
+See [Session up to 3v3](session-up-to-3v3.md) for the connectivity rules this check proves. This roster check does not prove seventh-join refusal. The settled rule is that a seventh concurrent join is refused. The lobby check proves that refusal.
 
 ## Lobby check
 
@@ -130,6 +130,8 @@ The earlier commands remain:
 ```
 
 See [Lobby](lobby.md) for the lobby rules this check proves.
+
+The match and round phase check is specified in [Match and round phases](match-and-round-phases.md) and belongs to a later implementation step. That later check must keep this six-client roster check green, along with the one-client, two-player, and lobby checks.
 
 ## Install tools only
 

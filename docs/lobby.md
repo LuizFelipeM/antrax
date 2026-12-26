@@ -10,7 +10,7 @@ Before any harness run of this slice, install a .NET 10 SDK. A `dotnet` runtime 
 
 The merged session holds up to six joined clients on one dedicated server, with unique player ids and a shared session view. Empty slots stay empty. See [Session up to 3v3](session-up-to-3v3.md).
 
-This slice adds the lobby on that session: side slots, server assignment of conquer or protect at match start, even-side start with at least 2 players, ready-up, clear ready, odd-count stay, seventh-join refusal, lobby disconnect removal, a late join after match start that fills the smaller side, and a disconnect after match start that leaves the match short-handed. Rounds, combat, and scoring stay for later specs. The late-join play restriction is recorded here; this slice does not implement rounds and does not enforce that restriction in code.
+This slice adds the lobby on that session: side slots, server assignment of conquer or protect at match start, even-side start with at least 2 players, ready-up, clear ready, odd-count stay, seventh-join refusal, lobby disconnect removal, a late join after match start that fills the smaller side, and a disconnect after match start that leaves the match short-handed. Match and round phases are specified in [Match and round phases](match-and-round-phases.md). Combat stays for a later spec. The late-join play restriction is recorded here; this slice does not implement rounds and does not enforce that restriction in code.
 
 ## Current lobby
 
@@ -73,6 +73,7 @@ This slice covers:
 
 This slice does not cover:
 
+- Implementing match and round phases. Those phases are specified in [Match and round phases](match-and-round-phases.md)
 - Round timer, score, side swap, or return to lobby after a match
 - Combat, movement, camera, spawns, or the crystal objective
 - In-game bots
@@ -186,7 +187,7 @@ This rule applies in the lobby, before a match starts.
 
 A player who disconnects after match start is removed. The match continues short-handed. Remaining players keep their sides. The server does not reassign sides on that disconnect.
 
-This is the settled choice for this slice.
+This is the settled choice for this slice. Live rounds are not built yet. The later live-round disconnect rule is specified in [Match and round phases](match-and-round-phases.md).
 
 ## Protocol for this slice
 
@@ -247,7 +248,7 @@ The headless harness proves all of the following, with no editor and no human at
 14. A disconnect after match start removes that player. The match continues short-handed, and the remaining player keeps the assigned side.
 15. Conventional Commits stay enforced, and the harness docs describe the new check. The .NET 10 SDK prerequisite stays visible.
 
-A passing even-side ready-up run, a late join after match start that fills the smaller side, a seventh-join refusal, a short-handed disconnect after match start, and a lobby disconnect that leaves the remaining players in the lobby, is the proof that this lobby slice is done. Rounds, combat, and scoring stay for later steps. The late-join play restriction is recorded here and is not enforced in code yet, because rounds are not built.
+A passing even-side ready-up run, a late join after match start that fills the smaller side, a seventh-join refusal, a short-handed disconnect after match start, and a lobby disconnect that leaves the remaining players in the lobby, is the proof that this lobby slice is done. Match and round phases are specified in [Match and round phases](match-and-round-phases.md). Combat stays for a later step. The late-join play restriction is recorded here and is not enforced in code yet, because rounds are not built.
 
 Run that proof with:
 
@@ -264,10 +265,14 @@ These are unstated. Do not treat them as settled rules in this slice:
 - Whether player ids are reused after a disconnect
 - Whether display names must be unique
 - An idle or heartbeat timeout
-- Round timer, score, side swap, spawns, combat, and the crystal objective
+- Combat, the crystal claim method, health, and damage
+
+Live-round disconnect, the 180-second timer, protect win on timer expiry, side swap after 2 rounds, first to 3, and return to lobby are specified in [Match and round phases](match-and-round-phases.md). Those phases are not built in this slice.
+
 
 ## Related pages
 
+- [Match and round phases](match-and-round-phases.md)
 - [Session up to 3v3](session-up-to-3v3.md)
 - [Two-player session](two-player-session.md)
 - [Game concept](game-concept.md)
