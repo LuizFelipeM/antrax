@@ -9,8 +9,18 @@ public partial class HarnessClient : Node
         var exitCode = 1;
         try
         {
-            await RunRoundTripAsync();
-            GD.Print("HARNESS_OK");
+            var mode = System.Environment.GetEnvironmentVariable("ANTRAX_HARNESS_MODE");
+            if (string.Equals(mode, "session", StringComparison.OrdinalIgnoreCase))
+            {
+                await RunSessionClientAsync();
+                GD.Print("HARNESS_SESSION_OK");
+            }
+            else
+            {
+                await RunRoundTripAsync();
+                GD.Print("HARNESS_OK");
+            }
+
             exitCode = 0;
         }
         catch (Exception ex)
@@ -26,43 +36,247 @@ public partial class HarnessClient : Node
     {
         var host = System.Environment.GetEnvironmentVariable("ANTRAX_HOST") ?? ProtocolDefaults.Host;
         var port = ReadPort();
+        var name = ReadClientName(ProtocolDefaults.HarnessClientName);
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
 
         GD.Print($"CLIENT_CONNECT host={host} port={port}");
         using var channel = await LineChannel.ConnectAsync(host, port, timeout.Token);
 
+        var joinAck = await JoinAsync(channel, name, timeout.Token);
+        GD.Print($"CLIENT_JOIN_ACK playerId={joinAck.PlayerId}");
+
+        const string pingId = "harness-1";
+        await PingAsync(channel, pingId, timeout.Token);
+        GD.Print($"CLIENT_PONG id={pingId} playerId={joinAck.PlayerId}");
+    }
+
+    private static async Task RunSessionClientAsync()
+    {
+        var role = ReadRequiredEnv("ANTRAX_HARNESS_ROLE");
+        if (role is not ("a" or "b"))
+        {
+            throw new InvalidOperationException($"ANTRAX_HARNESS_ROLE must be 'a' or 'b', got '{role}'");
+        }
+
+        var rendezvous = ReadRequiredEnv("ANTRAX_RENDEZVOUS_DIR");
+        Directory.CreateDirectory(rendezvous);
+
+        var host = System.Environment.GetEnvironmentVariable("ANTRAX_HOST") ?? ProtocolDefaults.Host;
+        var port = ReadPort();
+        var defaultName = role == "a" ? ProtocolDefaults.HarnessClientNameA : ProtocolDefaults.HarnessClientNameB;
+        var name = ReadClientName(defaultName);
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(45));
+
+        GD.Print($"CLIENT_CONNECT host={host} port={port} role={role} name={name}");
+        using var channel = await LineChannel.ConnectAsync(host, port, timeout.Token);
+
+        var joinAck = await JoinAsync(channel, name, timeout.Token);
+        var playerId = joinAck.PlayerId!.Value;
+        GD.Print($"CLIENT_JOIN_ACK playerId={playerId} name={name}");
+        await File.WriteAllTextAsync(JoinedPath(rendezvous, role), $"playerId={playerId}\nname={name}\n", timeout.Token);
+
+        var peerRole = role == "a" ? "b" : "a";
+        await WaitForFileAsync(JoinedPath(rendezvous, peerRole), timeout.Token);
+        var selfJoin = ReadJoinedFile(JoinedPath(rendezvous, role));
+        var peerJoin = ReadJoinedFile(JoinedPath(rendezvous, peerRole));
+        if (selfJoin.PlayerId == peerJoin.PlayerId)
+        {
+            throw new InvalidOperationException($"Both clients received the same playerId={selfJoin.PlayerId}");
+        }
+
+        GD.Print($"CLIENT_PEER_JOIN role={peerRole} playerId={peerJoin.PlayerId} name={peerJoin.Name}");
+
+        var firstPingId = $"harness-{role}-1";
+        await PingAsync(channel, firstPingId, timeout.Token);
+        GD.Print($"CLIENT_PONG id={firstPingId} playerId={playerId}");
+
+        await File.WriteAllTextAsync(Path.Combine(rendezvous, $"{role}.pinged"), firstPingId, timeout.Token);
+        await WaitForFileAsync(Path.Combine(rendezvous, $"{peerRole}.pinged"), timeout.Token);
+
+        var expected = new Dictionary<int, string>
+        {
+            [selfJoin.PlayerId] = selfJoin.Name,
+            [peerJoin.PlayerId] = peerJoin.Name,
+        };
+        var sessionPlayers = await RequestSessionAsync(channel, timeout.Token);
+        AssertSessionPlayers(sessionPlayers, expected);
+        GD.Print($"CLIENT_SESSION_STATE count={sessionPlayers.Count} playerIds={string.Join(",", sessionPlayers.Select(player => player.PlayerId))}");
+        await File.WriteAllTextAsync(Path.Combine(rendezvous, $"{role}.session"), "ok", timeout.Token);
+        await WaitForFileAsync(Path.Combine(rendezvous, $"{peerRole}.session"), timeout.Token);
+
+        if (role == "a")
+        {
+            GD.Print("CLIENT_DISCONNECT role=a");
+            return;
+        }
+
+        await WaitForFileAsync(Path.Combine(rendezvous, "a.left"), timeout.Token);
+        await WaitUntilPlayerGoneAsync(channel, selfJoin.PlayerId, peerJoin.PlayerId, timeout.Token);
+
+        const string secondPingId = "harness-b-2";
+        await PingAsync(channel, secondPingId, timeout.Token);
+        GD.Print($"CLIENT_PONG id={secondPingId} playerId={playerId}");
+
+        var remaining = await RequestSessionAsync(channel, timeout.Token);
+        AssertSessionPlayers(
+            remaining,
+            new Dictionary<int, string> { [selfJoin.PlayerId] = selfJoin.Name });
+        GD.Print($"CLIENT_SESSION_STATE_AFTER_LEAVE count={remaining.Count} playerId={selfJoin.PlayerId}");
+    }
+
+    private static async Task<ProtocolMessage> JoinAsync(LineChannel channel, string name, CancellationToken cancellationToken)
+    {
         await channel.SendAsync(
             new ProtocolMessage
             {
                 Type = MessageTypes.Join,
-                Name = ProtocolDefaults.HarnessClientName,
+                Name = name,
             },
-            timeout.Token);
+            cancellationToken);
 
-        var joinAck = await channel.ReceiveAsync(timeout.Token);
+        var joinAck = await channel.ReceiveAsync(cancellationToken);
         if (joinAck.Type != MessageTypes.JoinAck || joinAck.Ok != true || joinAck.PlayerId is null)
         {
             throw new InvalidOperationException($"Expected join_ack, got type={joinAck.Type} ok={joinAck.Ok} error={joinAck.Error}");
         }
 
-        GD.Print($"CLIENT_JOIN_ACK playerId={joinAck.PlayerId}");
+        return joinAck;
+    }
 
-        const string pingId = "harness-1";
+    private static async Task PingAsync(LineChannel channel, string pingId, CancellationToken cancellationToken)
+    {
         await channel.SendAsync(
             new ProtocolMessage
             {
                 Type = MessageTypes.Ping,
                 Id = pingId,
             },
-            timeout.Token);
+            cancellationToken);
 
-        var pong = await channel.ReceiveAsync(timeout.Token);
+        var pong = await channel.ReceiveAsync(cancellationToken);
         if (pong.Type != MessageTypes.Pong || pong.Id != pingId)
         {
             throw new InvalidOperationException($"Expected pong id={pingId}, got type={pong.Type} id={pong.Id} error={pong.Error}");
         }
+    }
 
-        GD.Print($"CLIENT_PONG id={pong.Id} playerId={pong.PlayerId}");
+    private static async Task<List<SessionPlayer>> RequestSessionAsync(LineChannel channel, CancellationToken cancellationToken)
+    {
+        await channel.SendAsync(
+            new ProtocolMessage
+            {
+                Type = MessageTypes.Session,
+            },
+            cancellationToken);
+
+        var reply = await channel.ReceiveAsync(cancellationToken);
+        if (reply.Type != MessageTypes.SessionState || reply.Players is null)
+        {
+            throw new InvalidOperationException($"Expected session_state, got type={reply.Type} error={reply.Error}");
+        }
+
+        return reply.Players;
+    }
+
+    private static async Task WaitUntilPlayerGoneAsync(
+        LineChannel channel,
+        int selfId,
+        int goneId,
+        CancellationToken cancellationToken)
+    {
+        while (true)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var players = await RequestSessionAsync(channel, cancellationToken);
+            var ids = players.Select(player => player.PlayerId).ToHashSet();
+            if (ids.Contains(selfId) && !ids.Contains(goneId) && ids.Count == 1)
+            {
+                return;
+            }
+
+            await Task.Delay(50, cancellationToken);
+        }
+    }
+
+    private static void AssertSessionPlayers(List<SessionPlayer> players, Dictionary<int, string> expected)
+    {
+        if (players.Count != expected.Count)
+        {
+            throw new InvalidOperationException($"Expected {expected.Count} session players, got {players.Count}");
+        }
+
+        var seen = new HashSet<int>();
+        foreach (var player in players)
+        {
+            if (!expected.TryGetValue(player.PlayerId, out var expectedName))
+            {
+                throw new InvalidOperationException($"Unexpected session playerId={player.PlayerId} name={player.Name}");
+            }
+
+            if (!string.Equals(player.Name, expectedName, StringComparison.Ordinal))
+            {
+                throw new InvalidOperationException(
+                    $"Session name mismatch for playerId={player.PlayerId}: expected '{expectedName}', got '{player.Name}'");
+            }
+
+            if (!seen.Add(player.PlayerId))
+            {
+                throw new InvalidOperationException($"Duplicate session playerId={player.PlayerId}");
+            }
+        }
+    }
+
+    private static string JoinedPath(string rendezvous, string role) => Path.Combine(rendezvous, $"{role}.joined");
+
+    private static (int PlayerId, string Name) ReadJoinedFile(string path)
+    {
+        var lines = File.ReadAllLines(path);
+        int? playerId = null;
+        string? name = null;
+        foreach (var line in lines)
+        {
+            if (line.StartsWith("playerId=", StringComparison.Ordinal))
+            {
+                playerId = int.Parse(line["playerId=".Length..]);
+            }
+            else if (line.StartsWith("name=", StringComparison.Ordinal))
+            {
+                name = line["name=".Length..];
+            }
+        }
+
+        if (playerId is null || name is null)
+        {
+            throw new InvalidOperationException($"Invalid join rendezvous file: {path}");
+        }
+
+        return (playerId.Value, name);
+    }
+
+    private static async Task WaitForFileAsync(string path, CancellationToken cancellationToken)
+    {
+        while (!File.Exists(path))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            await Task.Delay(50, cancellationToken);
+        }
+    }
+
+    private static string ReadClientName(string fallback)
+    {
+        var raw = System.Environment.GetEnvironmentVariable("ANTRAX_CLIENT_NAME");
+        return string.IsNullOrWhiteSpace(raw) ? fallback : raw;
+    }
+
+    private static string ReadRequiredEnv(string name)
+    {
+        var raw = System.Environment.GetEnvironmentVariable(name);
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            throw new InvalidOperationException($"{name} is required for the session harness");
+        }
+
+        return raw;
     }
 
     private static int ReadPort()

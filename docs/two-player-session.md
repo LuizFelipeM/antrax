@@ -2,29 +2,30 @@
 
 [Back to index](index.md)
 
-This page specifies the next connectivity slice for Antrax. It does not implement the game.
+This page records the two-player session connectivity slice for Antrax. It does not implement lobby, combat, or rounds.
 
 Two clients stay on one dedicated C# server, each with a unique player id, and both clients can read the same session view. The existing one-client ping/pong harness stays green. A later match may start with 2 players on even sides. This slice is connectivity only.
 
 ## Purpose
 
-The merged harness proves one headless client can connect, join, and complete ping/pong. That loop has no shared session. This spec is the step that puts two players in one session on the dedicated server so a later match can start from a real two-client join.
+The first harness proved one headless client can connect, join, and complete ping/pong. This slice puts two players in one session on the dedicated server so a later match can start from a real two-client join.
 
-## Starting point on master
+## Current session
 
-Read this against the harness already on master. See [Architecture](architecture.md) and [Harness](harness.md).
+See [Architecture](architecture.md) and [Harness](harness.md).
 
 - Godot 4 C# client in `client/`
 - Dedicated C# server in `src/Antrax.Server/`
 - Shared C# protocol in `src/Antrax.Protocol/` (TCP newline JSON)
 - Default endpoint `127.0.0.1:17777`, overridable with `ANTRAX_HOST` and `ANTRAX_PORT`
-- Current messages: `join`, `join_ack`, `ping`, `pong`, `error`
-- `join_ack` already returns a server-assigned `playerId`
-- The server can accept more than one TCP client and handle each connection on its own
-- There is no shared session state and no session view
-- The headless check still runs one client: `./scripts/harness/run-check.sh`
+- Messages: `join`, `join_ack`, `ping`, `pong`, `session`, `session_state`, `error`
+- `join_ack` returns a server-assigned `playerId`
+- One dedicated server process is one session of currently joined players
+- Two clients can stay connected at once and read the same session view
+- One-client check: `./scripts/harness/run-check.sh`
+- Two-player session check: `./scripts/harness/run-session-check.sh`
 
-Until this slice is implemented, the live loop remains that one-client harness.
+The live loop includes this two-player session. The one-client harness remains the first check.
 
 ## Scope
 
@@ -130,19 +131,17 @@ Unknown types still get `error`.
 
 This spec uses a request/reply for the session view so the current one-client harness can keep sending `join`, reading `join_ack`, sending `ping`, and reading `pong` without a new unsolicited message on that path. An implementation may also push `session_state` when membership changes, if the one-client ping/pong check still passes.
 
-## Compatibility with the current harness
+## Compatibility with the one-client harness
 
-`./scripts/harness/run-check.sh` must still succeed after this slice is implemented.
+`./scripts/harness/run-check.sh` still succeeds.
 
 That check still means: one client connects, receives `join_ack`, completes ping/pong, and the run prints `HARNESS_CHECK_OK`.
 
-The implementation step may update harness scripts so a one-client run still proves that path. It must also extend the harness so two headless clients can join the same server at once.
+The harness also runs two headless clients against the same server at once. The first harness remains a development harness. It is not an in-game bot.
 
-The first harness remains a development harness. It is not an in-game bot.
+## What the harness proves
 
-## What the later implementation step must prove
-
-The implementation step for this spec must prove all of the following with a headless harness, with no editor and no human at the machine:
+The headless harness proves all of the following, with no editor and no human at the machine:
 
 1. The existing one-client check still passes: connect, `join_ack`, ping/pong, `HARNESS_CHECK_OK`.
 2. Two clients can connect to one dedicated server at the same time and both receive a successful `join_ack`.
@@ -153,6 +152,14 @@ The implementation step for this spec must prove all of the following with a hea
 7. Conventional Commits stay enforced, and the harness docs describe the new check.
 
 A passing two-client run is the proof that this connectivity slice is done. Lobby, combat, and rounds stay for later steps.
+
+Run that proof with:
+
+```bash
+./scripts/harness/run-session-check.sh
+```
+
+A passing run prints `HARNESS_SESSION_CHECK_OK`. The one-client check still prints `HARNESS_CHECK_OK`.
 
 ## Open details
 

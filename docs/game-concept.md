@@ -23,8 +23,8 @@ This page records the current concept only. Combat, art, and full match rules ar
 
 Those topics stay out of the first harness on purpose. New design notes should land on this page, or on a linked page added to the [index](index.md), as they are decided.
 
-The next connectivity slice is specified in [Two-player session](two-player-session.md): two clients on one dedicated server, unique player ids, both kept connected, and a shared session view. That page is a spec. It is not implemented yet.
+The current connectivity slice is [Two-player session](two-player-session.md): two clients on one dedicated server, unique player ids, both kept connected, and a shared session view.
 
 ## Current playable slice
 
-A headless Godot client can connect to the C# server on localhost, send `join`, receive `join_ack`, send `ping`, and receive `pong`. That is the whole match loop for now. See [Harness](harness.md).
+A headless Godot client can connect to the C# server on localhost, send `join`, receive `join_ack`, send `ping`, and receive `pong`. Two headless clients can join the same dedicated server at once, keep unique player ids, stay connected, and read the same session view. That is the whole match loop for now. See [Harness](harness.md).

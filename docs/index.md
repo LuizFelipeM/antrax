@@ -10,18 +10,21 @@ Start here, then follow the page that matches the job.
 | --- | --- |
 | [Game concept](game-concept.md) | High-level idea for Antrax and what exists today |
 | [Architecture](architecture.md) | Client, dedicated server, and shared protocol |
-| [Two-player session](two-player-session.md) | Spec for two clients on one dedicated server, unique ids, and a shared session view |
-| [Harness](harness.md) | How an agent builds, starts the server, runs the client check, and finds logs |
+| [Two-player session](two-player-session.md) | Two clients on one dedicated server, unique ids, and a shared session view |
+| [Harness](harness.md) | How an agent builds, starts the server, runs the one-client and two-player checks, and finds logs |
 | [Commit guardrails](commits.md) | Conventional Commits rule, hook install, and rejected examples |
 | [Publishing](publishing.md) | How to deploy these pages as a wiki later |
 
 ## Fast path for agents
 
+Before running the harness, install a .NET 10 SDK. A `dotnet` runtime alone is not enough, because `global.json` requires SDK 10.0.100. Godot .NET is required to run the client.
+
 1. Install the commit hook: `./scripts/install-git-hooks.sh`
 2. Run the headless round-trip check: `./scripts/harness/run-check.sh`
-3. Read logs in `logs/harness/`
+3. Run the two-player session check: `./scripts/harness/run-session-check.sh`
+4. Read logs in `logs/harness/`
 
-The check command installs missing tools, builds the C# projects, starts the dedicated server, runs the Godot client headless, and fails if connect + join ack + ping/pong does not succeed.
+The one-client check installs missing tools, builds the C# projects, starts the dedicated server, runs the Godot client headless, and fails if connect + join ack + ping/pong does not succeed. The session check keeps that path green, then proves two headless clients can join one server at once.
 
 ## Repo map
 

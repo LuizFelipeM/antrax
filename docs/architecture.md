@@ -18,14 +18,14 @@ GDScript remains available later for client-only presentation code if that becom
 Godot 4 C# client  -- TCP newline JSON -->  C# dedicated server
         ^                                         |
         |                                         |
-        +-------- join_ack / pong ----------------+
+        +----- join_ack / pong / session_state ---+
 ```
 
 Default endpoint: `127.0.0.1:17777`
 
 Override with `ANTRAX_HOST` and `ANTRAX_PORT`.
 
-## Protocol (first slice)
+## Protocol
 
 Messages are one JSON object per line.
 
@@ -35,11 +35,13 @@ Messages are one JSON object per line.
 | Server → client | `join_ack` | Confirm the join and assign `playerId` |
 | Client → server | `ping` | Round-trip probe with an `id` |
 | Server → client | `pong` | Echo the same `id` |
+| Client → server | `session` | Ask for the current session view. Requires a prior join |
+| Server → client | `session_state` | Reply with the players currently in the session |
 | Server → client | `error` | Reject an unknown or out-of-order message |
 
 This is a development protocol, not the final match protocol. Later match code can extend the same shared library.
 
-The next connectivity slice is specified in [Two-player session](two-player-session.md). That spec adds a shared session view for two joined clients. It is not implemented on master yet.
+One running dedicated server is one session. After a successful join, the player is in that session until the connection closes. `session_state` lists each joined player's `playerId` and `name`. Two clients can stay connected at once and read the same membership. See [Two-player session](two-player-session.md). Lobby, combat, and rounds are still later slices.
 
 ## Why the server is not a Godot process
 

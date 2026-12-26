@@ -4,6 +4,12 @@
 
 The harness lets an agent build, run, and test the client-server loop with no editor and no human at the machine.
 
+## Prerequisites
+
+Before running the harness, install a .NET 10 SDK. A `dotnet` runtime alone is not enough, because `global.json` requires SDK 10.0.100. Godot .NET is required to run the client.
+
+`./scripts/harness/ensure-tools.sh` can install missing tools on this Linux path. That helper still needs the SDK, not only a runtime.
+
 ## One command
 
 From the repo root:
@@ -24,7 +30,36 @@ That command:
 
 A passing run prints `HARNESS_CHECK_OK` and exits `0`. Any missed round-trip exits non-zero.
 
-This command still covers one client. The two-client session check is specified in [Two-player session](two-player-session.md) and belongs to the later implementation step.
+This command still covers one client. Keep it as the connectivity smoke check.
+
+## Two-player session check
+
+From the repo root:
+
+```bash
+./scripts/harness/run-session-check.sh
+```
+
+That command:
+
+1. Runs `./scripts/harness/run-check.sh` and requires `HARNESS_CHECK_OK`
+2. Starts one dedicated server
+3. Launches two headless Godot clients at once, named `harness-client-a` and `harness-client-b`
+4. Requires both `join_ack` messages to carry different `playerId` values
+5. Requires each client to stay connected and complete ping/pong while the other remains joined
+6. Requires each client to read the same `session_state` listing those two players
+7. Disconnects client A and requires client B to stay connected, complete ping/pong, and read a session view that lists only client B
+8. Stops the server
+
+A passing run prints `HARNESS_SESSION_CHECK_OK` and exits `0`.
+
+The one-client command remains:
+
+```bash
+./scripts/harness/run-check.sh
+```
+
+See [Two-player session](two-player-session.md) for the connectivity rules this check proves.
 
 ## Install tools only
 
@@ -76,8 +111,11 @@ Harness logs go to `logs/harness/`:
 | File | Contents |
 | --- | --- |
 | `logs/harness/check.log` | Full `run-check.sh` output |
+| `logs/harness/session-check.log` | Full `run-session-check.sh` output |
 | `logs/harness/server.log` | Dedicated server stdout/stderr |
-| `logs/harness/client.log` | Headless Godot client stdout/stderr |
+| `logs/harness/client.log` | Headless Godot client stdout/stderr for the one-client check |
+| `logs/harness/client-a.log` | Headless Godot client A for the two-player session check |
+| `logs/harness/client-b.log` | Headless Godot client B for the two-player session check |
 | `logs/harness/server.pid` | Background server pid, if the server is running |
 
 `logs/` is gitignored.
@@ -91,11 +129,17 @@ Harness logs go to `logs/harness/`:
 | `ANTRAX_LOG_DIR` | `logs/harness` | Log directory |
 | `GODOT` | unset | Optional path to the Godot .NET binary |
 | `ANTRAX_TOOLS_DIR` | `~/.local` | Where `ensure-tools.sh` installs Godot |
+| `ANTRAX_CLIENT_NAME` | `harness-client` | Join name. The session check sets `harness-client-a` and `harness-client-b` |
+| `ANTRAX_HARNESS_MODE` | unset | Set to `session` to run the two-player session client path |
+| `ANTRAX_HARNESS_ROLE` | unset | `a` or `b` when `ANTRAX_HARNESS_MODE=session` |
+| `ANTRAX_RENDEZVOUS_DIR` | unset | Directory the two session clients use to wait for each other |
 
 ## Failure checks
 
 The check fails if any of these happen:
 
+- A .NET 10 SDK is missing. A `dotnet` runtime alone is not enough, because `global.json` requires SDK 10.0.100
+- Godot .NET is missing, so the client cannot run
 - Tools cannot be installed or found
 - A C# project fails to build
 - The server never prints `SERVER_READY`
@@ -103,6 +147,14 @@ The check fails if any of these happen:
 - `join_ack` is missing or not ok
 - `pong` does not echo the ping id
 - Client or server logs lack the success markers
+
+The two-player session check also fails if:
+
+- The one-client check does not print `HARNESS_CHECK_OK`
+- Either session client fails to join, ping, or read `session_state`
+- The two `join_ack` messages share a `playerId`
+- The two session views do not list the same two players
+- Client A disconnecting drops client B or blocks B's later ping/pong
 
 ## Manual loop
 
@@ -114,4 +166,4 @@ The check fails if any of these happen:
 ./scripts/harness/stop-server.sh
 ```
 
-Prefer `./scripts/harness/run-check.sh` for automated agent runs.
+Prefer `./scripts/harness/run-check.sh` for the one-client path, and `./scripts/harness/run-session-check.sh` when proving the two-player session.

@@ -19,6 +19,9 @@ public sealed class ProtocolMessage
     [JsonPropertyName("id")]
     public string? Id { get; set; }
 
+    [JsonPropertyName("players")]
+    public List<SessionPlayer>? Players { get; set; }
+
     [JsonPropertyName("error")]
     public string? Error { get; set; }
 }

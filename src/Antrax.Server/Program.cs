@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Sockets;
 using Antrax.Protocol;
+using Antrax.Server;
 
 var host = Environment.GetEnvironmentVariable("ANTRAX_HOST") ?? ProtocolDefaults.Host;
 var port = ReadPort();
@@ -19,6 +20,7 @@ Console.WriteLine($"SERVER_READY host={bindAddress} port={port}");
 Console.Out.Flush();
 
 var nextPlayerId = 0;
+var session = new GameSession();
 try
 {
     while (!cts.IsCancellationRequested)
@@ -34,7 +36,7 @@ try
         }
 
         var playerId = Interlocked.Increment(ref nextPlayerId);
-        _ = Task.Run(() => HandleClientAsync(client, playerId, cts.Token), cts.Token);
+        _ = Task.Run(() => HandleClientAsync(client, playerId, session, cts.Token), cts.Token);
     }
 }
 finally
@@ -59,7 +61,7 @@ static int ReadPort()
     return port;
 }
 
-static async Task HandleClientAsync(TcpClient client, int playerId, CancellationToken cancellationToken)
+static async Task HandleClientAsync(TcpClient client, int playerId, GameSession session, CancellationToken cancellationToken)
 {
     client.NoDelay = true;
     var remote = client.Client.RemoteEndPoint?.ToString() ?? "unknown";
@@ -77,7 +79,9 @@ static async Task HandleClientAsync(TcpClient client, int playerId, Cancellation
             switch (message.Type)
             {
                 case MessageTypes.Join:
+                    var name = message.Name ?? "";
                     joined = true;
+                    session.AddOrUpdate(playerId, name);
                     await channel.SendAsync(
                         new ProtocolMessage
                         {
@@ -87,20 +91,14 @@ static async Task HandleClientAsync(TcpClient client, int playerId, Cancellation
                             Name = message.Name,
                         },
                         cancellationToken).ConfigureAwait(false);
-                    Console.WriteLine($"JOIN_ACK playerId={playerId} name={message.Name}");
+                    Console.WriteLine($"JOIN_ACK playerId={playerId} name={name}");
                     Console.Out.Flush();
                     break;
 
                 case MessageTypes.Ping:
                     if (!joined)
                     {
-                        await channel.SendAsync(
-                            new ProtocolMessage
-                            {
-                                Type = MessageTypes.Error,
-                                Error = "join required before ping",
-                            },
-                            cancellationToken).ConfigureAwait(false);
+                        await SendJoinRequiredAsync(channel, "ping", cancellationToken).ConfigureAwait(false);
                         break;
                     }
 
@@ -113,6 +111,25 @@ static async Task HandleClientAsync(TcpClient client, int playerId, Cancellation
                         },
                         cancellationToken).ConfigureAwait(false);
                     Console.WriteLine($"PONG playerId={playerId} id={message.Id}");
+                    Console.Out.Flush();
+                    break;
+
+                case MessageTypes.Session:
+                    if (!joined)
+                    {
+                        await SendJoinRequiredAsync(channel, "session", cancellationToken).ConfigureAwait(false);
+                        break;
+                    }
+
+                    var players = session.Snapshot();
+                    await channel.SendAsync(
+                        new ProtocolMessage
+                        {
+                            Type = MessageTypes.SessionState,
+                            Players = players,
+                        },
+                        cancellationToken).ConfigureAwait(false);
+                    Console.WriteLine($"SESSION_STATE playerId={playerId} count={players.Count}");
                     Console.Out.Flush();
                     break;
 
@@ -141,4 +158,24 @@ static async Task HandleClientAsync(TcpClient client, int playerId, Cancellation
     {
         Console.Error.WriteLine($"CLIENT_ERROR playerId={playerId} error={ex.Message}");
     }
+    finally
+    {
+        if (joined)
+        {
+            session.Remove(playerId);
+            Console.WriteLine($"SESSION_LEAVE playerId={playerId}");
+            Console.Out.Flush();
+        }
+    }
+}
+
+static Task SendJoinRequiredAsync(LineChannel channel, string action, CancellationToken cancellationToken)
+{
+    return channel.SendAsync(
+        new ProtocolMessage
+        {
+            Type = MessageTypes.Error,
+            Error = $"join required before {action}",
+        },
+        cancellationToken);
 }
