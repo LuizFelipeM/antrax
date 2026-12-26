@@ -56,6 +56,7 @@ nav:
   - Session up to 3v3: session-up-to-3v3.md
   - Lobby: lobby.md
   - Match and round phases: match-and-round-phases.md
+  - Isometric arena: isometric-arena.md
   - Harness: harness.md
   - Commit guardrails: commits.md
   - Code review: code-review.md

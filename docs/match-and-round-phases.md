@@ -4,7 +4,7 @@
 
 This page specifies the server-authoritative phase machine for Antrax. It does not implement the phases.
 
-The settled phases are lobby, match start, round live, round end, intermission, match end, and return to lobby. A live round lasts 180 seconds. Protect wins if that timer expires. A round also ends on the crystal objective or on full elimination. Claim method, health, and damage stay open. A disconnect during a live round continues the round short-handed. Sides swap after 2 rounds. Spawns follow the new role after the swap. Dead players stay dead until the round ends. The match is first to 3 round wins. After a match starts, a late joiner is accepted while fewer than six players are connected, assigned a side immediately, fills the smaller side or either open side on a tie, and cannot play until the next round. A seventh concurrent join is refused.
+The settled phases are lobby, match start, round live, round end, intermission, match end, and return to lobby. A live round lasts 180 seconds. Protect wins if that timer expires. A round also ends on the crystal objective or on full elimination. Claim method, health, and damage stay open. A disconnect after match start removes that player. The match continues short-handed. Remaining players keep their sides. There is no side reassignment. Sides swap after 2 rounds. Spawns follow the new role after the swap. Dead players stay dead until the round ends. The match is first to 3 round wins. After a match starts, a late joiner is accepted while fewer than six players are connected, assigned a side immediately, fills the smaller side or either open side on a tie, and cannot play until the next round. A 1v1 start plus one late join is 2v1, and that 2v1 is correct. A seventh concurrent join is refused.
 
 Before any later harness run of this slice, install a .NET 10 SDK. A `dotnet` runtime alone is not enough, because `global.json` requires SDK 10.0.100. Godot .NET is required to run the client.
 
@@ -12,7 +12,7 @@ Before any later harness run of this slice, install a .NET 10 SDK. A `dotnet` ru
 
 The lobby spec puts joined players on a 3v3 lobby, has the server assign conquer or protect, and starts a match only when at least 2 connected players have even sides and every connected player has readied. See [Lobby](lobby.md).
 
-This spec adds the phase machine that takes over after that lobby start: match start, live rounds, round end, intermission, side swap, late join, match end, and return to lobby. Combat numbers, the claim method, camera, and movement stay for later specs.
+This spec adds the phase machine that takes over after that lobby start: match start, live rounds, round end, intermission, side swap, late join, match end, and return to lobby. Camera, movement, and role spawns are specified in [Isometric arena](isometric-arena.md). Combat numbers and the claim method stay for later specs.
 
 ## Starting point on master
 
@@ -22,7 +22,7 @@ Read this against the six-client session and the lobby spec already on master. S
 - Dedicated C# server in `src/Antrax.Server/`
 - Shared C# protocol in `src/Antrax.Protocol/` (TCP newline JSON)
 - Default endpoint `127.0.0.1:17777`, overridable with `ANTRAX_HOST` and `ANTRAX_PORT`
-- Current messages: `join`, `join_ack`, `ping`, `pong`, `session`, `session_state`, `error`
+- Current messages: `join`, `join_ack`, `ping`, `pong`, `session`, `session_state`, `ready`, `unready`, `lobby`, `lobby_state`, `error`
 - `join_ack` returns a server-assigned `playerId`
 - One dedicated server process is one session of currently joined players
 - Six clients can stay connected at once and read the same session view
@@ -34,6 +34,7 @@ Read this against the six-client session and the lobby spec already on master. S
 - One-client check: `./scripts/harness/run-check.sh`
 - Two-player session check: `./scripts/harness/run-session-check.sh`
 - Six-client roster check: `./scripts/harness/run-roster-check.sh`
+- Lobby check: `./scripts/harness/run-lobby-check.sh`
 
 Until this slice is implemented, the live loop remains the lobby. The lobby is built. These phases are specified. They are not built yet.
 
@@ -46,22 +47,23 @@ This slice covers:
 - A live-round timer of 180 seconds
 - Protect wins the round if that timer expires
 - A round also ends on the crystal objective or on full elimination
-- A live-round disconnect continues the round short-handed
+- A disconnect after match start removes that player, continues the match short-handed, and leaves remaining players on their current sides
 - Sides swap after 2 rounds have been played
 - Spawns follow the new role after the swap
 - Dead players stay dead until the round ends
 - The match is first to 3 round wins
-- A late joiner is accepted after the match starts while fewer than six players are connected, assigned a side immediately, fills the smaller side or either open side on a tie, and cannot play until the next round
+- A late joiner is accepted after the match starts while fewer than six players are connected, assigned a side immediately, fills the smaller side or either open side on a tie, and cannot play until the next round. A 1v1 start plus one late join is 2v1, and that 2v1 is correct
 - A seventh concurrent join is refused
 - After match end, players return to the lobby
-- The existing one-client, two-player, and six-client harnesses remaining green
+- The existing one-client, two-player, six-client, and lobby harnesses remaining green
 
 This slice does not cover:
 
 - Implementing the phases in this docs change
 - How the conquer team claims the crystal site
 - Health values, damage values, or how a player dies
-- Combat kit, movement, or the isometric camera
+- Implementing the isometric arena. Camera, movement, and role spawns are specified in [Isometric arena](isometric-arena.md)
+- Combat kit, health, or damage
 - In-game bots
 - Matchmaking, accounts, hosting, or public servers
 - Changing the server off C# or the client off the current Godot C# project
@@ -134,10 +136,10 @@ During a live round:
 - Spawns follow the current role. After the side swap, spawns follow the new role.
 - The conquer team tries to claim the crystal site. The protect team tries to stop that.
 - A dead player stays dead until the round ends.
-- A disconnect continues the round short-handed.
+- A disconnect removes that player. The round continues short-handed. Remaining players keep their sides.
 - A player who joined after match start cannot play until the next round. That player may play a later live round on the side the server assigned.
 
-How players move, how they attack, health, and damage stay open for later specs. This phase records that a round is live, timed, and closed only by a settled round-end event.
+How players move and aim is specified in [Isometric arena](isometric-arena.md). How they attack, health, and damage stay open for later specs. This phase records that a round is live, timed, and closed only by a settled round-end event.
 
 ## Round end
 
@@ -188,17 +190,17 @@ A dead player stays dead until the round ends.
 
 Death does not remove that player from the match. The player remains on the assigned side. That player does not return to play during the same live round.
 
-When the round ends, the stay-dead rule for that round is over. At the next live round, players who are still in the match spawn for the current role. Exact spawn points stay with the later arena spec. This page records that spawns follow the current role, including the new role after the swap.
+When the round ends, the stay-dead rule for that round is over. At the next live round, players who are still in the match spawn for the current role. Exact spawn points stay open on [Isometric arena](isometric-arena.md). This page records that spawns follow the current role, including the new role after the swap.
 
-## Live-round disconnect
+## Disconnect after match start
 
-A disconnect during a live round continues the round short-handed.
+A disconnect after match start removes that player. The match continues short-handed. Remaining players keep their sides. There is no side reassignment.
 
-The remaining connected players stay in that live round. The round does not return to the lobby because one player dropped. The server does not add a bot to replace the disconnected player.
+That rule covers match start, round live, round end, intermission, and match end. The remaining connected players stay in the match. The match does not return to the lobby because one player dropped. The server does not add a bot to replace the disconnected player. The server does not move a remaining player to the other side.
 
-That live round still ends on the objective, on full elimination, or on the 180-second timer. Protect still wins if the timer expires.
+During a live round, that live round still ends on the objective, on full elimination, or on the 180-second timer. Protect still wins if the timer expires.
 
-This rule is the live-round rule. The lobby disconnect rule still applies in the lobby, before a live round: remove that player and stay in the lobby.
+After match end, players return to the lobby. A lobby disconnect after that return uses the lobby disconnect rule: remove that player and stay in the lobby. See [Lobby](lobby.md).
 
 ## Late join
 
@@ -228,7 +230,7 @@ Spawns follow the current role.
 
 Before the swap, a player spawns on the spawn side for the role held in rounds 1 and 2. After the swap, that player spawns on the spawn side for the new role.
 
-Exact spawn points and the arena layout stay with the later arena spec. This page records the role rule only: spawns follow the new role after the swap.
+Exact spawn points stay open on [Isometric arena](isometric-arena.md). That page records the shared map and the fixed spawn side for each role. This page records the role rule only: spawns follow the new role after the swap.
 
 ## Intermission
 
@@ -270,7 +272,7 @@ This spec does not name new message types. The later implementation step may add
 
 The server remains the source of phase, timer, side, swap, death, round winner, and match winner. A client must not be trusted to set those.
 
-`join`, `join_ack`, `ping`, `pong`, `session`, `session_state`, and `error` keep their current meaning. Existing harnesses must still succeed after this slice is implemented.
+`join`, `join_ack`, `ping`, `pong`, `session`, `session_state`, `ready`, `unready`, `lobby`, `lobby_state`, and `error` keep their current meaning. Existing harnesses must still succeed after this slice is implemented.
 
 A client that has not joined does not take match actions. The server replies with `error`, using the same "join required" rule as ping.
 
@@ -288,6 +290,10 @@ That check still means: the one-client check stays green, two headless clients j
 
 That check still means: the one-client and two-player checks stay green, six headless clients join the same server at once, all six receive different `playerId` values, all six stay connected, all six read the same session view of those six players, and one disconnect leaves the other five connected. A passing run prints `HARNESS_ROSTER_CHECK_OK`.
 
+`./scripts/harness/run-lobby-check.sh` must still succeed after this slice is implemented.
+
+That check still means: even-side start, smaller-side late join, 2v1 after a 1v1 start plus one late join, and short-handed disconnect after match start. A passing run prints `HARNESS_LOBBY_CHECK_OK`.
+
 The implementation step may update harness scripts so those paths still prove the same rules. It must also extend the harness so the phase machine can be proved. Combat numbers and the claim method are not required for that first phase proof, because those details stay open. The phase proof may use a later test event for objective or elimination only after those later specs settle how those events are produced.
 
 The harness remains a development harness. It is not an in-game bot.
@@ -299,18 +305,19 @@ The implementation step for this spec must prove all of the following with a hea
 1. The existing one-client check still passes: connect, `join_ack`, ping/pong, `HARNESS_CHECK_OK`.
 2. The existing two-player session check still passes: two clients join one dedicated server, receive different `playerId` values, stay connected, read the same session view, and one disconnect leaves the other able to ping/pong. `HARNESS_SESSION_CHECK_OK`.
 3. The existing six-client roster check still passes: six clients join one dedicated server, receive six different `playerId` values, stay connected, read the same session view, and one disconnect leaves the other five able to ping/pong. `HARNESS_ROSTER_CHECK_OK`.
-4. After a legal lobby start, the server moves through match start into a live round.
-5. A live round uses a 180-second timer. If that timer expires, protect wins the round.
-6. A live round also ends on the crystal objective or on full elimination, once those later specs define how those events are produced. This spec does not require a claim method, health value, or damage value.
-7. A disconnect during a live round continues the round short-handed. Remaining players stay in that round.
-8. After 2 rounds, sides swap. Spawns for the next round follow the new role.
-9. A dead player stays dead until the round ends.
-10. The match ends when one team reaches 3 round wins. Players then return to the lobby.
-11. After a match starts, a late joiner is accepted while fewer than six players are connected, assigned a side immediately, fills the smaller side or either open side on a tie, and cannot play until the next round.
-12. A seventh concurrent join is refused. The six connected players stay in the session.
-13. Conventional Commits stay enforced, and the harness docs describe the new check. The .NET 10 SDK prerequisite stays visible.
+4. The existing lobby check still passes: even-side start, smaller-side late join, 2v1 after a 1v1 start plus one late join, and short-handed disconnect after match start. `HARNESS_LOBBY_CHECK_OK`.
+5. After a legal lobby start, the server moves through match start into a live round.
+6. A live round uses a 180-second timer. If that timer expires, protect wins the round.
+7. A live round also ends on the crystal objective or on full elimination, once those later specs define how those events are produced. This spec does not require a claim method, health value, or damage value.
+8. A disconnect after match start removes that player. The match continues short-handed. Remaining players keep their sides. There is no side reassignment.
+9. After 2 rounds, sides swap. Spawns for the next round follow the new role.
+10. A dead player stays dead until the round ends.
+11. The match ends when one team reaches 3 round wins. Players then return to the lobby.
+12. After a match starts, a late joiner is accepted while fewer than six players are connected, assigned a side immediately, fills the smaller side or either open side on a tie, and cannot play until the next round. A 1v1 start plus one late join is 2v1, and that 2v1 is correct.
+13. A seventh concurrent join is refused. The six connected players stay in the session.
+14. Conventional Commits stay enforced, and the harness docs describe the new check. The .NET 10 SDK prerequisite stays visible.
 
-A passing phase run that shows lobby start, a timed live round, protect win on timer expiry, short-handed continue after a live-round disconnect, swap after 2 rounds, first to 3, late join waiting until the next round, seventh-join refusal, and return to lobby is the proof that this phase slice is done. Claim method, health, and damage stay for later steps.
+A passing phase run that shows lobby start, a timed live round, protect win on timer expiry, short-handed continue after a post-start disconnect with no side reassignment, swap after 2 rounds, first to 3, late join to the side with fewer players and waiting until the next round, seventh-join refusal, and return to lobby is the proof that this phase slice is done. Claim method, health, and damage stay for later steps.
 
 ## Open details
 
@@ -321,20 +328,22 @@ These are unstated. Do not treat them as settled rules in this slice:
 - How long match start lasts before the first live round
 - How long intermission lasts
 - Whether players may move, fight, or ready during match start, round end, intermission, or match end
-- A disconnect during match start, round end, intermission, match end, or return to lobby
 - Which round-end event wins if two settled end events happen at the same moment
 - New protocol message names for phase, timer, sides, and score
 - Whether player ids are reused after a disconnect
 - Whether display names must be unique
 - An idle or heartbeat timeout
-- Exact spawn points, movement, camera, and the combat kit
+- Exact spawn points, which stay open on [Isometric arena](isometric-arena.md)
+- Map size, spawn coordinates, move speed, camera angle or height, collision, and map art, which stay open on [Isometric arena](isometric-arena.md)
+- The combat kit
 
-Claim method, health, damage, and intermission length are open on purpose. Later specs must ask for those details before implementation. They do not change the 180-second timer, the protect win on timer expiry, the seventh-join refusal, the smaller-side late join, or the phase list on this page.
+Claim method, health, damage, and intermission length are open on purpose. Later specs must ask for those details before implementation. They do not change the 180-second timer, the protect win on timer expiry, the seventh-join refusal, the smaller-side late join, the 2v1 roster after a 1v1 start plus one late join, post-start disconnect removal with no side reassignment, or the phase list on this page.
 
 A seventh concurrent join is refused. That rule is settled.
 
 ## Related pages
 
+- [Isometric arena](isometric-arena.md)
 - [Lobby](lobby.md)
 - [Session up to 3v3](session-up-to-3v3.md)
 - [Two-player session](two-player-session.md)
