@@ -1,0 +1,344 @@
+#!/usr/bin/env bash
+# Prove the lobby slice: assignment at match start, ready-up, clear ready,
+# even-side start, odd-count stay, seventh-join refusal, and lobby disconnect.
+# Also runs the existing one-client, two-player, and six-client checks.
+set -euo pipefail
+
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+log_dir="${ANTRAX_LOG_DIR:-$root/logs/harness}"
+mkdir -p "$log_dir"
+
+{
+  echo "Antrax lobby check"
+  echo "started_utc=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+} >"$log_dir/lobby-check.log"
+
+pids=()
+cleanup() {
+  "$root/scripts/harness/stop-server.sh" || true
+  local pid
+  for pid in "${pids[@]+"${pids[@]}"}"; do
+    if [[ -n "$pid" ]] && kill -0 "$pid" 2>/dev/null; then
+      kill "$pid" 2>/dev/null || true
+    fi
+  done
+}
+
+wait_for_log() {
+  local path="$1"
+  local pattern="$2"
+  local attempts="${3:-300}"
+  local i
+  for i in $(seq 1 "$attempts"); do
+    if [[ -f "$path" ]] && grep -q "$pattern" "$path"; then
+      return 0
+    fi
+    sleep 0.1
+  done
+  return 1
+}
+
+wait_for_server() {
+  local i
+  for i in $(seq 1 50); do
+    if python3 - "$ANTRAX_HOST" "$ANTRAX_PORT" <<'PY'
+import socket, sys
+host, port = sys.argv[1], int(sys.argv[2])
+s = socket.socket()
+s.settimeout(0.2)
+try:
+    s.connect((host, port))
+except OSError:
+    sys.exit(1)
+finally:
+    s.close()
+PY
+    then
+      return 0
+    fi
+    sleep 0.1
+  done
+  echo "Lobby server is not accepting connections on ${ANTRAX_HOST}:${ANTRAX_PORT}" | tee -a "$log_dir/lobby-check.log" >&2
+  cat "$log_dir/server.log" >&2 || true
+  return 1
+}
+trap cleanup EXIT
+
+echo "Running existing six-client roster check" | tee -a "$log_dir/lobby-check.log"
+"$root/scripts/harness/run-roster-check.sh" | tee -a "$log_dir/lobby-check.log"
+
+if ! grep -q "HARNESS_CHECK_OK" "$log_dir/check.log"; then
+  echo "One-client check did not print HARNESS_CHECK_OK" | tee -a "$log_dir/lobby-check.log" >&2
+  exit 1
+fi
+
+if ! grep -q "HARNESS_SESSION_CHECK_OK" "$log_dir/session-check.log"; then
+  echo "Two-player session check did not print HARNESS_SESSION_CHECK_OK" | tee -a "$log_dir/lobby-check.log" >&2
+  exit 1
+fi
+
+if ! grep -q "HARNESS_ROSTER_CHECK_OK" "$log_dir/roster-check.log"; then
+  echo "Six-client roster check did not print HARNESS_ROSTER_CHECK_OK" | tee -a "$log_dir/lobby-check.log" >&2
+  exit 1
+fi
+
+"$root/scripts/harness/ensure-tools.sh" | tee -a "$log_dir/lobby-check.log"
+
+export PATH="${ANTRAX_TOOLS_DIR:-$HOME/.local}/bin:$PATH"
+export ANTRAX_HOST="${ANTRAX_HOST:-127.0.0.1}"
+export ANTRAX_PORT="${ANTRAX_PORT:-17777}"
+
+dotnet build "$root/src/Antrax.Protocol/Antrax.Protocol.csproj" -c Debug --nologo | tee -a "$log_dir/lobby-check.log"
+dotnet build "$root/src/Antrax.Server/Antrax.Server.csproj" -c Debug --nologo | tee -a "$log_dir/lobby-check.log"
+dotnet build "$root/client/Antrax.Client.csproj" -c Debug --nologo | tee -a "$log_dir/lobby-check.log"
+
+godot="$("$root/scripts/harness/resolve-godot.sh")"
+
+run_lobby_client() {
+  local role="$1"
+  local name="$2"
+  local rendezvous="$3"
+  local data_dir="$4"
+  local client_log="$5"
+  mkdir -p "$data_dir" "$rendezvous"
+  ANTRAX_HARNESS_MODE=lobby \
+    ANTRAX_HARNESS_ROLE="$role" \
+    ANTRAX_CLIENT_NAME="$name" \
+    ANTRAX_RENDEZVOUS_DIR="$rendezvous" \
+    XDG_DATA_HOME="$data_dir" \
+    timeout 90 "$godot" --headless --path "$root/client" \
+    >"$client_log" 2>&1
+}
+
+fail_client() {
+  local label="$1"
+  local status="$2"
+  local client_log="$3"
+  echo "Lobby client ${label} failed (exit $status). See $client_log" | tee -a "$log_dir/lobby-check.log" >&2
+  cat "$client_log" >&2 || true
+  exit 1
+}
+
+require_ok() {
+  local label="$1"
+  local status="$2"
+  local client_log="$3"
+  if [[ $status -ne 0 ]] || ! grep -q "HARNESS_LOBBY_OK" "$client_log"; then
+    fail_client "$label" "$status" "$client_log"
+  fi
+}
+
+# Even-side start: assignment happens only when the match is about to start.
+rm -f "$log_dir"/client-lobby-*.log
+start_rendezvous="$log_dir/lobby-start-rendezvous"
+rm -rf "$start_rendezvous"
+mkdir -p "$start_rendezvous"
+"$root/scripts/harness/start-server.sh" | tee -a "$log_dir/lobby-check.log"
+wait_for_server
+
+run_lobby_client start-a "harness-lobby-a" "$start_rendezvous" "$log_dir/godot-data-lobby-a" "$log_dir/client-lobby-a.log" &
+pid_start_a=$!
+pids+=("$pid_start_a")
+run_lobby_client start-b "harness-lobby-b" "$start_rendezvous" "$log_dir/godot-data-lobby-b" "$log_dir/client-lobby-b.log" &
+pid_start_b=$!
+pids+=("$pid_start_b")
+
+set +e
+wait "$pid_start_a"
+status_start_a=$?
+wait "$pid_start_b"
+status_start_b=$?
+set -e
+require_ok start-a "$status_start_a" "$log_dir/client-lobby-a.log"
+require_ok start-b "$status_start_b" "$log_dir/client-lobby-b.log"
+
+if ! grep -q "CLIENT_SIDE_REJECTED" "$log_dir/client-lobby-a.log"; then
+  echo "Start client A did not prove that a client cannot choose a side" | tee -a "$log_dir/lobby-check.log" >&2
+  exit 1
+fi
+if ! grep -q "CLIENT_UNREADY" "$log_dir/client-lobby-a.log"; then
+  echo "Start client A did not clear ready" | tee -a "$log_dir/lobby-check.log" >&2
+  exit 1
+fi
+if ! grep -q "CLIENT_SAW_PEER_CLEAR" "$log_dir/client-lobby-b.log"; then
+  echo "Start client B did not observe clear ready" | tee -a "$log_dir/lobby-check.log" >&2
+  exit 1
+fi
+if ! grep -q "CLIENT_MATCH_START count=2" "$log_dir/client-lobby-a.log" || ! grep -q "CLIENT_MATCH_START count=2" "$log_dir/client-lobby-b.log"; then
+  echo "Even-side start clients did not observe a 1v1 match start" | tee -a "$log_dir/lobby-check.log" >&2
+  exit 1
+fi
+if ! grep -q "assigned=false" "$log_dir/client-lobby-a.log" || ! grep -q "assigned=false" "$log_dir/client-lobby-b.log"; then
+  echo "Lobby clients saw a side assignment before the match was about to start" | tee -a "$log_dir/lobby-check.log" >&2
+  exit 1
+fi
+
+side_a="$(awk '{print $NF}' <<<"$(grep "CLIENT_MATCH_START" "$log_dir/client-lobby-a.log")")"
+side_b="$(awk '{print $NF}' <<<"$(grep "CLIENT_MATCH_START" "$log_dir/client-lobby-b.log")")"
+side_a="${side_a#side=}"
+side_b="${side_b#side=}"
+if [[ "$side_a" != "conquer" && "$side_a" != "protect" ]]; then
+  echo "Start client A received invalid side=$side_a" | tee -a "$log_dir/lobby-check.log" >&2
+  exit 1
+fi
+if [[ "$side_b" != "conquer" && "$side_b" != "protect" ]]; then
+  echo "Start client B received invalid side=$side_b" | tee -a "$log_dir/lobby-check.log" >&2
+  exit 1
+fi
+if [[ "$side_a" == "$side_b" ]]; then
+  echo "Even-side start assigned both players to $side_a" | tee -a "$log_dir/lobby-check.log" >&2
+  exit 1
+fi
+if ! grep -q "MATCH_START count=2 conquer=1 protect=1" "$log_dir/server.log"; then
+  echo "Server log is missing even-side MATCH_START" | tee -a "$log_dir/lobby-check.log" >&2
+  exit 1
+fi
+cp "$log_dir/server.log" "$log_dir/server-lobby-start.log"
+"$root/scripts/harness/stop-server.sh" | tee -a "$log_dir/lobby-check.log"
+
+# Odd count may join, ready, and stay in the lobby.
+odd_rendezvous="$log_dir/lobby-odd-rendezvous"
+rm -rf "$odd_rendezvous"
+rm -f "$log_dir"/client-lobby-odd-*.log
+mkdir -p "$odd_rendezvous"
+"$root/scripts/harness/start-server.sh" | tee -a "$log_dir/lobby-check.log"
+wait_for_server
+
+odd_pids=()
+for slot in 1 2 3; do
+  run_lobby_client "odd-${slot}" "harness-lobby-odd-${slot}" "$odd_rendezvous" "$log_dir/godot-data-lobby-odd-${slot}" "$log_dir/client-lobby-odd-${slot}.log" &
+  odd_pids+=("$!")
+  pids+=("$!")
+done
+
+for slot in 1 2 3; do
+  if ! wait_for_log "$log_dir/client-lobby-odd-${slot}.log" "CLIENT_ODD_STAY count=3 phase=lobby"; then
+    echo "Odd lobby client ${slot} did not stay in the lobby" | tee -a "$log_dir/lobby-check.log" >&2
+    cat "$log_dir/client-lobby-odd-${slot}.log" >&2 || true
+    exit 1
+  fi
+done
+
+if grep -q "MATCH_START" "$log_dir/server.log"; then
+  echo "Odd player count started a match" | tee -a "$log_dir/lobby-check.log" >&2
+  exit 1
+fi
+touch "$odd_rendezvous/release"
+
+slot=1
+for pid in "${odd_pids[@]}"; do
+  set +e
+  wait "$pid"
+  status=$?
+  set -e
+  require_ok "odd-${slot}" "$status" "$log_dir/client-lobby-odd-${slot}.log"
+  slot=$((slot + 1))
+done
+cp "$log_dir/server.log" "$log_dir/server-lobby-odd.log"
+"$root/scripts/harness/stop-server.sh" | tee -a "$log_dir/lobby-check.log"
+
+# A seventh join is refused while six players stay in the lobby.
+cap_rendezvous="$log_dir/lobby-cap-rendezvous"
+rm -rf "$cap_rendezvous"
+rm -f "$log_dir"/client-lobby-cap-*.log
+mkdir -p "$cap_rendezvous"
+"$root/scripts/harness/start-server.sh" | tee -a "$log_dir/lobby-check.log"
+wait_for_server
+
+cap_pids=()
+for slot in 1 2 3 4 5 6; do
+  run_lobby_client "cap-${slot}" "harness-lobby-cap-${slot}" "$cap_rendezvous" "$log_dir/godot-data-lobby-cap-${slot}" "$log_dir/client-lobby-cap-${slot}.log" &
+  cap_pids+=("$!")
+  pids+=("$!")
+done
+run_lobby_client cap-7 "harness-lobby-cap-7" "$cap_rendezvous" "$log_dir/godot-data-lobby-cap-7" "$log_dir/client-lobby-cap-7.log" &
+cap_pids+=("$!")
+pids+=("$!")
+
+if ! wait_for_log "$log_dir/client-lobby-cap-7.log" "CLIENT_JOIN_REFUSED"; then
+  echo "Seventh lobby client was not refused" | tee -a "$log_dir/lobby-check.log" >&2
+  cat "$log_dir/client-lobby-cap-7.log" >&2 || true
+  exit 1
+fi
+if ! grep -q "JOIN_REFUSED" "$log_dir/server.log"; then
+  echo "Server log is missing JOIN_REFUSED for the seventh join" | tee -a "$log_dir/lobby-check.log" >&2
+  exit 1
+fi
+join_ack_count="$(grep -c "JOIN_ACK " "$log_dir/server.log" || true)"
+if [[ "$join_ack_count" -ne 6 ]]; then
+  echo "Full lobby server log has ${join_ack_count} JOIN_ACK lines; expected exactly 6" | tee -a "$log_dir/lobby-check.log" >&2
+  exit 1
+fi
+for slot in 1 2 3 4 5 6; do
+  if ! wait_for_log "$log_dir/client-lobby-cap-${slot}.log" "CLIENT_FULL_LOBBY_HELD count=6"; then
+    echo "Full lobby client ${slot} did not keep a six-player lobby after the seventh join" | tee -a "$log_dir/lobby-check.log" >&2
+    cat "$log_dir/client-lobby-cap-${slot}.log" >&2 || true
+    exit 1
+  fi
+done
+touch "$cap_rendezvous/release"
+
+slot=1
+for pid in "${cap_pids[@]}"; do
+  set +e
+  wait "$pid"
+  status=$?
+  set -e
+  require_ok "cap-${slot}" "$status" "$log_dir/client-lobby-cap-${slot}.log"
+  slot=$((slot + 1))
+done
+cp "$log_dir/server.log" "$log_dir/server-lobby-cap.log"
+"$root/scripts/harness/stop-server.sh" | tee -a "$log_dir/lobby-check.log"
+
+# Lobby disconnect removes that player and the rest stay in the lobby.
+drop_rendezvous="$log_dir/lobby-drop-rendezvous"
+rm -rf "$drop_rendezvous"
+rm -f "$log_dir"/client-lobby-drop-*.log
+mkdir -p "$drop_rendezvous"
+"$root/scripts/harness/start-server.sh" | tee -a "$log_dir/lobby-check.log"
+wait_for_server
+
+run_lobby_client drop-a "harness-lobby-drop-a" "$drop_rendezvous" "$log_dir/godot-data-lobby-drop-a" "$log_dir/client-lobby-drop-a.log" &
+pid_drop_a=$!
+pids+=("$pid_drop_a")
+run_lobby_client drop-b "harness-lobby-drop-b" "$drop_rendezvous" "$log_dir/godot-data-lobby-drop-b" "$log_dir/client-lobby-drop-b.log" &
+pid_drop_b=$!
+pids+=("$pid_drop_b")
+
+set +e
+wait "$pid_drop_a"
+status_drop_a=$?
+set -e
+touch "$drop_rendezvous/drop-a.left"
+set +e
+wait "$pid_drop_b"
+status_drop_b=$?
+set -e
+require_ok drop-a "$status_drop_a" "$log_dir/client-lobby-drop-a.log"
+require_ok drop-b "$status_drop_b" "$log_dir/client-lobby-drop-b.log"
+
+if ! grep -q "CLIENT_LOBBY_AFTER_LEAVE count=1" "$log_dir/client-lobby-drop-b.log"; then
+  echo "Remaining lobby client did not see the disconnected player removed" | tee -a "$log_dir/lobby-check.log" >&2
+  exit 1
+fi
+if ! grep -q "CLIENT_SINGLE_STAY count=1 phase=lobby" "$log_dir/client-lobby-drop-b.log"; then
+  echo "Remaining lobby client did not stay in the lobby with one player" | tee -a "$log_dir/lobby-check.log" >&2
+  exit 1
+fi
+if ! grep -q "CLIENT_PONG id=harness-drop-b" "$log_dir/client-lobby-drop-b.log"; then
+  echo "Remaining lobby client could not ping after the disconnect" | tee -a "$log_dir/lobby-check.log" >&2
+  exit 1
+fi
+if grep -q "MATCH_START" "$log_dir/server.log"; then
+  echo "Lobby disconnect phase started a match" | tee -a "$log_dir/lobby-check.log" >&2
+  exit 1
+fi
+cp "$log_dir/server.log" "$log_dir/server-lobby-drop.log"
+
+{
+  echo "HARNESS_LOBBY_CHECK_OK"
+  echo "start_side_a=$side_a"
+  echo "start_side_b=$side_b"
+  echo "finished_utc=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+  echo "logs=$log_dir"
+} | tee -a "$log_dir/lobby-check.log"
