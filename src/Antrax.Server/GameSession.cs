@@ -9,7 +9,9 @@ namespace Antrax.Server;
 /// that have joined on an open connection. A seventh concurrent join is refused.
 /// Sides stay unassigned until a match is about to start.
 /// After a match starts, a join is accepted while fewer than six players
-/// are connected, and that player is assigned a side immediately.
+/// are connected and a side still has an open slot. That player is assigned
+/// the side with fewer players, or a random open side on a tie.
+/// A disconnect after match start removes that player. Remaining players keep their sides.
 /// </summary>
 public sealed class GameSession
 {
@@ -46,7 +48,12 @@ public sealed class GameSession
             var player = new LobbyPlayer(name);
             if (_matchStarted)
             {
-                player.Side = AssignLateSideLocked();
+                if (!TryAssignLateSideLocked(out var side))
+                {
+                    return false;
+                }
+
+                player.Side = side;
             }
 
             _players[playerId] = player;
@@ -159,28 +166,38 @@ public sealed class GameSession
         return true;
     }
 
-    private string AssignLateSideLocked()
+    private bool TryAssignLateSideLocked(out string side)
     {
         var conquer = _players.Values.Count(player => player.Side == LobbySides.Conquer);
         var protect = _players.Values.Count(player => player.Side == LobbySides.Protect);
         var conquerOpen = conquer < ProtocolDefaults.MaxSlotsPerSide;
         var protectOpen = protect < ProtocolDefaults.MaxSlotsPerSide;
+        if (!conquerOpen && !protectOpen)
+        {
+            side = "";
+            return false;
+        }
+
+        if (conquer < protect && conquerOpen)
+        {
+            side = LobbySides.Conquer;
+            return true;
+        }
+
+        if (protect < conquer && protectOpen)
+        {
+            side = LobbySides.Protect;
+            return true;
+        }
+
         if (conquerOpen && protectOpen)
         {
-            return Random.Shared.Next(2) == 0 ? LobbySides.Conquer : LobbySides.Protect;
+            side = Random.Shared.Next(2) == 0 ? LobbySides.Conquer : LobbySides.Protect;
+            return true;
         }
 
-        if (conquerOpen)
-        {
-            return LobbySides.Conquer;
-        }
-
-        if (protectOpen)
-        {
-            return LobbySides.Protect;
-        }
-
-        throw new InvalidOperationException("A late join has no open side slot.");
+        side = conquerOpen ? LobbySides.Conquer : LobbySides.Protect;
+        return true;
     }
 
     private sealed class LobbyPlayer(string name)

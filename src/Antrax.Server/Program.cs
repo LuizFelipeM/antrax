@@ -109,8 +109,10 @@ static async Task HandleClientAsync(TcpClient client, int playerId, GameSession 
                     if (afterJoin.Phase == LobbyPhases.Started)
                     {
                         var latePlayer = afterJoin.Players.Single(player => player.PlayerId == playerId);
+                        var conquer = afterJoin.Players.Count(player => player.Side == LobbySides.Conquer);
+                        var protect = afterJoin.Players.Count(player => player.Side == LobbySides.Protect);
                         Console.WriteLine(
-                            $"LATE_JOIN playerId={playerId} side={latePlayer.Side} count={afterJoin.Players.Count}");
+                            $"LATE_JOIN playerId={playerId} side={latePlayer.Side} count={afterJoin.Players.Count} conquer={conquer} protect={protect}");
                     }
 
                     Console.Out.Flush();
