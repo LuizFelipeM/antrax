@@ -262,9 +262,7 @@ A passing run prints `HARNESS_LOBBY_CHECK_OK`. The one-client check still prints
 
 ## Open details
 
-Combat, health, and damage stay for later slices. Pickup distance, throw controls, throw distance, and exact bomb-site positions stay open on [Round objective](round-objective.md).
-
-Character names, health values, basic-attack damage values, speed values, and skill effects stay open on [Combat, input, and death](combat-input-death.md). Pickup distance, throw controls, throw distance, and exact bomb-site positions stay open on [Round objective](round-objective.md).
+Combat, health, and damage stay for later slices. Character names, health values, basic-attack damage values, speed values, and skill effects stay open on [Combat, input, and death](combat-input-death.md). Pickup distance, throw controls, throw distance, and exact bomb-site positions stay open on [Round objective](round-objective.md).
 
 Player ids are not reused after a disconnect. Display names must be unique. Idle timeout is 2 minutes.
 
