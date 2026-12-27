@@ -135,6 +135,8 @@ The match and round phase check is specified in [Match and round phases](match-a
 
 The isometric arena check is specified in [Isometric arena](isometric-arena.md) and belongs to a later implementation step. That later check must keep this six-client roster check green, along with the one-client, two-player, lobby, and phase checks. That arena spec records the required isometric camera. Each player's camera is semi-fixed. It follows that player's character, and it also moves toward the mouse direction, up to a maximum distance where the player's character is still visible on one edge of the camera. This is exactly how Battlerite does it. That arena spec does not name a new harness command yet.
 
+The round-objective check is specified in [Round objective](round-objective.md) and belongs to a later implementation step. That later check must keep this six-client roster check green, along with the one-client, two-player, lobby, phase, and arena checks. That objective spec records the settled bomb plant: conquer plants in 3.2 seconds, the bomb stays secure for 40 seconds after a successful plant, and protect defuses in 10 seconds. It does not name a new harness command yet. Pickup distance, throw controls, throw distance, exact site positions, and map size stay open.
+
 ## Install tools only
 
 ```bash
