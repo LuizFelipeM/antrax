@@ -24,4 +24,9 @@ public static class MatchPhases
     {
         return phase == RoundLive;
     }
+
+    public static bool AllowsMovement(string phase)
+    {
+        return phase is MatchStart or RoundLive or RoundEnd or Intermission or MatchEnd;
+    }
 }
