@@ -16,7 +16,7 @@ The phase spec takes over after that lobby start: match start, live rounds, roun
 
 The arena spec adds the shared map, role spawns, WASD movement, mouse aim, and the required isometric camera those live rounds use. See [Isometric arena](isometric-arena.md).
 
-This spec records how a live round is won on that map: conquer plants a bomb to gather the crystals, and protect stops that plant. Combat kit, health, and damage stay for later specs. This page does not invent those numbers.
+This spec records how a live round is won on that map: conquer plants a bomb to gather the crystals, and protect stops that plant. Combat, input, and death are specified in [Combat, input, and death](combat-input-death.md). Character names, health values, damage values, speed values, and skill effects stay open. This page does not invent those numbers.
 
 ## Starting point on master
 
@@ -77,7 +77,8 @@ This slice does not cover:
 - Implementing the bomb in this docs change
 - Pickup distance, throw controls, throw distance, or exact site positions
 - Map size, which site positions depend on
-- The combat kit, health, or damage
+- Implementing combat. Combat, input, and death are specified in [Combat, input, and death](combat-input-death.md)
+- Character names, health values, damage values, speed values, or skill effects
 - Implementing match and round phases. Those phases are specified in [Match and round phases](match-and-round-phases.md)
 - Implementing the isometric arena. Camera, movement, and role spawns are specified in [Isometric arena](isometric-arena.md)
 - In-game bots
@@ -199,7 +200,7 @@ If the bomb is planted, the round continues until the 40-second secure finishes,
 
 If round-end events happen together, objective wins, then elimination, then timer.
 
-How health reaches death stays for a later combat spec. This page records that full elimination still ends a round.
+How health reaches death stays open until the per-character health and damage numbers are set. Combat death is specified in [Combat, input, and death](combat-input-death.md). This page records that full elimination still ends a round.
 
 ## Relation to the lobby
 
@@ -325,7 +326,7 @@ These are unstated. Do not treat them as settled rules in this slice:
 - Map size, which site positions depend on
 - Bomb spawn coordinates on the floor
 - New protocol message names for pickup, throw, plant, defuse, and bomb state
-- The combat kit, health, and damage
+- Character names, health values, basic-attack damage values, speed values, and skill effects, which stay open on [Combat, input, and death](combat-input-death.md)
 - What besides the settled interrupt-reset rule counts as interrupting a plant or a defuse
 
 Pickup distance, throw controls, throw distance, and exact site positions are open on purpose. Site positions depend on map size, which is also open. A later implementation must not invent those values as settled rules. They do not change the bomb-plant objective, the 3.2-second plant, the 40-second secure, the 10-second defuse, the reset-to-zero rules, the two bomb sites, the 180-second round, the planted-round continuation, full elimination still ending a round, or the simultaneous-event order on this page.
@@ -336,6 +337,7 @@ Crystal claim is no longer the settled objective.
 
 - [Match and round phases](match-and-round-phases.md)
 - [Isometric arena](isometric-arena.md)
+- [Combat, input, and death](combat-input-death.md)
 - [Lobby](lobby.md)
 - [Session up to 3v3](session-up-to-3v3.md)
 - [Two-player session](two-player-session.md)
