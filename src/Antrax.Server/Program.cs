@@ -146,7 +146,6 @@ static async Task HandleClientAsync(TcpClient client, int playerId, GameSession 
             }
 
             lastActivity = DateTime.UtcNow;
-            session.Advance(lastActivity);
 
             switch (message.Type)
             {

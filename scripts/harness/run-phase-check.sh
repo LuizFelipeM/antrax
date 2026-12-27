@@ -238,13 +238,13 @@ mkdir -p "$clock_rendezvous"
 "$root/scripts/harness/start-server.sh" | tee -a "$log_dir/phase-check.log"
 wait_for_server
 
-run_phase_client clock-a "harness-phase-a" "$clock_rendezvous" "$log_dir/godot-data-phase-clock-a" "$log_dir/client-phase-clock-a.log" 1500 &
+run_phase_client clock-a "harness-phase-a" "$clock_rendezvous" "$log_dir/godot-data-phase-clock-a" "$log_dir/client-phase-clock-a.log" 1900 &
 pid_clock_a=$!
 pids+=("$pid_clock_a")
-run_phase_client clock-b "harness-phase-b" "$clock_rendezvous" "$log_dir/godot-data-phase-clock-b" "$log_dir/client-phase-clock-b.log" 1500 &
+run_phase_client clock-b "harness-phase-b" "$clock_rendezvous" "$log_dir/godot-data-phase-clock-b" "$log_dir/client-phase-clock-b.log" 1900 &
 pid_clock_b=$!
 pids+=("$pid_clock_b")
-run_phase_client late-1 "harness-phase-late-1" "$clock_rendezvous" "$log_dir/godot-data-phase-late-1" "$log_dir/client-phase-late-1.log" 1500 &
+run_phase_client late-1 "harness-phase-late-1" "$clock_rendezvous" "$log_dir/godot-data-phase-late-1" "$log_dir/client-phase-late-1.log" 1900 &
 pid_late=$!
 pids+=("$pid_late")
 

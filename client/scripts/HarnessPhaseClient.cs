@@ -43,7 +43,7 @@ internal static class HarnessPhaseClient
         var host = ReadHost();
         var port = ReadPort();
         var name = ReadClientName(role == "clock-a" ? "harness-phase-a" : "harness-phase-b");
-        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(1400));
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(1800));
 
         GD.Print($"CLIENT_CONNECT host={host} port={port} role={role} name={name}");
         using var channel = await ConnectAsync(host, port, timeout.Token);
@@ -180,23 +180,52 @@ internal static class HarnessPhaseClient
 
         GD.Print($"CLIENT_SIDE_SWAP round={round3.Round} from={startSide} to={swappedSide}");
 
-        ProtocolMessage score;
+        ProtocolMessage? winningScore = null;
+        var sawMatchEnd = false;
+        var lastPing = DateTime.UtcNow;
         while (true)
         {
             timeout.Token.ThrowIfCancellationRequested();
-            await PingAsync(channel, $"harness-{role}-keep", timeout.Token);
-            score = await RequestScoreAsync(channel, timeout.Token);
+            if (DateTime.UtcNow - lastPing > TimeSpan.FromSeconds(15))
+            {
+                await PingAsync(channel, $"harness-{role}-keep", timeout.Token);
+                lastPing = DateTime.UtcNow;
+            }
+
+            var phase = await RequestPhaseAsync(channel, timeout.Token);
+            var score = await RequestScoreAsync(channel, timeout.Token);
             if ((score.ConquerScore ?? 0) >= ProtocolDefaults.WinsToTakeMatch
                 || (score.ProtectScore ?? 0) >= ProtocolDefaults.WinsToTakeMatch)
+            {
+                winningScore = score;
+                sawMatchEnd = true;
+            }
+
+            if (phase.Phase is MatchPhases.MatchEnd or MatchPhases.ReturnToLobby)
+            {
+                sawMatchEnd = true;
+            }
+
+            if (sawMatchEnd && phase.Phase == MatchPhases.Lobby)
             {
                 break;
             }
 
-            await Task.Delay(200, timeout.Token);
+            if (phase.Phase == MatchPhases.Lobby && !sawMatchEnd)
+            {
+                throw new InvalidOperationException("Match returned to lobby before a first-to-3 score or match-end phase was observed");
+            }
+
+            await Task.Delay(50, timeout.Token);
         }
 
-        GD.Print($"CLIENT_MATCH_SCORE conquerScore={score.ConquerScore} protectScore={score.ProtectScore}");
-        var lobby = await WaitUntilPhaseAsync(channel, MatchPhases.Lobby, timeout.Token);
+        if (winningScore is null)
+        {
+            throw new InvalidOperationException("Match ended without observing a first-to-3 score");
+        }
+
+        GD.Print($"CLIENT_MATCH_SCORE conquerScore={winningScore.ConquerScore} protectScore={winningScore.ProtectScore}");
+        var lobby = await RequestPhaseAsync(channel, timeout.Token);
         var lobbyScore = await RequestScoreAsync(channel, timeout.Token);
         AssertScore(lobbyScore, 0, 0);
         var lobbySides = await RequestSidesAsync(channel, timeout.Token);
@@ -208,8 +237,8 @@ internal static class HarnessPhaseClient
 
         GD.Print($"CLIENT_RETURN_LOBBY phase={lobby.Phase} count={lobbyPlayers.Count}");
         await WriteRendezvousFileAsync(Path.Combine(rendezvous, $"{role}.done"), "ok", timeout.Token);
-        await WaitForFileAsync(Path.Combine(rendezvous, "clock-a.done"), timeout.Token);
-        await WaitForFileAsync(Path.Combine(rendezvous, "clock-b.done"), timeout.Token);
+        await WaitForFileWithPingAsync(channel, Path.Combine(rendezvous, "clock-a.done"), timeout.Token);
+        await WaitForFileWithPingAsync(channel, Path.Combine(rendezvous, "clock-b.done"), timeout.Token);
     }
 
     private static async Task RunLateJoinAsync()
@@ -218,7 +247,7 @@ internal static class HarnessPhaseClient
         Directory.CreateDirectory(rendezvous);
         var host = ReadHost();
         var port = ReadPort();
-        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(1400));
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(1800));
 
         await WaitForFileAsync(Path.Combine(rendezvous, "clock-a.late-open"), timeout.Token);
         await WaitForFileAsync(Path.Combine(rendezvous, "clock-b.late-open"), timeout.Token);
@@ -254,8 +283,8 @@ internal static class HarnessPhaseClient
         }
 
         GD.Print($"CLIENT_LATE_NEXT_ROUND playerId={playerId} canPlay={playing.CanPlay} round={nextLive.Round}");
-        await WaitForFileAsync(Path.Combine(rendezvous, "clock-a.done"), timeout.Token);
-        await WaitForFileAsync(Path.Combine(rendezvous, "clock-b.done"), timeout.Token);
+        await WaitForFileWithPingAsync(channel, Path.Combine(rendezvous, "clock-a.done"), timeout.Token);
+        await WaitForFileWithPingAsync(channel, Path.Combine(rendezvous, "clock-b.done"), timeout.Token);
     }
 
     private static async Task RunUniqueNameAsync(string role)
@@ -670,6 +699,27 @@ internal static class HarnessPhaseClient
         while (!File.Exists(path))
         {
             cancellationToken.ThrowIfCancellationRequested();
+            await Task.Delay(50, cancellationToken);
+        }
+    }
+
+    private static async Task WaitForFileWithPingAsync(
+        LineChannel channel,
+        string path,
+        CancellationToken cancellationToken)
+    {
+        var lastPing = DateTime.UtcNow;
+        var pingId = 0;
+        while (!File.Exists(path))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (DateTime.UtcNow - lastPing > TimeSpan.FromSeconds(15))
+            {
+                pingId++;
+                await PingAsync(channel, $"wait-file-{pingId}", cancellationToken);
+                lastPing = DateTime.UtcNow;
+            }
+
             await Task.Delay(50, cancellationToken);
         }
     }

@@ -170,7 +170,6 @@ public sealed class GameSession
     {
         lock (_gate)
         {
-            AdvanceLocked(utcNow);
             return new PhaseSnapshot
             {
                 Phase = _phase,
@@ -186,7 +185,6 @@ public sealed class GameSession
     {
         lock (_gate)
         {
-            AdvanceLocked(utcNow);
             if (_phaseEndsAt is null)
             {
                 return 0;
