@@ -4,7 +4,7 @@
 
 This page specifies the isometric arena slice for Antrax. It does not implement the arena.
 
-The isometric camera is required before the first playable match. There is no placeholder camera. Players share one map. Spawns are fixed per role. After the side swap, spawns follow the new role. Movement is WASD. Aim is the mouse. Controls are Battlerite-style and gamepad-portable. LMB is the basic attack. RMB, Q, E, R, and F are reserved skill inputs. This page does not design the combat kit, health, or damage. The server stays authoritative. Clients send intent.
+The isometric camera is required before the first playable match. There is no placeholder camera. Each player's camera is semi-fixed. It follows that player's character, and it also moves toward the mouse direction, up to a maximum distance where the player's character is still visible on one edge of the camera. This is exactly how Battlerite does it. Players share one map. Spawns are fixed per role. After the side swap, spawns follow the new role. Movement is WASD. Aim is the mouse. Controls are Battlerite-style and gamepad-portable. LMB is the basic attack. RMB, Q, E, R, and F are reserved skill inputs. This page does not design the combat kit, health, or damage. The server stays authoritative. Clients send intent.
 
 Before any later harness run of this slice, install a .NET 10 SDK. A `dotnet` runtime alone is not enough, because `global.json` requires SDK 10.0.100. Godot .NET is required to run the client.
 
@@ -14,7 +14,7 @@ The lobby puts joined players on a 3v3 lobby, has the server assign conquer or p
 
 The phase spec takes over after that lobby start: match start, live rounds, round end, intermission, side swap, late join, match end, and return to lobby. See [Match and round phases](match-and-round-phases.md).
 
-This spec adds the shared arena those live rounds use: the required isometric camera, one shared map, role spawns, WASD movement, mouse aim, and the reserved skill input map. Combat kit, health, damage, and the crystal claim method stay for later specs.
+This spec adds the shared arena those live rounds use: the required isometric camera, the semi-fixed camera that follows the player's character and moves toward the mouse direction, one shared map, role spawns, WASD movement, mouse aim, and the reserved skill input map. Combat kit, health, damage, and the crystal claim method stay for later specs.
 
 ## Starting point on master
 
@@ -49,6 +49,7 @@ Until this slice is implemented, the live loop remains the lobby. Master proves 
 This slice covers:
 
 - An isometric camera required before the first playable match, with no placeholder camera
+- Each player's camera is semi-fixed. It follows that player's character, and it also moves toward the mouse direction, up to a maximum distance where the player's character is still visible on one edge of the camera. This is exactly how Battlerite does it
 - One shared map
 - Spawns fixed per role
 - After the side swap, spawns that follow the new role
@@ -83,6 +84,10 @@ A client does not set another player's position, choose a spawn, assign a side, 
 The isometric camera is required before the first playable match.
 
 The first playable match uses that isometric camera. A placeholder camera is not allowed for that match.
+
+Each player's camera is semi-fixed. It follows that player's character, and it also moves toward the mouse direction, up to a maximum distance where the player's character is still visible on one edge of the camera. This is exactly how Battlerite does it.
+
+That maximum distance is the character remaining visible on one edge. This page does not invent a numeric max distance.
 
 Camera angle and camera height stay open.
 
@@ -219,7 +224,7 @@ The implementation step for this spec must prove all of the following with a hea
 2. The existing two-player session check still passes: two clients join one dedicated server, receive different `playerId` values, stay connected, read the same session view, and one disconnect leaves the other able to ping/pong. `HARNESS_SESSION_CHECK_OK`.
 3. The existing six-client roster check still passes: six clients join one dedicated server, receive six different `playerId` values, stay connected, read the same session view, and one disconnect leaves the other five able to ping/pong. `HARNESS_ROSTER_CHECK_OK`.
 4. The existing lobby check still passes: even-side start, smaller-side late join, 2v1 after a 1v1 start plus one late join, and short-handed disconnect after match start. `HARNESS_LOBBY_CHECK_OK`.
-5. A live round uses the isometric camera. A placeholder camera is not the first playable match camera.
+5. A live round uses the isometric camera. A placeholder camera is not the first playable match camera. Each player's camera is semi-fixed: it follows that player's character, and it also moves toward the mouse direction, up to a maximum distance where the player's character is still visible on one edge of the camera. This is exactly how Battlerite does it.
 6. Players in that live round share one map.
 7. Playing players spawn on the spawn side for the current role. After the side swap, they spawn for the new role.
 8. Movement intent is WASD. Aim intent is the mouse. The server stays authoritative. Clients send intent.
@@ -228,7 +233,7 @@ The implementation step for this spec must prove all of the following with a hea
 11. A disconnect after match start removes that player. The match continues short-handed. Remaining players keep their sides.
 12. Conventional Commits stay enforced, and the harness docs describe the new check. The .NET 10 SDK prerequisite stays visible.
 
-A passing arena run that shows shared-map play, role spawns, spawn-side change after the swap, WASD and mouse intent, reserved skill inputs, late-join wait until the next round, and short-handed continue after a post-start disconnect is the proof that this arena slice is done. Combat kit, health, damage, map size, spawn coordinates, move speed, camera angle, camera height, collision, and map art stay open.
+A passing arena run that shows shared-map play, role spawns, spawn-side change after the swap, WASD and mouse intent, reserved skill inputs, the semi-fixed camera that follows the player's character and moves toward the mouse direction, late-join wait until the next round, and short-handed continue after a post-start disconnect is the proof that this arena slice is done. Combat kit, health, damage, map size, spawn coordinates, move speed, camera angle, camera height, collision, and map art stay open.
 
 ## Open details
 
@@ -246,7 +251,7 @@ These are unstated. Do not treat them as settled rules in this slice:
 - Whether players may move during match start, round end, intermission, or match end
 - How the conquer team claims the crystal site
 
-Map size, spawn coordinates, move speed, camera angle or height, collision, and map art are open on purpose. A later implementation must not invent those values as settled rules. They do not change the required isometric camera, the shared map, role spawns, WASD, mouse aim, the reserved skill inputs, or server authority on this page.
+Map size, spawn coordinates, move speed, camera angle or height, collision, and map art are open on purpose. A later implementation must not invent those values as settled rules. They do not change the required isometric camera, the semi-fixed camera that follows the player's character and moves toward the mouse direction, the shared map, role spawns, WASD, mouse aim, the reserved skill inputs, or server authority on this page. The camera limit is the character remaining visible on one edge. This page does not invent a numeric max distance.
 
 ## Related pages
 
