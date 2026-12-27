@@ -41,7 +41,7 @@ This slice does not cover:
 
 - Lobby slots, side assignment, or ready-up
 - A match start, rounds, timer, score, or return to lobby
-- Combat, movement, camera, spawns, or the crystal objective
+- Combat, movement, camera, spawns, or the bomb objective
 - In-game bots
 - Matchmaking, accounts, hosting, or public servers
 - A session sized for up to 3v3, which is recorded in [Session up to 3v3](session-up-to-3v3.md)
@@ -177,6 +177,8 @@ Capacity above two is recorded in [Session up to 3v3](session-up-to-3v3.md). Lob
 - [Session up to 3v3](session-up-to-3v3.md)
 - [Lobby](lobby.md)
 - [Match and round phases](match-and-round-phases.md)
+- [Isometric arena](isometric-arena.md)
+- [Round objective](round-objective.md)
 - [Game concept](game-concept.md)
 - [Architecture](architecture.md)
 - [Harness](harness.md)

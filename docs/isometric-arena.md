@@ -14,7 +14,7 @@ The lobby puts joined players on a 3v3 lobby, has the server assign conquer or p
 
 The phase spec takes over after that lobby start: match start, live rounds, round end, intermission, side swap, late join, match end, and return to lobby. See [Match and round phases](match-and-round-phases.md).
 
-This spec adds the shared arena those live rounds use: the required isometric camera, the semi-fixed camera that follows the player's character and moves toward the mouse direction, one shared map, role spawns, WASD movement, mouse aim, and the reserved skill input map. Combat kit, health, damage, and the crystal claim method stay for later specs.
+This spec adds the shared arena those live rounds use: the required isometric camera, the semi-fixed camera that follows the player's character and moves toward the mouse direction, one shared map, role spawns, WASD movement, mouse aim, and the reserved skill input map. Combat kit, health, and damage stay for later specs. The bomb plant is specified in [Round objective](round-objective.md). Crystal claim is no longer the settled objective.
 
 ## Starting point on master
 
@@ -63,7 +63,8 @@ This slice does not cover:
 
 - Implementing the arena in this docs change
 - The combat kit, health, or damage
-- How the conquer team claims the crystal site
+- The bomb plant, which is specified in [Round objective](round-objective.md)
+- Pickup distance, throw controls, throw distance, and exact bomb-site positions
 - In-game bots
 - Matchmaking, accounts, hosting, or public servers
 - Changing the server off C# or the client off the current Godot C# project
@@ -95,7 +96,7 @@ Camera angle and camera height stay open.
 
 Players in a live round share one map.
 
-The map is the crystal-site arena those rounds already name. Map size, map art, and collision stay open. This page does not invent a layout.
+The map is the shared arena those rounds use. The round objective is a bomb plant on that map. The map has two bomb sites. See [Round objective](round-objective.md). Map size, map art, and collision stay open. Exact bomb-site positions stay open, because those positions depend on map size. This page does not invent a layout.
 
 ## Spawns
 
@@ -156,9 +157,9 @@ This page does not change those lobby rules. How the server splits players acros
 
 The phase machine remains the match clock and the phase list. See [Match and round phases](match-and-round-phases.md).
 
-That phase page records lobby, match start, round live, round end, intermission, match end, and return to lobby. A live round lasts 180 seconds. Protect wins if that timer expires. A round also ends on the crystal objective or on full elimination. Dead players stay dead until the round ends. The match is first to 3 round wins. After match end, players return to the lobby.
+That phase page records lobby, match start, round live, round end, intermission, match end, and return to lobby. A live round lasts 180 seconds. Protect wins if that timer expires before a successful plant is secured. A round also ends on the bomb objective or on full elimination. If the bomb is planted, the round continues until the 40-second secure finishes, protect defuses, or the planted side is fully eliminated. If round-end events happen together, objective wins, then elimination, then timer. Dead players stay dead until the round ends. The match is first to 3 round wins. After match end, players return to the lobby.
 
-A live round is one contest on the crystal site. That contest uses this shared map and the required isometric camera.
+A live round is one contest on the shared map. Conquer plants a bomb to gather the crystals. Protect stops that plant. That contest uses this shared map and the required isometric camera. See [Round objective](round-objective.md).
 
 During a live round, each playing player is on conquer or protect. Spawns follow the current role. After the side swap, spawns follow the new role, as this page records.
 
@@ -249,13 +250,14 @@ These are unstated. Do not treat them as settled rules in this slice:
 - Gamepad button names
 - New protocol message names for movement, aim, skill inputs, and arena state
 - Whether players may move during match start, round end, intermission, or match end
-- How the conquer team claims the crystal site
+- Pickup distance, throw controls, throw distance, and exact bomb-site positions, which stay open on [Round objective](round-objective.md)
 
-Map size, spawn coordinates, move speed, camera angle or height, collision, and map art are open on purpose. A later implementation must not invent those values as settled rules. They do not change the required isometric camera, the semi-fixed camera that follows the player's character and moves toward the mouse direction, the shared map, role spawns, WASD, mouse aim, the reserved skill inputs, or server authority on this page. The camera limit is the character remaining visible on one edge. This page does not invent a numeric max distance.
+Map size, spawn coordinates, move speed, camera angle or height, collision, and map art are open on purpose. A later implementation must not invent those values as settled rules. They do not change the required isometric camera, the semi-fixed camera that follows the player's character and moves toward the mouse direction, the shared map, role spawns, WASD, mouse aim, the reserved skill inputs, or server authority on this page. The camera limit is the character remaining visible on one edge. This page does not invent a numeric max distance. Exact bomb-site positions stay open and depend on map size.
 
 ## Related pages
 
 - [Match and round phases](match-and-round-phases.md)
+- [Round objective](round-objective.md)
 - [Lobby](lobby.md)
 - [Session up to 3v3](session-up-to-3v3.md)
 - [Two-player session](two-player-session.md)

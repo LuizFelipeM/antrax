@@ -4,7 +4,7 @@
 
 This page specifies the server-authoritative phase machine for Antrax. It does not implement the phases.
 
-The settled phases are lobby, match start, round live, round end, intermission, match end, and return to lobby. A live round lasts 180 seconds. Protect wins if that timer expires. A round also ends on the crystal objective or on full elimination. Claim method, health, and damage stay open. A disconnect after match start removes that player. The match continues short-handed. Remaining players keep their sides. There is no side reassignment. Sides swap after 2 rounds. Spawns follow the new role after the swap. Dead players stay dead until the round ends. The match is first to 3 round wins. After a match starts, a late joiner is accepted while fewer than six players are connected, assigned a side immediately, fills the smaller side or either open side on a tie, and cannot play until the next round. A 1v1 start plus one late join is 2v1, and that 2v1 is correct. A seventh concurrent join is refused.
+The settled phases are lobby, match start, round live, round end, intermission, match end, and return to lobby. A live round lasts 180 seconds. Protect wins if that timer expires before a successful plant is secured. A round also ends on the bomb objective or on full elimination. If the bomb is planted, the round continues until the 40-second secure finishes, protect defuses, or the planted side is fully eliminated. If round-end events happen together, objective wins, then elimination, then timer. The bomb plant is specified in [Round objective](round-objective.md). Health and damage stay open. A disconnect after match start removes that player. The match continues short-handed. Remaining players keep their sides. There is no side reassignment. Sides swap after 2 rounds. Spawns follow the new role after the swap. Dead players stay dead until the round ends. The match is first to 3 round wins. After a match starts, a late joiner is accepted while fewer than six players are connected, assigned a side immediately, fills the smaller side or either open side on a tie, and cannot play until the next round. A 1v1 start plus one late join is 2v1, and that 2v1 is correct. A seventh concurrent join is refused. Crystal claim is no longer the settled objective.
 
 Before any later harness run of this slice, install a .NET 10 SDK. A `dotnet` runtime alone is not enough, because `global.json` requires SDK 10.0.100. Godot .NET is required to run the client.
 
@@ -12,7 +12,7 @@ Before any later harness run of this slice, install a .NET 10 SDK. A `dotnet` ru
 
 The lobby spec puts joined players on a 3v3 lobby, has the server assign conquer or protect, and starts a match only when at least 2 connected players have even sides and every connected player has readied. See [Lobby](lobby.md).
 
-This spec adds the phase machine that takes over after that lobby start: match start, live rounds, round end, intermission, side swap, late join, match end, and return to lobby. Camera, movement, and role spawns are specified in [Isometric arena](isometric-arena.md). Each player's camera is semi-fixed: it follows that player's character, and it also moves toward the mouse direction, up to a maximum distance where the player's character is still visible on one edge of the camera. This is exactly how Battlerite does it. Combat numbers and the claim method stay for later specs.
+This spec adds the phase machine that takes over after that lobby start: match start, live rounds, round end, intermission, side swap, late join, match end, and return to lobby. Camera, movement, and role spawns are specified in [Isometric arena](isometric-arena.md). Each player's camera is semi-fixed: it follows that player's character, and it also moves toward the mouse direction, up to a maximum distance where the player's character is still visible on one edge of the camera. This is exactly how Battlerite does it. Combat numbers stay for a later spec. The bomb plant is specified in [Round objective](round-objective.md). Crystal claim is no longer the settled objective.
 
 ## Starting point on master
 
@@ -45,8 +45,10 @@ This slice covers:
 - A server-authoritative phase machine with lobby, match start, round live, round end, intermission, match end, and return to lobby
 - Match start from the lobby rules already specified
 - A live-round timer of 180 seconds
-- Protect wins the round if that timer expires
-- A round also ends on the crystal objective or on full elimination
+- Protect wins the round if that timer expires before a successful plant is secured
+- A round also ends on the bomb objective or on full elimination
+- If the bomb is planted, the round continues until the 40-second secure finishes, protect defuses, or the planted side is fully eliminated
+- If round-end events happen together, objective wins, then elimination, then timer
 - A disconnect after match start removes that player, continues the match short-handed, and leaves remaining players on their current sides
 - Sides swap after 2 rounds have been played
 - Spawns follow the new role after the swap
@@ -60,7 +62,7 @@ This slice covers:
 This slice does not cover:
 
 - Implementing the phases in this docs change
-- How the conquer team claims the crystal site
+- Implementing the bomb. The bomb plant is specified in [Round objective](round-objective.md)
 - Health values, damage values, or how a player dies
 - Implementing the isometric arena. Camera, movement, and role spawns are specified in [Isometric arena](isometric-arena.md)
 - Combat kit, health, or damage
@@ -126,46 +128,50 @@ Players who were in the lobby at match start play that first round on their assi
 
 ## Round live
 
-A live round is one contest on the crystal site.
+A live round is one contest on the shared map. Conquer plants a bomb to gather the crystals. Protect stops that plant. See [Round objective](round-objective.md).
 
-The live round lasts 180 seconds. The server owns that timer. The timer runs while the round is live.
+The live round lasts 180 seconds. The server owns that timer. The timer runs while the round is live. Protect wins if that timer expires before a successful plant is secured. If the bomb is planted, the round continues until the 40-second secure finishes, protect defuses, or the planted side is fully eliminated.
 
 During a live round:
 
 - Each playing player is on conquer or protect for the current round.
 - Spawns follow the current role. After the side swap, spawns follow the new role.
-- The conquer team tries to claim the crystal site. The protect team tries to stop that.
+- The conquer team tries to plant a bomb to gather the crystals. The protect team tries to stop that plant.
 - A dead player stays dead until the round ends.
 - A disconnect removes that player. The round continues short-handed. Remaining players keep their sides.
 - A player who joined after match start cannot play until the next round. That player may play a later live round on the side the server assigned.
 
-How players move and aim is specified in [Isometric arena](isometric-arena.md). Each player's camera is semi-fixed. It follows that player's character, and it also moves toward the mouse direction, up to a maximum distance where the player's character is still visible on one edge of the camera. This is exactly how Battlerite does it. How they attack, health, and damage stay open for later specs. This phase records that a round is live, timed, and closed only by a settled round-end event.
+How players move and aim is specified in [Isometric arena](isometric-arena.md). Each player's camera is semi-fixed. It follows that player's character, and it also moves toward the mouse direction, up to a maximum distance where the player's character is still visible on one edge of the camera. This is exactly how Battlerite does it. How they attack, health, and damage stay open for later specs. This phase records that a round is live, timed, and closed only by a settled round-end event. The bomb-plant method is specified in [Round objective](round-objective.md).
 
 ## Round end
 
 The server ends a live round when any one of these happens:
 
-- The crystal objective ends the round.
+- The bomb objective ends the round.
 - One side is fully eliminated.
-- The 180-second round timer expires.
+- The 180-second round timer expires before a successful plant is secured.
 
-When the timer expires, protect wins the round.
+When the timer expires before a successful plant is secured, protect wins the round.
 
-The conquer team claims the crystal site. The protect team stops that claim. A successful claim ends the round for conquer. A stopped claim ends the round for protect. How that claim or stop is performed stays open.
+Conquer plants a bomb to gather the crystals. Protect stops that plant. A finished 40-second secure after a successful plant ends the round for conquer. A defuse ends the round for protect. Protect eliminating the other team before the plant also ends the round for protect. The plant, secure, and defuse rules are specified in [Round objective](round-objective.md). Crystal claim is no longer the settled objective.
 
-Full elimination ends the round. The side that is not fully eliminated wins the round. How health reaches death stays open.
+Full elimination still ends the round. The side that is not fully eliminated wins the round. How health reaches death stays open.
+
+If the bomb is planted, the round continues until the 40-second secure finishes, protect defuses, or the planted side is fully eliminated. The 180-second timer does not end that planted round by itself.
 
 The server awards the round to the winner and adds 1 to that team's round wins. A round has one winner.
 
 If a team then has 3 round wins, the server enters match end. Otherwise the server enters intermission.
 
-If more than one round-end event happens at the same moment, which event the server uses is open, as long as the round ends and the settled winner rule for that event still holds.
+If round-end events happen together, objective wins, then elimination, then timer.
 
 ## Timer
 
 The round timer is 180 seconds.
 
-Protect wins the round if the timer expires.
+Protect wins the round if the timer expires before a successful plant is secured.
+
+If the bomb is planted, the round continues until the 40-second secure finishes, protect defuses, or the planted side is fully eliminated.
 
 The timer belongs to a live round. It does not run in the lobby, and it does not decide match end by itself. Match end is first to 3 round wins.
 
@@ -173,16 +179,23 @@ The server is the clock. A client does not declare that the timer has expired.
 
 ## Objective and elimination as round-end events
 
-A round ends on the crystal objective or on full elimination, as well as on timer expiry.
+A round ends on the bomb objective or on full elimination, as well as on timer expiry before a successful plant is secured.
 
 This spec records those end events and the settled winners:
 
-- Timer expiry: protect wins.
-- Objective completed by a claim: conquer wins.
-- Objective stopped: protect wins.
+- Timer expiry before a successful plant is secured: protect wins.
+- The 40-second secure after a successful plant finishes: conquer wins.
+- Protect defuses the planted bomb: protect wins.
+- Protect eliminates the other team before the plant: protect wins.
 - One side fully eliminated: the other side wins.
 
-This spec does not record the claim method, health values, or damage values. Those stay open. A later combat spec and a later objective spec must use the round-end events on this page. They must not invent a different timer length or a different timer winner.
+If the bomb is planted, the round continues until the 40-second secure finishes, protect defuses, or the planted side is fully eliminated.
+
+Full elimination still ends a round.
+
+If round-end events happen together, objective wins, then elimination, then timer.
+
+This spec does not record health values or damage values. Those stay open. The bomb plant is specified in [Round objective](round-objective.md). A later combat spec must use the round-end events on this page. It must not invent a different timer length or a different timer winner. Crystal claim is no longer the settled objective.
 
 ## Death until round end
 
@@ -198,7 +211,7 @@ A disconnect after match start removes that player. The match continues short-ha
 
 That rule covers match start, round live, round end, intermission, and match end. The remaining connected players stay in the match. The match does not return to the lobby because one player dropped. The server does not add a bot to replace the disconnected player. The server does not move a remaining player to the other side.
 
-During a live round, that live round still ends on the objective, on full elimination, or on the 180-second timer. Protect still wins if the timer expires.
+During a live round, that live round still ends on the bomb objective, on full elimination, or on the 180-second timer. Protect still wins if the timer expires before a successful plant is secured. If the bomb is planted, the round continues until the 40-second secure finishes, protect defuses, or the planted side is fully eliminated. If round-end events happen together, objective wins, then elimination, then timer.
 
 After match end, players return to the lobby. A lobby disconnect after that return uses the lobby disconnect rule: remove that player and stay in the lobby. See [Lobby](lobby.md).
 
@@ -294,7 +307,7 @@ That check still means: the one-client and two-player checks stay green, six hea
 
 That check still means: even-side start, smaller-side late join, 2v1 after a 1v1 start plus one late join, and short-handed disconnect after match start. A passing run prints `HARNESS_LOBBY_CHECK_OK`.
 
-The implementation step may update harness scripts so those paths still prove the same rules. It must also extend the harness so the phase machine can be proved. Combat numbers and the claim method are not required for that first phase proof, because those details stay open. The phase proof may use a later test event for objective or elimination only after those later specs settle how those events are produced.
+The implementation step may update harness scripts so those paths still prove the same rules. It must also extend the harness so the phase machine can be proved. Combat numbers are not required for that first phase proof, because those details stay open. The bomb plant is specified in [Round objective](round-objective.md) and is not implemented by the phase step. The phase proof may use a later test event for objective or elimination only after those later specs define how those events are produced. The first phase proof must still use the settled timer winner: protect wins if the timer expires before a successful plant is secured.
 
 The harness remains a development harness. It is not an in-game bot.
 
@@ -307,8 +320,8 @@ The implementation step for this spec must prove all of the following with a hea
 3. The existing six-client roster check still passes: six clients join one dedicated server, receive six different `playerId` values, stay connected, read the same session view, and one disconnect leaves the other five able to ping/pong. `HARNESS_ROSTER_CHECK_OK`.
 4. The existing lobby check still passes: even-side start, smaller-side late join, 2v1 after a 1v1 start plus one late join, and short-handed disconnect after match start. `HARNESS_LOBBY_CHECK_OK`.
 5. After a legal lobby start, the server moves through match start into a live round.
-6. A live round uses a 180-second timer. If that timer expires, protect wins the round.
-7. A live round also ends on the crystal objective or on full elimination, once those later specs define how those events are produced. This spec does not require a claim method, health value, or damage value.
+6. A live round uses a 180-second timer. If that timer expires before a successful plant is secured, protect wins the round. If the bomb is planted, the round continues until the 40-second secure finishes, protect defuses, or the planted side is fully eliminated.
+7. A live round also ends on the bomb objective or on full elimination, once those later specs define how those events are produced. If round-end events happen together, objective wins, then elimination, then timer. This spec does not require a health value or a damage value. The bomb plant itself is specified in [Round objective](round-objective.md).
 8. A disconnect after match start removes that player. The match continues short-handed. Remaining players keep their sides. There is no side reassignment.
 9. After 2 rounds, sides swap. Spawns for the next round follow the new role.
 10. A dead player stays dead until the round ends.
@@ -317,18 +330,17 @@ The implementation step for this spec must prove all of the following with a hea
 13. A seventh concurrent join is refused. The six connected players stay in the session.
 14. Conventional Commits stay enforced, and the harness docs describe the new check. The .NET 10 SDK prerequisite stays visible.
 
-A passing phase run that shows lobby start, a timed live round, protect win on timer expiry, short-handed continue after a post-start disconnect with no side reassignment, swap after 2 rounds, first to 3, late join to the side with fewer players and waiting until the next round, seventh-join refusal, and return to lobby is the proof that this phase slice is done. Claim method, health, and damage stay for later steps.
+A passing phase run that shows lobby start, a timed live round, protect win if the timer expires before a successful plant is secured, planted-round continuation, the simultaneous-event order, short-handed continue after a post-start disconnect with no side reassignment, swap after 2 rounds, first to 3, late join to the side with fewer players and waiting until the next round, seventh-join refusal, and return to lobby is the proof that this phase slice is done. The bomb object, plant, and defuse stay for the later objective implementation. Health and damage stay for later steps.
 
 ## Open details
 
 These are unstated. Do not treat them as settled rules in this slice:
 
-- How the conquer team claims the crystal site, and how the protect team stops that claim
+- Pickup distance, throw controls, throw distance, and exact bomb-site positions, which stay open on [Round objective](round-objective.md)
 - Health values and damage values
 - How long match start lasts before the first live round
 - How long intermission lasts
 - Whether players may move, fight, or ready during match start, round end, intermission, or match end
-- Which round-end event wins if two settled end events happen at the same moment
 - New protocol message names for phase, timer, sides, and score
 - Whether player ids are reused after a disconnect
 - Whether display names must be unique
@@ -337,12 +349,13 @@ These are unstated. Do not treat them as settled rules in this slice:
 - Map size, spawn coordinates, move speed, camera angle or height, collision, and map art, which stay open on [Isometric arena](isometric-arena.md)
 - The combat kit
 
-Claim method, health, damage, and intermission length are open on purpose. Later specs must ask for those details before implementation. They do not change the 180-second timer, the protect win on timer expiry, the seventh-join refusal, the smaller-side late join, the 2v1 roster after a 1v1 start plus one late join, post-start disconnect removal with no side reassignment, or the phase list on this page.
+Health, damage, and intermission length are open on purpose. Later specs must ask for those details before implementation. They do not change the 180-second timer, the protect win if that timer expires before a successful plant is secured, the planted-round continuation, the simultaneous-event order, the seventh-join refusal, the smaller-side late join, the 2v1 roster after a 1v1 start plus one late join, post-start disconnect removal with no side reassignment, or the phase list on this page. Crystal claim is no longer the settled objective.
 
 A seventh concurrent join is refused. That rule is settled.
 
 ## Related pages
 
+- [Round objective](round-objective.md)
 - [Isometric arena](isometric-arena.md)
 - [Lobby](lobby.md)
 - [Session up to 3v3](session-up-to-3v3.md)

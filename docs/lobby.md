@@ -10,7 +10,7 @@ Before any harness run of this slice, install a .NET 10 SDK. A `dotnet` runtime 
 
 The merged session holds up to six joined clients on one dedicated server, with unique player ids and a shared session view. Empty slots stay empty. See [Session up to 3v3](session-up-to-3v3.md).
 
-This slice adds the lobby on that session: side slots, server assignment of conquer or protect at match start, even-side start with at least 2 players, ready-up, clear ready, odd-count stay, seventh-join refusal, lobby disconnect removal, a late join after match start that fills the smaller side, and a disconnect after match start that leaves the match short-handed. Match and round phases are specified in [Match and round phases](match-and-round-phases.md). The isometric arena is specified in [Isometric arena](isometric-arena.md). Combat stays for a later spec. The late-join play restriction is recorded here; this slice does not implement rounds and does not enforce that restriction in code.
+This slice adds the lobby on that session: side slots, server assignment of conquer or protect at match start, even-side start with at least 2 players, ready-up, clear ready, odd-count stay, seventh-join refusal, lobby disconnect removal, a late join after match start that fills the smaller side, and a disconnect after match start that leaves the match short-handed. Match and round phases are specified in [Match and round phases](match-and-round-phases.md). The isometric arena is specified in [Isometric arena](isometric-arena.md). The bomb plant is specified in [Round objective](round-objective.md). Combat stays for a later spec. The late-join play restriction is recorded here; this slice does not implement rounds and does not enforce that restriction in code.
 
 ## Current lobby
 
@@ -76,7 +76,7 @@ This slice does not cover:
 - Implementing match and round phases. Those phases are specified in [Match and round phases](match-and-round-phases.md)
 - Round timer, score, side swap, or return to lobby after a match
 - Implementing the isometric arena. Camera, movement, and spawns are specified in [Isometric arena](isometric-arena.md)
-- Combat or the crystal objective
+- Combat or the bomb objective
 - In-game bots
 - Matchmaking, accounts, hosting, or public servers
 - Changing the server off C# or the client off the current Godot C# project
@@ -266,14 +266,16 @@ These are unstated. Do not treat them as settled rules in this slice:
 - Whether player ids are reused after a disconnect
 - Whether display names must be unique
 - An idle or heartbeat timeout
-- Combat, the crystal claim method, health, and damage
+- Combat, health, and damage
+- Pickup distance, throw controls, throw distance, and exact bomb-site positions, which stay open on [Round objective](round-objective.md)
 
-Live-round disconnect, the 180-second timer, protect win on timer expiry, side swap after 2 rounds, first to 3, and return to lobby are specified in [Match and round phases](match-and-round-phases.md). Those phases are not built in this slice. Late join after match start fills the smaller side, or either open side on a tie. A 1v1 start plus one late join is 2v1, and that 2v1 is correct.
+Live-round disconnect, the 180-second timer, protect win if that timer expires before a successful plant is secured, side swap after 2 rounds, first to 3, and return to lobby are specified in [Match and round phases](match-and-round-phases.md). The bomb plant is specified in [Round objective](round-objective.md). Those phases and that objective are not built in this slice. Late join after match start fills the smaller side, or either open side on a tie. A 1v1 start plus one late join is 2v1, and that 2v1 is correct.
 
 ## Related pages
 
 - [Match and round phases](match-and-round-phases.md)
 - [Isometric arena](isometric-arena.md)
+- [Round objective](round-objective.md)
 - [Session up to 3v3](session-up-to-3v3.md)
 - [Two-player session](two-player-session.md)
 - [Game concept](game-concept.md)

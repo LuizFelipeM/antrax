@@ -51,7 +51,7 @@ This slice does not cover:
 - Lobby slots, server side assignment, or ready-up
 - Rejecting a join because the current player count is odd
 - A match start, rounds, timer, score, or return to lobby
-- Combat, movement, camera, spawns, or the crystal objective
+- Combat, movement, camera, spawns, or the bomb objective
 - In-game bots
 - Matchmaking, accounts, hosting, or public servers
 - Changing the server off C# or the client off the current Godot C# project
@@ -218,6 +218,8 @@ The seventh-join case is settled in [Lobby](lobby.md): a seventh concurrent join
 
 - [Lobby](lobby.md)
 - [Match and round phases](match-and-round-phases.md)
+- [Isometric arena](isometric-arena.md)
+- [Round objective](round-objective.md)
 - [Two-player session](two-player-session.md)
 - [Game concept](game-concept.md)
 - [Architecture](architecture.md)

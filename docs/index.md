@@ -15,6 +15,7 @@ Start here, then follow the page that matches the job.
 | [Lobby](lobby.md) | Lobby slots, random server side assignment at match start, ready-up, even-side start, smaller-side late join, disconnect after start, and lobby disconnect removal |
 | [Match and round phases](match-and-round-phases.md) | Spec for lobby, match start, live rounds, the 180-second timer, side swap, late join, first to 3, and return to lobby |
 | [Isometric arena](isometric-arena.md) | Spec for the required isometric camera, the semi-fixed Battlerite-style camera, shared map, role spawns, WASD, mouse aim, and reserved skill inputs |
+| [Round objective](round-objective.md) | Spec for the settled bomb plant: 3.2-second plant, 40-second secure, 10-second defuse, two bomb sites, and round-end order |
 | [Harness](harness.md) | How an agent builds, starts the server, runs the one-client, two-player, six-client, and lobby checks, and finds logs |
 | [Commit guardrails](commits.md) | Conventional Commits rule, hook install, and rejected examples |
 | [Code review](code-review.md) | Static analysis, code rubric scored from the diff, pass bar, code-review agent loop, and required review results in the pull request description |
