@@ -45,7 +45,7 @@ Read this against the live lobby, the six-client session, the phase spec, and th
 - Six-client roster check: `./scripts/harness/run-roster-check.sh`
 - Lobby check: `./scripts/harness/run-lobby-check.sh`
 
-Until this slice is implemented, the live loop remains the lobby. Master proves connectivity and lobby start. The phases, the arena, and this objective are specified. They are not built yet.
+Until this slice is implemented, the live loop remains the lobby. Master proves connectivity and lobby start. The phases, the arena, combat, input, and death, and this objective are specified. They are not built yet. Combat, input, and death are specified in [Combat, input, and death](combat-input-death.md).
 
 ## Scope
 

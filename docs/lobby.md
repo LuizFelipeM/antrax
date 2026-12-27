@@ -2,7 +2,7 @@
 
 [Back to index](index.md)
 
-This page records the lobby slice for Antrax. Joined players wait in a lobby sized for 3v3. Each side has up to three slots. The server assigns conquer or protect randomly when a match is about to start. After a match starts, a new join is accepted while fewer than six players are connected, and that player is assigned a side immediately. The late join goes to the side with fewer players. Only on a tie does the server pick randomly among sides that still have an open slot. That player cannot play until the start of the next round. A player cannot change side. A player may clear ready until the match starts. A match may start with at least 2 players. Sides must stay even at match start. An odd player count may join and stays in the lobby. A seventh join is refused. Empty slots stay empty. There are no in-game bots. All connected players must ready up. A lobby disconnect before a live round removes that player, and the remaining players stay in the lobby. A disconnect after match start removes that player, the match continues short-handed, and remaining players keep their sides.
+This page records the lobby slice for Antrax. Joined players wait in a lobby sized for 3v3. Each side has up to three slots. The server assigns conquer or protect randomly when a match is about to start. After a match starts, a new join is accepted while fewer than six players are connected, and that player is assigned a side immediately. The late join goes to the side with fewer players. Only on a tie does the server pick randomly among sides that still have an open slot. That player cannot play until the start of the next round. A player cannot change side. A player may clear ready until the match starts. During match start, round end, intermission, and match end, players may move and change ready, and may not fight. A match may start with at least 2 players. Sides must stay even at match start. An odd player count may join and stays in the lobby. A seventh join is refused. Empty slots stay empty. There are no in-game bots. All connected players must ready up. A lobby disconnect before a live round removes that player, and the remaining players stay in the lobby. A disconnect after match start removes that player, the match continues short-handed, and remaining players keep their sides.
 
 Before any harness run of this slice, install a .NET 10 SDK. A `dotnet` runtime alone is not enough, because `global.json` requires SDK 10.0.100. Godot .NET is required to run the client.
 
@@ -169,7 +169,7 @@ If any connected player has not readied, the lobby does not start a match. The p
 
 Ready-up is per connected player. The server records whether each connected player is ready. A client does not mark another player ready.
 
-A player may clear ready until the match starts. After the match starts, ready-up for that start is finished.
+A player may clear ready until the match starts. After the match starts, ready-up for that start is finished. During match start, round end, intermission, and match end, players may move and change ready, and may not fight. See [Match and round phases](match-and-round-phases.md) and [Combat, input, and death](combat-input-death.md).
 
 After a lobby disconnect, the remaining connected players are the set that must ready up.
 
