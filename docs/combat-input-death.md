@@ -26,7 +26,7 @@ Read this against the live lobby, the six-client session, the recorded match pha
 - Dedicated C# server in `src/Antrax.Server/`
 - Shared C# protocol in `src/Antrax.Protocol/` (TCP newline JSON)
 - Default endpoint `127.0.0.1:17777`, overridable with `ANTRAX_HOST` and `ANTRAX_PORT`
-- Current messages: `join`, `join_ack`, `ping`, `pong`, `session`, `session_state`, `ready`, `unready`, `lobby`, `lobby_state`, `phase`, `timer`, `sides`, `score`, `error`
+- Current messages: `join`, `join_ack`, `ping`, `pong`, `session`, `session_state`, `ready`, `unready`, `lobby`, `lobby_state`, `phase`, `timer`, `sides`, `score`, `move`, `aim`, `arena`, `error`
 - `join_ack` returns a server-assigned `playerId`
 - One dedicated server process is one session of currently joined players
 - After join, those players are in the lobby until a match starts
@@ -39,15 +39,16 @@ Read this against the live lobby, the six-client session, the recorded match pha
 - Empty slots stay empty. The session view does not list bots
 - Lobby is recorded in [Lobby](lobby.md). It is built
 - Match and round phases are recorded in [Match and round phases](match-and-round-phases.md). They are implemented
-- The isometric arena is specified in [Isometric arena](isometric-arena.md). It is not implemented yet
+- The isometric arena is recorded in [Isometric arena](isometric-arena.md). It is implemented
 - The bomb plant is specified in [Round objective](round-objective.md). It is not implemented yet. Crystal claim is no longer the settled objective
 - One-client check: `./scripts/harness/run-check.sh`
 - Two-player session check: `./scripts/harness/run-session-check.sh`
 - Six-client roster check: `./scripts/harness/run-roster-check.sh`
 - Lobby check: `./scripts/harness/run-lobby-check.sh`
 - Phase check: `./scripts/harness/run-phase-check.sh`
+- Arena check: `./scripts/harness/run-arena-check.sh`
 
-Until this slice is implemented, the live loop is the lobby plus match and round phases. Connectivity, lobby start, and those phases are built. The arena, the bomb plant, and this combat spec are specified. They are not built yet. The first phase proof ends a round on the timer only.
+Until this slice is implemented, the live loop is the lobby, match and round phases, and the isometric arena. Connectivity, lobby start, those phases, and the arena are built. The bomb plant and this combat spec are specified. They are not built yet. The first phase proof ends a round on the timer only.
 
 ## Scope
 
@@ -63,7 +64,7 @@ This slice covers:
 - One side fully eliminated ending the round
 - During match start, round end, intermission, and match end, players may move and change ready, and may not fight
 - Server authority on the C# server, with clients sending intent
-- The existing one-client, two-player, six-client, lobby, and phase harnesses remaining green
+- The existing one-client, two-player, six-client, lobby, phase, and arena harnesses remaining green
 
 This slice does not cover:
 
@@ -200,7 +201,7 @@ The arena remains the shared map, camera, spawns, movement, and aim. See [Isomet
 
 That arena page records the required isometric camera, the semi-fixed camera, one shared map, role spawns, WASD movement, mouse aim, and the same Battlerite-style input map. LMB is the basic attack. RMB, Q, E, R, and F are skill inputs.
 
-Speed is per character. Exact speed values stay open. Map size, spawn coordinates, camera angle or height, collision, and map art stay open on the arena page.
+Speed is per character. Exact speed values stay open. The arena slice uses one temporary shared speed of 6 meters per second until those character speeds are set.
 
 ## Protocol for this slice
 
@@ -236,6 +237,10 @@ That check still means: even-side start, smaller-side late join, 2v1 after a 1v1
 
 That check still means: match start, the 180-second timer, protect win if that timer expires before a successful plant is secured, intermission, side swap, first to 3, return to lobby, late-join wait, unique names, unused player ids, idle timeout, and short-handed continue after a live-round disconnect. A passing run prints `HARNESS_PHASE_CHECK_OK`. The first phase proof still ends a round on the timer only until this combat slice and the bomb plant are implemented.
 
+`./scripts/harness/run-arena-check.sh` must still succeed after this slice is implemented.
+
+That check still means: the shared map, role spawns, WASD and mouse intent, the isometric semi-fixed camera, late-join wait on the map, spawn change after the swap, and short-handed continue after a post-start disconnect. A passing run prints `HARNESS_ARENA_CHECK_OK`.
+
 The implementation step may update harness scripts so those paths still prove the same rules. It must also extend the harness so the combat slice can be proved as far as a headless run allows. Health values, damage values, speed values, skill effects, and character names are not required for that first combat proof, because those details stay open. The combat proof must not invent those numbers.
 
 The harness remains a development harness. It is not an in-game bot.
@@ -249,15 +254,16 @@ The implementation step for this spec must prove all of the following with a hea
 3. The existing six-client roster check still passes: six clients join one dedicated server, receive six different `playerId` values, stay connected, read the same session view, and one disconnect leaves the other five able to ping/pong. `HARNESS_ROSTER_CHECK_OK`.
 4. The existing lobby check still passes: even-side start, smaller-side late join, 2v1 after a 1v1 start plus one late join, and short-handed disconnect after match start. `HARNESS_LOBBY_CHECK_OK`.
 5. The existing phase check still passes: match start, the 180-second timer, protect win if that timer expires before a successful plant is secured, intermission, side swap, first to 3, return to lobby, late-join wait, unique names, unused player ids, idle timeout, and short-handed continue after a live-round disconnect. `HARNESS_PHASE_CHECK_OK`.
-6. Controls stay Battlerite-style and gamepad-portable: WASD, mouse aim, LMB basic attack, and skills on RMB, Q, E, R, and F.
-7. The first kit is one basic attack. RMB, Q, E, R, and F are the skill input map, not a full kit yet.
-8. The first playable match has 3 characters. Health, basic-attack damage, speed, and skills are per character. The implementation does not invent health, damage, speed, skill effects, or character names.
-9. Friendly fire is off.
-10. A dead player stays dead until the round ends.
-11. One side fully eliminated ends the round. The side that is not fully eliminated wins the round.
-12. During match start, round end, intermission, and match end, players may move and change ready, and may not fight.
-13. Server authority stays with the C# server. Clients send intent.
-14. Conventional Commits stay enforced, and the harness docs describe the new check. The .NET 10 SDK prerequisite stays visible.
+6. The existing arena check still passes: the shared map, role spawns, WASD and mouse intent, the isometric semi-fixed camera, late-join wait on the map, spawn change after the swap, and short-handed continue after a post-start disconnect. `HARNESS_ARENA_CHECK_OK`.
+7. Controls stay Battlerite-style and gamepad-portable: WASD, mouse aim, LMB basic attack, and skills on RMB, Q, E, R, and F.
+8. The first kit is one basic attack. RMB, Q, E, R, and F are the skill input map, not a full kit yet.
+9. The first playable match has 3 characters. Health, basic-attack damage, speed, and skills are per character. The implementation does not invent health, damage, speed, skill effects, or character names.
+10. Friendly fire is off.
+11. A dead player stays dead until the round ends.
+12. One side fully eliminated ends the round. The side that is not fully eliminated wins the round.
+13. During match start, round end, intermission, and match end, players may move and change ready, and may not fight.
+14. Server authority stays with the C# server. Clients send intent.
+15. Conventional Commits stay enforced, and the harness docs describe the new check. The .NET 10 SDK prerequisite stays visible.
 
 A passing combat run that shows the first-kit basic attack, reserved skill inputs, per-character stats without invented numbers, friendly fire off, stay-dead until round end, team elimination, movement and ready changes outside a live round, and no fighting outside a live round is the proof that this combat slice is done. Health, damage, speed, skill effects, and character names stay open.
 
@@ -278,7 +284,7 @@ These are unstated. Do not treat them as settled rules in this slice:
 - New protocol message names for combat intent, health, death, and elimination
 - Whether a side with no remaining connected playing players ends the round as full elimination
 - Pickup distance, throw controls, throw distance, and exact bomb-site positions, which stay open on [Round objective](round-objective.md)
-- Map size, spawn coordinates, camera angle or height, collision, and map art, which stay open on [Isometric arena](isometric-arena.md)
+- Final map art, which stays open on [Isometric arena](isometric-arena.md)
 
 Character names, health, basic-attack damage, speed, and skill effects are open on purpose. A later implementation must not invent those as settled rules. They do not change the Battlerite-style input map, the first kit of one basic attack, the 3 characters, per-character stats, friendly fire off, stay-dead until the round ends, full elimination ending the round, movement and ready changes outside a live round, no fighting outside a live round, or server authority on this page.
 

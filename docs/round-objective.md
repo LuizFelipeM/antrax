@@ -4,7 +4,7 @@
 
 This page specifies the round objective for Antrax. It does not implement the bomb.
 
-The settled objective is a bomb plant. Conquer plants a bomb to gather the crystals. Protect stops that. Crystal claim is no longer the settled rule. The bomb is a game object. The server spawns it on the floor. A conquer player picks it up by walking close, and can throw it for another player to carry. Only the carrier may plant. Plant takes 3.2 seconds. An interrupted plant resets to zero. After a successful plant, the bomb stays secure for 40 seconds. Any living protect player may defuse. Defuse takes 10 seconds. An interrupted defuse resets to zero. If the carrier dies before planting, the bomb drops and another living conquer player can pick it up. The map has two bomb sites, and conquer chooses one by planting at one of them. A round lasts 180 seconds. Protect wins if the timer expires before a successful plant is secured. If the bomb is planted, the round continues until the 40-second secure finishes, protect defuses, or the planted side is fully eliminated. Full elimination still ends a round. If round-end events happen together, objective wins, then elimination, then timer. Pickup distance, throw controls, throw distance, and exact site positions stay open. Site positions depend on map size, which is also open.
+The settled objective is a bomb plant. Conquer plants a bomb to gather the crystals. Protect stops that. Crystal claim is no longer the settled rule. The bomb is a game object. The server spawns it on the floor. A conquer player picks it up by walking close, and can throw it for another player to carry. Only the carrier may plant. Plant takes 3.2 seconds. An interrupted plant resets to zero. After a successful plant, the bomb stays secure for 40 seconds. Any living protect player may defuse. Defuse takes 10 seconds. An interrupted defuse resets to zero. If the carrier dies before planting, the bomb drops and another living conquer player can pick it up. The map has two bomb sites, and conquer chooses one by planting at one of them. A round lasts 180 seconds. Protect wins if the timer expires before a successful plant is secured. If the bomb is planted, the round continues until the 40-second secure finishes, protect defuses, or the planted side is fully eliminated. Full elimination still ends a round. If round-end events happen together, objective wins, then elimination, then timer. Pickup distance, throw controls, throw distance, and exact site positions stay open.
 
 Before any later harness run of this slice, install a .NET 10 SDK. A `dotnet` runtime alone is not enough, because `global.json` requires SDK 10.0.100. Godot .NET is required to run the client.
 
@@ -26,7 +26,7 @@ Read this against the live lobby, the six-client session, the recorded match pha
 - Dedicated C# server in `src/Antrax.Server/`
 - Shared C# protocol in `src/Antrax.Protocol/` (TCP newline JSON)
 - Default endpoint `127.0.0.1:17777`, overridable with `ANTRAX_HOST` and `ANTRAX_PORT`
-- Current messages: `join`, `join_ack`, `ping`, `pong`, `session`, `session_state`, `ready`, `unready`, `lobby`, `lobby_state`, `phase`, `timer`, `sides`, `score`, `error`
+- Current messages: `join`, `join_ack`, `ping`, `pong`, `session`, `session_state`, `ready`, `unready`, `lobby`, `lobby_state`, `phase`, `timer`, `sides`, `score`, `move`, `aim`, `arena`, `error`
 - `join_ack` returns a server-assigned `playerId`
 - One dedicated server process is one session of currently joined players
 - After join, those players are in the lobby until a match starts
@@ -39,14 +39,15 @@ Read this against the live lobby, the six-client session, the recorded match pha
 - Empty slots stay empty. The session view does not list bots
 - Lobby is recorded in [Lobby](lobby.md). It is built
 - Match and round phases are recorded in [Match and round phases](match-and-round-phases.md). They are implemented
-- Isometric arena is specified in [Isometric arena](isometric-arena.md). It is not implemented yet
+- Isometric arena is recorded in [Isometric arena](isometric-arena.md). It is implemented
 - One-client check: `./scripts/harness/run-check.sh`
 - Two-player session check: `./scripts/harness/run-session-check.sh`
 - Six-client roster check: `./scripts/harness/run-roster-check.sh`
 - Lobby check: `./scripts/harness/run-lobby-check.sh`
 - Phase check: `./scripts/harness/run-phase-check.sh`
+- Arena check: `./scripts/harness/run-arena-check.sh`
 
-Until this slice is implemented, the live loop is the lobby plus match and round phases. Connectivity, lobby start, and those phases are built. The arena, combat, input, and death, and this objective are specified. They are not built yet. Combat, input, and death are specified in [Combat, input, and death](combat-input-death.md). The first phase proof ends a round on the timer only.
+Until this slice is implemented, the live loop is the lobby, match and round phases, and the isometric arena. Connectivity, lobby start, those phases, and the arena are built. Combat, input, and death, and this objective are specified. They are not built yet. Combat, input, and death are specified in [Combat, input, and death](combat-input-death.md). The first phase proof ends a round on the timer only.
 
 ## Scope
 
@@ -71,17 +72,16 @@ This slice covers:
 - Full elimination still ends a round
 - Simultaneous round-end order: objective, then elimination, then timer
 - Server authority, with clients sending intent
-- The existing one-client, two-player, six-client, lobby, and phase harnesses remaining green
+- The existing one-client, two-player, six-client, lobby, phase, and arena harnesses remaining green
 
 This slice does not cover:
 
 - Implementing the bomb in this docs change
 - Pickup distance, throw controls, throw distance, or exact site positions
-- Map size, which site positions depend on
 - Implementing combat. Combat, input, and death are specified in [Combat, input, and death](combat-input-death.md)
 - Character names, health values, damage values, speed values, or skill effects
 - Implementing match and round phases. Those phases are recorded in [Match and round phases](match-and-round-phases.md)
-- Implementing the isometric arena. Camera, movement, and role spawns are specified in [Isometric arena](isometric-arena.md)
+- Changing the isometric arena. Camera, movement, and role spawns are recorded in [Isometric arena](isometric-arena.md)
 - In-game bots
 - Matchmaking, accounts, hosting, or public servers
 - Changing the server off C# or the client off the current Godot C# project
@@ -103,7 +103,7 @@ Crystal claim is not the settled objective. A client does not claim crystals by 
 
 The bomb is a game object.
 
-The server spawns it on the floor. This page records that spawn. It does not invent the spawn coordinates. Those stay open, along with map size.
+The server spawns it on the floor. This page records that spawn. It does not invent the spawn coordinates. Those stay open.
 
 A live round uses that one bomb. Conquer needs the bomb in order to plant. Protect cannot gather the crystals with that bomb.
 
@@ -131,7 +131,7 @@ An interrupted plant resets to zero. A later plant starts again from zero. This 
 
 Conquer chooses one of the two bomb sites by planting at one of them. A successful plant is a plant at a bomb site that finishes the 3.2 seconds.
 
-The map has two bomb sites. Exact site positions stay open. Site positions depend on map size, which is also open. This page does not invent coordinates, site names, or a site radius.
+The map has two bomb sites. Exact site positions stay open. This page does not invent coordinates, site names, or a site radius.
 
 ## Secure after plant
 
@@ -171,7 +171,7 @@ Conquer chooses one by planting at one of them.
 
 A successful plant at one site is enough. Conquer does not plant at both sites in the same round.
 
-Exact site positions stay open. Site positions depend on map size. Map size stays open on [Isometric arena](isometric-arena.md). This page does not invent those positions.
+Exact site positions stay open. This page does not invent those positions.
 
 ## Round timer and round end
 
@@ -231,7 +231,7 @@ Live rounds use the shared map and the required isometric camera. See [Isometric
 
 Players move with WASD and aim with the mouse. A conquer player picks the bomb up by walking close. Walking is how that pickup happens. This page does not invent a separate pickup key.
 
-The arena page records that map size stays open. Exact bomb-site positions stay open here, because those positions depend on map size.
+The arena page records the first shared map. Exact bomb-site positions stay open here. This page does not place those sites as settled rules.
 
 This page does not change the required isometric camera, the semi-fixed camera, role spawns, WASD, mouse aim, or the reserved skill inputs.
 
@@ -293,7 +293,11 @@ That check still means: even-side start, smaller-side late join, 2v1 after a 1v1
 
 That check still means: match start, the 180-second timer, protect win if that timer expires before a successful plant is secured, intermission, side swap, first to 3, return to lobby, late-join wait, unique names, unused player ids, idle timeout, and short-handed continue after a live-round disconnect. A passing run prints `HARNESS_PHASE_CHECK_OK`. The first phase proof still ends a round on the timer only until this objective is implemented.
 
-The implementation step may update harness scripts so those paths still prove the same rules. It must also extend the harness so the bomb-plant objective can be proved. Pickup distance, throw controls, throw distance, exact site positions, and map size are not required for that first objective proof as invented numbers, because those details stay open. The proof may use a later documented method for walking close and for planting at a site only after those open values are settled, or it may prove the server rules without inventing those distances as settled game numbers.
+`./scripts/harness/run-arena-check.sh` must still succeed after this slice is implemented.
+
+That check still means: the shared map, role spawns, WASD and mouse intent, the isometric semi-fixed camera, late-join wait on the map, spawn change after the swap, and short-handed continue after a post-start disconnect. A passing run prints `HARNESS_ARENA_CHECK_OK`.
+
+The implementation step may update harness scripts so those paths still prove the same rules. It must also extend the harness so the bomb-plant objective can be proved. Pickup distance, throw controls, throw distance, and exact site positions are not required for that first objective proof as invented numbers, because those details stay open. The proof may use a later documented method for walking close and for planting at a site only after those open values are settled, or it may prove the server rules without inventing those distances as settled game numbers.
 
 The harness remains a development harness. It is not an in-game bot.
 
@@ -306,20 +310,21 @@ The implementation step for this spec must prove all of the following with a hea
 3. The existing six-client roster check still passes: six clients join one dedicated server, receive six different `playerId` values, stay connected, read the same session view, and one disconnect leaves the other five able to ping/pong. `HARNESS_ROSTER_CHECK_OK`.
 4. The existing lobby check still passes: even-side start, smaller-side late join, 2v1 after a 1v1 start plus one late join, and short-handed disconnect after match start. `HARNESS_LOBBY_CHECK_OK`.
 5. The existing phase check still passes: match start, the 180-second timer, protect win if that timer expires before a successful plant is secured, intermission, side swap, first to 3, return to lobby, late-join wait, unique names, unused player ids, idle timeout, and short-handed continue after a live-round disconnect. `HARNESS_PHASE_CHECK_OK`.
-6. Conquer plants a bomb to gather the crystals. Protect stops that. Crystal claim is not the objective.
-7. The bomb is a game object. The server spawns it on the floor. A conquer player picks it up by walking close, and can throw it for another player to carry.
-8. Only the carrier may plant. Plant takes 3.2 seconds. An interrupted plant resets to zero.
-9. After a successful plant, the bomb stays secure for 40 seconds. If that secure finishes, conquer wins.
-10. Any living protect player may defuse. Defuse takes 10 seconds. An interrupted defuse resets to zero. A successful defuse ends the round for protect.
-11. If the carrier dies before planting, the bomb drops and another living conquer player can pick it up.
-12. The map has two bomb sites. Conquer chooses one by planting at one of them.
-13. A round lasts 180 seconds. Protect wins if the timer expires before a successful plant is secured.
-14. If the bomb is planted, the round continues until the 40-second secure finishes, protect defuses, or the planted side is fully eliminated.
-15. Full elimination still ends a round. If round-end events happen together, objective wins, then elimination, then timer.
-16. The later implementation must not invent pickup distance, throw controls, throw distance, exact site positions, or map size as settled rules.
-17. Conventional Commits stay enforced, and the harness docs describe the new check. The .NET 10 SDK prerequisite stays visible.
+6. The existing arena check still passes: the shared map, role spawns, WASD and mouse intent, the isometric semi-fixed camera, late-join wait on the map, spawn change after the swap, and short-handed continue after a post-start disconnect. `HARNESS_ARENA_CHECK_OK`.
+7. Conquer plants a bomb to gather the crystals. Protect stops that. Crystal claim is not the objective.
+8. The bomb is a game object. The server spawns it on the floor. A conquer player picks it up by walking close, and can throw it for another player to carry.
+9. Only the carrier may plant. Plant takes 3.2 seconds. An interrupted plant resets to zero.
+10. After a successful plant, the bomb stays secure for 40 seconds. If that secure finishes, conquer wins.
+11. Any living protect player may defuse. Defuse takes 10 seconds. An interrupted defuse resets to zero. A successful defuse ends the round for protect.
+12. If the carrier dies before planting, the bomb drops and another living conquer player can pick it up.
+13. The map has two bomb sites. Conquer chooses one by planting at one of them.
+14. A round lasts 180 seconds. Protect wins if the timer expires before a successful plant is secured.
+15. If the bomb is planted, the round continues until the 40-second secure finishes, protect defuses, or the planted side is fully eliminated.
+16. Full elimination still ends a round. If round-end events happen together, objective wins, then elimination, then timer.
+17. The later implementation must not invent pickup distance, throw controls, throw distance, or exact site positions as settled rules.
+18. Conventional Commits stay enforced, and the harness docs describe the new check. The .NET 10 SDK prerequisite stays visible.
 
-A passing objective run that shows server spawn on the floor, conquer pickup by walking close, throw for another carrier, plant only by the carrier in 3.2 seconds with reset on interrupt, 40-second secure, defuse by a living protect player in 10 seconds with reset on interrupt, drop on carrier death before plant, two bomb sites, protect win if the timer expires before a successful plant is secured, planted-round continuation, full elimination still ending the round, and the simultaneous-event order is the proof that this objective slice is done. Pickup distance, throw controls, throw distance, exact site positions, and map size stay open.
+A passing objective run that shows server spawn on the floor, conquer pickup by walking close, throw for another carrier, plant only by the carrier in 3.2 seconds with reset on interrupt, 40-second secure, defuse by a living protect player in 10 seconds with reset on interrupt, drop on carrier death before plant, two bomb sites, protect win if the timer expires before a successful plant is secured, planted-round continuation, full elimination still ending the round, and the simultaneous-event order is the proof that this objective slice is done. Pickup distance, throw controls, throw distance, and exact site positions stay open.
 
 ## Open details
 
@@ -329,13 +334,12 @@ These are unstated. Do not treat them as settled rules in this slice:
 - Throw controls
 - Throw distance
 - Exact site positions
-- Map size, which site positions depend on
 - Bomb spawn coordinates on the floor
 - New protocol message names for pickup, throw, plant, defuse, and bomb state
 - Character names, health values, basic-attack damage values, speed values, and skill effects, which stay open on [Combat, input, and death](combat-input-death.md)
 - What besides the settled interrupt-reset rule counts as interrupting a plant or a defuse
 
-Pickup distance, throw controls, throw distance, and exact site positions are open on purpose. Site positions depend on map size, which is also open. A later implementation must not invent those values as settled rules. They do not change the bomb-plant objective, the 3.2-second plant, the 40-second secure, the 10-second defuse, the reset-to-zero rules, the two bomb sites, the 180-second round, the planted-round continuation, full elimination still ending a round, or the simultaneous-event order on this page.
+Pickup distance, throw controls, throw distance, and exact site positions are open on purpose. A later implementation must not invent those values as settled rules. They do not change the bomb-plant objective, the 3.2-second plant, the 40-second secure, the 10-second defuse, the reset-to-zero rules, the two bomb sites, the 180-second round, the planted-round continuation, full elimination still ending a round, or the simultaneous-event order on this page.
 
 Crystal claim is no longer the settled objective.
 

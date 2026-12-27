@@ -6,7 +6,7 @@ This page records the server-authoritative phase machine for Antrax. The lobby s
 
 The settled phases are lobby, match start, round live, round end, intermission, match end, and return to lobby. Match start lasts 30 seconds. Intermission lasts 30 seconds. A live round lasts 180 seconds. Protect wins if that timer expires before a successful plant is secured. A round also ends on the bomb objective or on full elimination. If the bomb is planted, the round continues until the 40-second secure finishes, protect defuses, or the planted side is fully eliminated. If round-end events happen together, objective wins, then elimination, then timer. The bomb plant is specified in [Round objective](round-objective.md). Combat, input, and death are specified in [Combat, input, and death](combat-input-death.md). Character names, health values, damage values, speed values, and skill effects stay open. Friendly fire is off. During match start, round end, intermission, and match end, players may move and change ready, and may not fight. A disconnect after match start removes that player. The match continues short-handed. Remaining players keep their sides. There is no side reassignment. Sides swap after 2 rounds. Spawns follow the new role after the swap. Dead players stay dead until the round ends. The match is first to 3 round wins. After a match starts, a late joiner is accepted while fewer than six players are connected, assigned a side immediately, fills the smaller side or either open side on a tie, and cannot play until the next round. A 1v1 start plus one late join is 2v1, and that 2v1 is correct. A seventh concurrent join is refused. Crystal claim is no longer the settled objective. The bomb, combat, and elimination are not built yet. The first phase proof ends a round on the timer only.
 
-During match start, round end, intermission, and match end, players may change ready and may not fight. Movement is specified and not built yet. A disconnect after match start removes that player. The match continues short-handed. Remaining players keep their sides. Sides swap after 2 rounds. The match is first to 3 round wins. After match end, players return to the lobby.
+During match start, round end, intermission, and match end, players may move and change ready, and may not fight. A disconnect after match start removes that player. The match continues short-handed. Remaining players keep their sides. Sides swap after 2 rounds. The match is first to 3 round wins. After match end, players return to the lobby.
 
 Player ids are not reused. Display names must be unique. Idle timeout is 2 minutes. Protocol message names are `phase`, `timer`, `sides`, and `score`.
 
@@ -40,8 +40,9 @@ See [Architecture](architecture.md), [Harness](harness.md), [Session up to 3v3](
 - Six-client roster check: `./scripts/harness/run-roster-check.sh`
 - Lobby check: `./scripts/harness/run-lobby-check.sh`
 - Phase check: `./scripts/harness/run-phase-check.sh`
+- Arena check: `./scripts/harness/run-arena-check.sh`
 
-The live loop includes the lobby and these phases. The isometric arena is specified and not built. The bomb plant is specified and not built. Combat, input, and death are specified and not built.
+The live loop includes the lobby, these phases, and the isometric arena. The bomb plant is specified and not built. Combat, input, and death are specified and not built.
 
 ## Scope
 
@@ -75,9 +76,9 @@ This slice does not cover:
 
 - Implementing the bomb. The bomb plant is specified in [Round objective](round-objective.md)
 - Health values, damage values, speed values, skill effects, or character names
-- Implementing the isometric arena. Camera, movement, and role spawns are specified in [Isometric arena](isometric-arena.md)
+- Changing the isometric arena. Camera, movement, and role spawns are recorded in [Isometric arena](isometric-arena.md)
 - Implementing combat. Combat, input, and death are specified in [Combat, input, and death](combat-input-death.md)
-- Inventing map size, spawns, speed, camera angle, camera height, collision, character health, or damage
+- Inventing character health or damage
 - In-game bots
 - Matchmaking, accounts, hosting, or public servers
 - Changing the server off C# or the client off the current Godot C# project
@@ -130,7 +131,7 @@ The server enters match start from the lobby only when every connected player ha
 
 At match start, both teams have 0 round wins. Sides are the sides assigned for this match. No round has been played yet. Match start lasts 30 seconds. Then the first live round starts.
 
-During match start, players may move and change ready, and may not fight. Combat, input, and death are specified in [Combat, input, and death](combat-input-death.md). This page does not invent a movement number. Movement is not built yet.
+During match start, players may move and change ready, and may not fight. Combat, input, and death are specified in [Combat, input, and death](combat-input-death.md). Movement uses the arena slice in [Isometric arena](isometric-arena.md).
 
 Players who were in the lobby at match start may play the first round on their assigned sides. A player who joins after the match has started follows the late-join rule below.
 
@@ -150,7 +151,7 @@ During a live round:
 - A disconnect removes that player. The round continues short-handed. Remaining players keep their sides.
 - A player who joined after match start cannot play until the next round.
 
-How players move and aim is specified in [Isometric arena](isometric-arena.md). Each player's camera is semi-fixed. It follows that player's character, and it also moves toward the mouse direction, up to a maximum distance where the player's character is still visible on one edge of the camera. This is exactly how Battlerite does it. How they fight, the first kit, friendly fire, and death are specified in [Combat, input, and death](combat-input-death.md). Players may fight during a live round once combat exists. Character names, health values, damage values, speed values, and skill effects stay open. This phase records that a round is live, timed, and closed only by a settled round-end event. The bomb-plant method is specified in [Round objective](round-objective.md). The first phase proof ends a live round when the 180-second timer expires. Objective and elimination ends stay for later steps.
+How players move and aim is recorded in [Isometric arena](isometric-arena.md). Each player's camera is semi-fixed. It follows that player's character, and it also moves toward the mouse direction, up to a maximum distance where the player's character is still visible on one edge of the camera. This is exactly how Battlerite does it. How they fight, the first kit, friendly fire, and death are specified in [Combat, input, and death](combat-input-death.md). Players may fight during a live round once combat exists. Character names, health values, damage values, speed values, and skill effects stay open. This phase records that a round is live, timed, and closed only by a settled round-end event. The bomb-plant method is specified in [Round objective](round-objective.md). The first phase proof ends a live round when the 180-second timer expires. Objective and elimination ends stay for later steps.
 
 ## Round end
 
@@ -355,7 +356,7 @@ These stay for later slices. This slice does not invent them:
 - Character names, health values, basic-attack damage values, speed values, and skill effects, which stay open on [Combat, input, and death](combat-input-death.md)
 - Skills beyond the first basic attack, which stay open on [Combat, input, and death](combat-input-death.md)
 - Exact spawn points, which stay open on [Isometric arena](isometric-arena.md)
-- Map size, spawn coordinates, camera angle or height, collision, and map art, which stay open on [Isometric arena](isometric-arena.md)
+- Final map art, which stays open on [Isometric arena](isometric-arena.md)
 - Movement, which belongs to the arena step
 - Bomb, combat, and elimination behavior, which later steps implement without changing the timer, the protect timer win, or the simultaneous round-end order
 
