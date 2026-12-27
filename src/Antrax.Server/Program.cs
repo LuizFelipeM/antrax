@@ -21,6 +21,7 @@ Console.Out.Flush();
 
 var nextPlayerId = 0;
 var session = new GameSession();
+_ = Task.Run(() => RunPhaseClockAsync(session, cts.Token), cts.Token);
 try
 {
     while (!cts.IsCancellationRequested)
@@ -61,6 +62,50 @@ static int ReadPort()
     return port;
 }
 
+static async Task RunPhaseClockAsync(GameSession session, CancellationToken cancellationToken)
+{
+    var lastPhase = "";
+    var lastRound = -1;
+    try
+    {
+        while (!cancellationToken.IsCancellationRequested)
+        {
+            var now = DateTime.UtcNow;
+            var snapshot = session.PhaseSnapshot(now);
+            if (snapshot.Phase != lastPhase || snapshot.Round != lastRound)
+            {
+                var score = session.ScoreSnapshot();
+                Console.WriteLine(
+                    $"PHASE phase={snapshot.Phase} round={snapshot.Round} canFight={snapshot.CanFight} conquerScore={score.ConquerScore} protectScore={score.ProtectScore} winner={snapshot.LastRoundWinner ?? "-"} cause={snapshot.LastRoundEndCause ?? "-"}");
+                if (snapshot.Phase == MatchPhases.MatchEnd)
+                {
+                    Console.WriteLine($"MATCH_END conquerScore={score.ConquerScore} protectScore={score.ProtectScore}");
+                }
+
+                if (snapshot.Phase == MatchPhases.Lobby && lastPhase == MatchPhases.ReturnToLobby)
+                {
+                    Console.WriteLine("RETURN_LOBBY");
+                }
+
+                if (snapshot.LastRoundEndCause == RoundEndOrder.Timer && snapshot.Phase == MatchPhases.RoundEnd)
+                {
+                    Console.WriteLine($"ROUND_END winner={snapshot.LastRoundWinner} cause=timer");
+                }
+
+                lastPhase = snapshot.Phase;
+                lastRound = snapshot.Round;
+                Console.Out.Flush();
+            }
+
+            await Task.Delay(100, cancellationToken).ConfigureAwait(false);
+        }
+    }
+    catch (OperationCanceledException)
+    {
+        // Server is shutting down.
+    }
+}
+
 static async Task HandleClientAsync(TcpClient client, int playerId, GameSession session, CancellationToken cancellationToken)
 {
     client.NoDelay = true;
@@ -70,26 +115,62 @@ static async Task HandleClientAsync(TcpClient client, int playerId, GameSession 
 
     using var channel = new LineChannel(client);
     var joined = false;
+    var lastActivity = DateTime.UtcNow;
 
     try
     {
         while (!cancellationToken.IsCancellationRequested)
         {
-            var message = await channel.ReceiveAsync(cancellationToken).ConfigureAwait(false);
+            var idleLeft = TimeSpan.FromSeconds(ProtocolDefaults.IdleTimeoutSeconds) - (DateTime.UtcNow - lastActivity);
+            if (idleLeft <= TimeSpan.Zero)
+            {
+                Console.WriteLine($"IDLE_TIMEOUT playerId={playerId}");
+                Console.Out.Flush();
+                break;
+            }
+
+            ProtocolMessage message;
+            using (var idleCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken))
+            {
+                idleCts.CancelAfter(idleLeft);
+                try
+                {
+                    message = await channel.ReceiveAsync(idleCts.Token).ConfigureAwait(false);
+                }
+                catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+                {
+                    Console.WriteLine($"IDLE_TIMEOUT playerId={playerId}");
+                    Console.Out.Flush();
+                    break;
+                }
+            }
+
+            lastActivity = DateTime.UtcNow;
+            session.Advance(lastActivity);
+
             switch (message.Type)
             {
                 case MessageTypes.Join:
-                    if (TryRejectClientLobbyControl(message, out var joinControlError))
+                    if (TryRejectClientControl(message, out var joinControlError))
                     {
                         await SendErrorAsync(channel, joinControlError, cancellationToken).ConfigureAwait(false);
                         break;
                     }
 
                     var name = message.Name ?? "";
-                    if (!session.TryJoin(playerId, name))
+                    var joinAttempt = session.TryJoin(playerId, name);
+                    if (joinAttempt == JoinAttempt.Full)
                     {
                         await SendErrorAsync(channel, "lobby is full", cancellationToken).ConfigureAwait(false);
                         Console.WriteLine($"JOIN_REFUSED playerId={playerId} reason=full count={session.Count}");
+                        Console.Out.Flush();
+                        break;
+                    }
+
+                    if (joinAttempt == JoinAttempt.NameTaken)
+                    {
+                        await SendErrorAsync(channel, "name already in use", cancellationToken).ConfigureAwait(false);
+                        Console.WriteLine($"JOIN_REFUSED playerId={playerId} reason=name count={session.Count}");
                         Console.Out.Flush();
                         break;
                     }
@@ -112,7 +193,7 @@ static async Task HandleClientAsync(TcpClient client, int playerId, GameSession 
                         var conquer = afterJoin.Players.Count(player => player.Side == LobbySides.Conquer);
                         var protect = afterJoin.Players.Count(player => player.Side == LobbySides.Protect);
                         Console.WriteLine(
-                            $"LATE_JOIN playerId={playerId} side={latePlayer.Side} count={afterJoin.Players.Count} conquer={conquer} protect={protect}");
+                            $"LATE_JOIN playerId={playerId} side={latePlayer.Side} count={afterJoin.Players.Count} conquer={conquer} protect={protect} canPlay={latePlayer.CanPlay}");
                     }
 
                     Console.Out.Flush();
@@ -125,7 +206,7 @@ static async Task HandleClientAsync(TcpClient client, int playerId, GameSession 
                         break;
                     }
 
-                    if (TryRejectClientLobbyControl(message, out var pingControlError))
+                    if (TryRejectClientControl(message, out var pingControlError))
                     {
                         await SendErrorAsync(channel, pingControlError, cancellationToken).ConfigureAwait(false);
                         break;
@@ -156,7 +237,7 @@ static async Task HandleClientAsync(TcpClient client, int playerId, GameSession 
                         break;
                     }
 
-                    if (TryRejectClientLobbyControl(message, out var sessionControlError))
+                    if (TryRejectClientControl(message, out var sessionControlError))
                     {
                         await SendErrorAsync(channel, sessionControlError, cancellationToken).ConfigureAwait(false);
                         break;
@@ -188,7 +269,7 @@ static async Task HandleClientAsync(TcpClient client, int playerId, GameSession 
                         break;
                     }
 
-                    if (TryRejectClientLobbyControl(message, out var readyControlError))
+                    if (TryRejectClientControl(message, out var readyControlError))
                     {
                         await SendErrorAsync(channel, readyControlError, cancellationToken).ConfigureAwait(false);
                         break;
@@ -226,7 +307,7 @@ static async Task HandleClientAsync(TcpClient client, int playerId, GameSession 
                         break;
                     }
 
-                    if (TryRejectClientLobbyControl(message, out var lobbyControlError))
+                    if (TryRejectClientControl(message, out var lobbyControlError))
                     {
                         await SendErrorAsync(channel, lobbyControlError, cancellationToken).ConfigureAwait(false);
                         break;
@@ -235,6 +316,83 @@ static async Task HandleClientAsync(TcpClient client, int playerId, GameSession 
                     var lobby = session.LobbySnapshot();
                     await SendLobbyStateAsync(channel, lobby, cancellationToken).ConfigureAwait(false);
                     Console.WriteLine($"LOBBY_STATE playerId={playerId} phase={lobby.Phase} count={lobby.Players.Count}");
+                    Console.Out.Flush();
+                    break;
+
+                case MessageTypes.Phase:
+                    if (!await TryBeginJoinedQueryAsync(channel, joined, message, "phase", cancellationToken).ConfigureAwait(false))
+                    {
+                        break;
+                    }
+
+                    var phase = session.PhaseSnapshot(DateTime.UtcNow);
+                    await channel.SendAsync(
+                        new ProtocolMessage
+                        {
+                            Type = MessageTypes.Phase,
+                            Phase = phase.Phase,
+                            CanFight = phase.CanFight,
+                            Round = phase.Round,
+                            Side = phase.LastRoundWinner,
+                        },
+                        cancellationToken).ConfigureAwait(false);
+                    Console.WriteLine($"PHASE_STATE playerId={playerId} phase={phase.Phase} round={phase.Round} canFight={phase.CanFight}");
+                    Console.Out.Flush();
+                    break;
+
+                case MessageTypes.Timer:
+                    if (!await TryBeginJoinedQueryAsync(channel, joined, message, "timer", cancellationToken).ConfigureAwait(false))
+                    {
+                        break;
+                    }
+
+                    var remaining = session.RemainingSeconds(DateTime.UtcNow);
+                    await channel.SendAsync(
+                        new ProtocolMessage
+                        {
+                            Type = MessageTypes.Timer,
+                            Timer = remaining,
+                        },
+                        cancellationToken).ConfigureAwait(false);
+                    Console.WriteLine($"TIMER_STATE playerId={playerId} timer={remaining}");
+                    Console.Out.Flush();
+                    break;
+
+                case MessageTypes.Sides:
+                    if (!await TryBeginJoinedQueryAsync(channel, joined, message, "sides", cancellationToken).ConfigureAwait(false))
+                    {
+                        break;
+                    }
+
+                    var sides = session.SidesSnapshot();
+                    await channel.SendAsync(
+                        new ProtocolMessage
+                        {
+                            Type = MessageTypes.Sides,
+                            Players = sides.Players,
+                            Swapped = sides.Swapped,
+                        },
+                        cancellationToken).ConfigureAwait(false);
+                    Console.WriteLine($"SIDES_STATE playerId={playerId} swapped={sides.Swapped} count={sides.Players.Count}");
+                    Console.Out.Flush();
+                    break;
+
+                case MessageTypes.Score:
+                    if (!await TryBeginJoinedQueryAsync(channel, joined, message, "score", cancellationToken).ConfigureAwait(false))
+                    {
+                        break;
+                    }
+
+                    var score = session.ScoreSnapshot();
+                    await channel.SendAsync(
+                        new ProtocolMessage
+                        {
+                            Type = MessageTypes.Score,
+                            ConquerScore = score.ConquerScore,
+                            ProtectScore = score.ProtectScore,
+                        },
+                        cancellationToken).ConfigureAwait(false);
+                    Console.WriteLine($"SCORE_STATE playerId={playerId} conquerScore={score.ConquerScore} protectScore={score.ProtectScore}");
                     Console.Out.Flush();
                     break;
 
@@ -273,7 +431,35 @@ static async Task HandleClientAsync(TcpClient client, int playerId, GameSession 
     }
 }
 
-static bool TryRejectClientLobbyControl(ProtocolMessage message, out string error)
+static async Task<bool> TryBeginJoinedQueryAsync(
+    LineChannel channel,
+    bool joined,
+    ProtocolMessage message,
+    string action,
+    CancellationToken cancellationToken)
+{
+    if (!joined)
+    {
+        await SendJoinRequiredAsync(channel, action, cancellationToken).ConfigureAwait(false);
+        return false;
+    }
+
+    if (message.Players is not null)
+    {
+        await SendErrorAsync(channel, "client cannot set session membership", cancellationToken).ConfigureAwait(false);
+        return false;
+    }
+
+    if (TryRejectClientControl(message, out var error))
+    {
+        await SendErrorAsync(channel, error, cancellationToken).ConfigureAwait(false);
+        return false;
+    }
+
+    return true;
+}
+
+static bool TryRejectClientControl(ProtocolMessage message, out string error)
 {
     if (message.PlayerId is not null)
     {
@@ -296,6 +482,36 @@ static bool TryRejectClientLobbyControl(ProtocolMessage message, out string erro
     if (message.Phase is not null)
     {
         error = "client cannot set lobby phase";
+        return true;
+    }
+
+    if (message.Timer is not null)
+    {
+        error = "client cannot set timer";
+        return true;
+    }
+
+    if (message.ConquerScore is not null || message.ProtectScore is not null)
+    {
+        error = "client cannot set score";
+        return true;
+    }
+
+    if (message.CanFight is not null)
+    {
+        error = "client cannot set fight permission";
+        return true;
+    }
+
+    if (message.Round is not null)
+    {
+        error = "client cannot set round";
+        return true;
+    }
+
+    if (message.Swapped is not null)
+    {
+        error = "client cannot set side swap";
         return true;
     }
 
