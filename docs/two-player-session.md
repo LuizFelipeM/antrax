@@ -41,7 +41,7 @@ This slice does not cover:
 
 - Lobby slots, side assignment, or ready-up
 - A match start, rounds, timer, score, or return to lobby
-- Combat, movement, camera, spawns, or the bomb objective
+- Combat, movement, camera, spawns, or the bomb objective. Combat, input, and death are specified in [Combat, input, and death](combat-input-death.md)
 - In-game bots
 - Matchmaking, accounts, hosting, or public servers
 - A session sized for up to 3v3, which is recorded in [Session up to 3v3](session-up-to-3v3.md)
@@ -151,7 +151,7 @@ The headless harness proves all of the following, with no editor and no human at
 6. One client disconnecting leaves the other client connected and able to complete ping/pong.
 7. Conventional Commits stay enforced, and the harness docs describe the new check.
 
-A passing two-client run is the proof that this connectivity slice is done. Lobby rules are specified in [Lobby](lobby.md). Match and round phases are specified in [Match and round phases](match-and-round-phases.md). Combat stays for a later step.
+A passing two-client run is the proof that this connectivity slice is done. Lobby rules are specified in [Lobby](lobby.md). Match and round phases are specified in [Match and round phases](match-and-round-phases.md). Combat, input, and death are specified in [Combat, input, and death](combat-input-death.md).
 
 Run that proof with:
 
@@ -170,7 +170,7 @@ These are unstated. Do not treat them as settled rules in this slice:
 - An idle or heartbeat timeout
 - Session capacity above two clients
 
-Capacity above two is recorded in [Session up to 3v3](session-up-to-3v3.md). Lobby rules are specified in [Lobby](lobby.md). Match and round phases are specified in [Match and round phases](match-and-round-phases.md). This two-player slice does not implement them.
+Capacity above two is recorded in [Session up to 3v3](session-up-to-3v3.md). Lobby rules are specified in [Lobby](lobby.md). Match and round phases are specified in [Match and round phases](match-and-round-phases.md). Combat, input, and death are specified in [Combat, input, and death](combat-input-death.md). This two-player slice does not implement them.
 
 ## Related pages
 
@@ -179,6 +179,7 @@ Capacity above two is recorded in [Session up to 3v3](session-up-to-3v3.md). Lob
 - [Match and round phases](match-and-round-phases.md)
 - [Isometric arena](isometric-arena.md)
 - [Round objective](round-objective.md)
+- [Combat, input, and death](combat-input-death.md)
 - [Game concept](game-concept.md)
 - [Architecture](architecture.md)
 - [Harness](harness.md)
