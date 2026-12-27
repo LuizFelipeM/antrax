@@ -15,4 +15,7 @@ public sealed class SessionPlayer
 
     [JsonPropertyName("side")]
     public string? Side { get; set; }
+
+    [JsonPropertyName("canPlay")]
+    public bool? CanPlay { get; set; }
 }
