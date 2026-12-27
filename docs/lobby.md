@@ -10,7 +10,7 @@ Before any harness run of this slice, install a .NET 10 SDK. A `dotnet` runtime 
 
 The merged session holds up to six joined clients on one dedicated server, with unique player ids and a shared session view. Empty slots stay empty. See [Session up to 3v3](session-up-to-3v3.md).
 
-This slice adds the lobby on that session: side slots, server assignment of conquer or protect at match start, even-side start with at least 2 players, ready-up, clear ready, odd-count stay, seventh-join refusal, lobby disconnect removal, a late join after match start that fills the smaller side, and a disconnect after match start that leaves the match short-handed. Match and round phases are specified in [Match and round phases](match-and-round-phases.md). The isometric arena is specified in [Isometric arena](isometric-arena.md). The bomb plant is specified in [Round objective](round-objective.md). Combat, input, and death are specified in [Combat, input, and death](combat-input-death.md). That combat slice is not built. The late-join play restriction is recorded here; this slice does not implement rounds and does not enforce that restriction in code.
+This slice adds the lobby on that session: side slots, server assignment of conquer or protect at match start, even-side start with at least 2 players, ready-up, clear ready, odd-count stay, seventh-join refusal, lobby disconnect removal, a late join after match start that fills the smaller side, and a disconnect after match start that leaves the match short-handed. Match and round phases are recorded in [Match and round phases](match-and-round-phases.md). The isometric arena is specified in [Isometric arena](isometric-arena.md). The bomb plant is specified in [Round objective](round-objective.md). Combat, input, and death are specified in [Combat, input, and death](combat-input-death.md). That combat slice is not built. The late-join play restriction is enforced by the phase machine: a late join cannot play until the next round.
 
 ## Current lobby
 
@@ -31,7 +31,7 @@ See [Architecture](architecture.md), [Harness](harness.md), and [Session up to 3
 - After a match starts, a new join is accepted while fewer than six players are connected
 - That late join is assigned a side immediately, filling the side with fewer players, or either open side on a tie
 - A player who joins after match start cannot play until the start of the next round
-- That next-round play restriction is not enforced in code yet, because rounds are not built
+- Player ids are not reused. Display names must be unique. Idle timeout is 2 minutes
 - A disconnect after match start removes that player. The match continues short-handed. Remaining players keep their sides
 - A client cannot choose or change side
 - All connected players must ready up. A player may clear ready until the match starts
@@ -73,7 +73,7 @@ This slice covers:
 
 This slice does not cover:
 
-- Implementing match and round phases. Those phases are specified in [Match and round phases](match-and-round-phases.md)
+- Match and round phases, which are recorded in [Match and round phases](match-and-round-phases.md)
 - Round timer, score, side swap, or return to lobby after a match
 - Implementing the isometric arena. Camera, movement, and spawns are specified in [Isometric arena](isometric-arena.md)
 - Implementing combat. Combat, input, and death are specified in [Combat, input, and death](combat-input-death.md)
@@ -124,7 +124,7 @@ The late join goes to the side with fewer players. Only on a tie does the server
 
 A 1v1 match plus one late join becomes 2v1 on the smaller side. That 2v1 is correct. The server does not refuse it and does not reassign existing players.
 
-A player who joins after the match has started cannot play until the start of the next round. That play restriction is not enforced in code yet, because rounds are not built. This slice does not add round, combat, or scoring behavior.
+A player who joins after the match has started cannot play until the start of the next round. The phase machine enforces that restriction. See [Match and round phases](match-and-round-phases.md).
 
 A seventh join is still refused after a match has started. The six connected players stay in the started match.
 
@@ -163,7 +163,7 @@ Empty slots do not ready up. A bot does not ready up for a missing human. Only c
 
 All connected players must ready up.
 
-A match starts from the lobby only when every player currently connected in that lobby has readied, the connected count is at least 2, and the sides are even.
+A match starts from the lobby only when every player currently connected in that lobby has readied, the connected count is at least 2, and the sides are even. Display names must be unique among currently joined players.
 
 If any connected player has not readied, the lobby does not start a match. The players stay in the lobby.
 
@@ -189,7 +189,7 @@ This rule applies in the lobby, before a match starts.
 
 A player who disconnects after match start is removed. The match continues short-handed. Remaining players keep their sides. The server does not reassign sides on that disconnect.
 
-This is the settled choice for this slice. Live rounds are not built yet. The later live-round disconnect rule is specified in [Match and round phases](match-and-round-phases.md).
+This is the settled choice. The same short-handed continue applies during a live round. See [Match and round phases](match-and-round-phases.md).
 
 ## Protocol for this slice
 
@@ -250,7 +250,7 @@ The headless harness proves all of the following, with no editor and no human at
 14. A disconnect after match start removes that player. The match continues short-handed, and the remaining player keeps the assigned side.
 15. Conventional Commits stay enforced, and the harness docs describe the new check. The .NET 10 SDK prerequisite stays visible.
 
-A passing even-side ready-up run, a late join after match start that fills the smaller side, a seventh-join refusal, a short-handed disconnect after match start, and a lobby disconnect that leaves the remaining players in the lobby, is the proof that this lobby slice is done. Match and round phases are specified in [Match and round phases](match-and-round-phases.md). Combat, input, and death are specified in [Combat, input, and death](combat-input-death.md). Combat is not built in this slice. The late-join play restriction is recorded here and is not enforced in code yet, because rounds are not built.
+A passing even-side ready-up run, a late join after match start that fills the smaller side, a seventh-join refusal, a short-handed disconnect after match start, and a lobby disconnect that leaves the remaining players in the lobby, is the proof that this lobby slice is done. Match and round phases are recorded in [Match and round phases](match-and-round-phases.md). Combat, input, and death are specified in [Combat, input, and death](combat-input-death.md). Combat is not built in this slice. The late-join play restriction is enforced by the phase machine.
 
 Run that proof with:
 
@@ -262,15 +262,11 @@ A passing run prints `HARNESS_LOBBY_CHECK_OK`. The one-client check still prints
 
 ## Open details
 
-These are unstated. Do not treat them as settled rules in this slice:
+Combat, health, and damage stay for later slices. Character names, health values, basic-attack damage values, speed values, and skill effects stay open on [Combat, input, and death](combat-input-death.md). Pickup distance, throw controls, throw distance, and exact bomb-site positions stay open on [Round objective](round-objective.md).
 
-- Whether player ids are reused after a disconnect
-- Whether display names must be unique
-- An idle or heartbeat timeout
-- Character names, health values, basic-attack damage values, speed values, and skill effects, which stay open on [Combat, input, and death](combat-input-death.md)
-- Pickup distance, throw controls, throw distance, and exact bomb-site positions, which stay open on [Round objective](round-objective.md)
+Player ids are not reused after a disconnect. Display names must be unique. Idle timeout is 2 minutes.
 
-Live-round disconnect, the 180-second timer, protect win if that timer expires before a successful plant is secured, side swap after 2 rounds, first to 3, and return to lobby are specified in [Match and round phases](match-and-round-phases.md). The bomb plant is specified in [Round objective](round-objective.md). Those phases and that objective are not built in this slice. Late join after match start fills the smaller side, or either open side on a tie. A 1v1 start plus one late join is 2v1, and that 2v1 is correct.
+Live-round disconnect, the 180-second timer, protect win if that timer expires before a successful plant is secured, side swap after 2 rounds, first to 3, and return to lobby are recorded in [Match and round phases](match-and-round-phases.md). The bomb plant is specified in [Round objective](round-objective.md) and is not built yet. Late join after match start fills the smaller side, or either open side on a tie. A 1v1 start plus one late join is 2v1, and that 2v1 is correct.
 
 ## Related pages
 

@@ -28,6 +28,11 @@ public partial class HarnessClient : Node
                 await HarnessLobbyClient.RunAsync();
                 GD.Print("HARNESS_LOBBY_OK");
             }
+            else if (string.Equals(mode, "phase", StringComparison.OrdinalIgnoreCase))
+            {
+                await HarnessPhaseClient.RunAsync();
+                GD.Print("HARNESS_PHASE_OK");
+            }
             else
             {
                 await RunRoundTripAsync();

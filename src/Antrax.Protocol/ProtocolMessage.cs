@@ -33,4 +33,22 @@ public sealed class ProtocolMessage
 
     [JsonPropertyName("error")]
     public string? Error { get; set; }
+
+    [JsonPropertyName("timer")]
+    public int? Timer { get; set; }
+
+    [JsonPropertyName("conquerScore")]
+    public int? ConquerScore { get; set; }
+
+    [JsonPropertyName("protectScore")]
+    public int? ProtectScore { get; set; }
+
+    [JsonPropertyName("canFight")]
+    public bool? CanFight { get; set; }
+
+    [JsonPropertyName("round")]
+    public int? Round { get; set; }
+
+    [JsonPropertyName("swapped")]
+    public bool? Swapped { get; set; }
 }

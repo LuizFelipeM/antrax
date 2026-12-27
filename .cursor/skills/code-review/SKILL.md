@@ -30,7 +30,7 @@ These are pass or fail. They are not quality scores, and they are not scored fro
 | Gate | Pass means |
 | --- | --- |
 | `analysis` | `./scripts/analysis/run-analysis.sh` prints `ANALYSIS_OK` |
-| `harness` | `./scripts/harness/run-check.sh` prints `HARNESS_CHECK_OK`, `./scripts/harness/run-session-check.sh` prints `HARNESS_SESSION_CHECK_OK`, `./scripts/harness/run-roster-check.sh` prints `HARNESS_ROSTER_CHECK_OK`, and `./scripts/harness/run-lobby-check.sh` prints `HARNESS_LOBBY_CHECK_OK` |
+| `harness` | `./scripts/harness/run-check.sh` prints `HARNESS_CHECK_OK`, `./scripts/harness/run-session-check.sh` prints `HARNESS_SESSION_CHECK_OK`, `./scripts/harness/run-roster-check.sh` prints `HARNESS_ROSTER_CHECK_OK`, `./scripts/harness/run-lobby-check.sh` prints `HARNESS_LOBBY_CHECK_OK`, and `./scripts/harness/run-phase-check.sh` prints `HARNESS_PHASE_CHECK_OK` |
 | `docs` | Wiki-ready docs match the change, the index links new pages, and the .NET 10 SDK prerequisite stays visible |
 | `scope` | The change stays inside the requested task and does not implement later match slices by accident |
 | `commits` | Every new commit is a Conventional Commit, and the commit-msg hook still rejects a non-conforming message |
@@ -138,6 +138,7 @@ Critical findings include: a failed gate, a secret in the diff, a change that im
    ./scripts/harness/run-session-check.sh
    ./scripts/harness/run-roster-check.sh
    ./scripts/harness/run-lobby-check.sh
+   ./scripts/harness/run-phase-check.sh
    ```
 
 5. Read `git diff <base>...HEAD`, usually against `origin/master`. List the files the diff changes. Score only that change. Unchanged files may be read for context, and they cannot be the evidence for a 5.

@@ -12,7 +12,7 @@ Before any later harness run of this slice, install a .NET 10 SDK. A `dotnet` ru
 
 The lobby puts joined players on a 3v3 lobby, has the server assign conquer or protect randomly when a match is about to start, and starts a match only when at least 2 connected players have even sides and every connected player has readied. See [Lobby](lobby.md).
 
-The phase spec takes over after that lobby start: match start, live rounds, round end, intermission, side swap, late join, match end, and return to lobby. See [Match and round phases](match-and-round-phases.md).
+The phase machine takes over after that lobby start: match start, live rounds, round end, intermission, side swap, late join, match end, and return to lobby. See [Match and round phases](match-and-round-phases.md).
 
 The arena spec adds the shared map, role spawns, WASD movement, mouse aim, and the required isometric camera those live rounds use. See [Isometric arena](isometric-arena.md).
 
@@ -20,13 +20,13 @@ This spec records how a live round is won on that map: conquer plants a bomb to 
 
 ## Starting point on master
 
-Read this against the live lobby, the six-client session, the phase spec, and the arena spec already on master. See [Architecture](architecture.md), [Harness](harness.md), [Session up to 3v3](session-up-to-3v3.md), [Lobby](lobby.md), [Match and round phases](match-and-round-phases.md), and [Isometric arena](isometric-arena.md).
+Read this against the live lobby, the six-client session, the recorded match phases, and the arena spec. See [Architecture](architecture.md), [Harness](harness.md), [Session up to 3v3](session-up-to-3v3.md), [Lobby](lobby.md), [Match and round phases](match-and-round-phases.md), and [Isometric arena](isometric-arena.md).
 
 - Godot 4 C# client in `client/`
 - Dedicated C# server in `src/Antrax.Server/`
 - Shared C# protocol in `src/Antrax.Protocol/` (TCP newline JSON)
 - Default endpoint `127.0.0.1:17777`, overridable with `ANTRAX_HOST` and `ANTRAX_PORT`
-- Current messages: `join`, `join_ack`, `ping`, `pong`, `session`, `session_state`, `ready`, `unready`, `lobby`, `lobby_state`, `error`
+- Current messages: `join`, `join_ack`, `ping`, `pong`, `session`, `session_state`, `ready`, `unready`, `lobby`, `lobby_state`, `phase`, `timer`, `sides`, `score`, `error`
 - `join_ack` returns a server-assigned `playerId`
 - One dedicated server process is one session of currently joined players
 - After join, those players are in the lobby until a match starts
@@ -37,15 +37,16 @@ Read this against the live lobby, the six-client session, the phase spec, and th
 - A disconnect after match start removes that player. The match continues short-handed. Remaining players keep their sides
 - `session_state` lists each joined player's `playerId` and `name`
 - Empty slots stay empty. The session view does not list bots
-- Lobby is recorded in [Lobby](lobby.md). It is built on master
-- Match and round phases are specified in [Match and round phases](match-and-round-phases.md). They are not implemented on master yet
-- Isometric arena is specified in [Isometric arena](isometric-arena.md). It is not implemented on master yet
+- Lobby is recorded in [Lobby](lobby.md). It is built
+- Match and round phases are recorded in [Match and round phases](match-and-round-phases.md). They are implemented
+- Isometric arena is specified in [Isometric arena](isometric-arena.md). It is not implemented yet
 - One-client check: `./scripts/harness/run-check.sh`
 - Two-player session check: `./scripts/harness/run-session-check.sh`
 - Six-client roster check: `./scripts/harness/run-roster-check.sh`
 - Lobby check: `./scripts/harness/run-lobby-check.sh`
+- Phase check: `./scripts/harness/run-phase-check.sh`
 
-Until this slice is implemented, the live loop remains the lobby. Master proves connectivity and lobby start. The phases, the arena, combat, input, and death, and this objective are specified. They are not built yet. Combat, input, and death are specified in [Combat, input, and death](combat-input-death.md).
+Until this slice is implemented, the live loop is the lobby plus match and round phases. Connectivity, lobby start, and those phases are built. The arena, combat, input, and death, and this objective are specified. They are not built yet. Combat, input, and death are specified in [Combat, input, and death](combat-input-death.md). The first phase proof ends a round on the timer only.
 
 ## Scope
 
@@ -70,7 +71,7 @@ This slice covers:
 - Full elimination still ends a round
 - Simultaneous round-end order: objective, then elimination, then timer
 - Server authority, with clients sending intent
-- The existing one-client, two-player, six-client, and lobby harnesses remaining green
+- The existing one-client, two-player, six-client, lobby, and phase harnesses remaining green
 
 This slice does not cover:
 
@@ -79,7 +80,7 @@ This slice does not cover:
 - Map size, which site positions depend on
 - Implementing combat. Combat, input, and death are specified in [Combat, input, and death](combat-input-death.md)
 - Character names, health values, damage values, speed values, or skill effects
-- Implementing match and round phases. Those phases are specified in [Match and round phases](match-and-round-phases.md)
+- Implementing match and round phases. Those phases are recorded in [Match and round phases](match-and-round-phases.md)
 - Implementing the isometric arena. Camera, movement, and role spawns are specified in [Isometric arena](isometric-arena.md)
 - In-game bots
 - Matchmaking, accounts, hosting, or public servers
@@ -216,7 +217,7 @@ This page does not change those lobby rules.
 
 The phase machine remains the match clock and the phase list. See [Match and round phases](match-and-round-phases.md).
 
-That phase page records lobby, match start, round live, round end, intermission, match end, and return to lobby. A live round lasts 180 seconds. A round ends on the bomb objective, on full elimination, or on the timer. Dead players stay dead until the round ends. The match is first to 3 round wins. After match end, players return to the lobby.
+That phase page records lobby, match start, round live, round end, intermission, match end, and return to lobby. Those phases are built. A live round lasts 180 seconds. A round ends on the bomb objective, on full elimination, or on the timer. Dead players stay dead until the round ends. The match is first to 3 round wins. After match end, players return to the lobby. The first phase proof ends a round on the timer only. The bomb is not built yet.
 
 A live round is one contest on the shared map. Conquer tries to plant the bomb to gather the crystals. Protect tries to stop that plant.
 
@@ -264,11 +265,11 @@ This spec does not name new message types. The later implementation step may add
 
 The server remains the source of bomb state, plant and defuse progress, secure time, sites, and round winner. A client must not be trusted to set those.
 
-`join`, `join_ack`, `ping`, `pong`, `session`, `session_state`, `ready`, `unready`, `lobby`, `lobby_state`, and `error` keep their current meaning. Existing harnesses must still succeed after this slice is implemented.
+`join`, `join_ack`, `ping`, `pong`, `session`, `session_state`, `ready`, `unready`, `lobby`, `lobby_state`, `phase`, `timer`, `sides`, `score`, and `error` keep their current meaning. Existing harnesses must still succeed after this slice is implemented.
 
 A client that has not joined does not take bomb actions. The server replies with `error`, using the same "join required" rule as ping.
 
-Confirmed match protocol names for phase, timer, sides, and score stay with the later phase work. This page does not add those names and does not invent bomb message names.
+The phase protocol names `phase`, `timer`, `sides`, and `score` are recorded on [Match and round phases](match-and-round-phases.md). This page does not invent bomb message names.
 
 ## Compatibility with the current harness
 
@@ -288,6 +289,10 @@ That check still means: the one-client and two-player checks stay green, six hea
 
 That check still means: even-side start, smaller-side late join, 2v1 after a 1v1 start plus one late join, and short-handed disconnect after match start. A passing run prints `HARNESS_LOBBY_CHECK_OK`.
 
+`./scripts/harness/run-phase-check.sh` must still succeed after this slice is implemented.
+
+That check still means: match start, the 180-second timer, protect win if that timer expires before a successful plant is secured, intermission, side swap, first to 3, return to lobby, late-join wait, unique names, unused player ids, idle timeout, and short-handed continue after a live-round disconnect. A passing run prints `HARNESS_PHASE_CHECK_OK`. The first phase proof still ends a round on the timer only until this objective is implemented.
+
 The implementation step may update harness scripts so those paths still prove the same rules. It must also extend the harness so the bomb-plant objective can be proved. Pickup distance, throw controls, throw distance, exact site positions, and map size are not required for that first objective proof as invented numbers, because those details stay open. The proof may use a later documented method for walking close and for planting at a site only after those open values are settled, or it may prove the server rules without inventing those distances as settled game numbers.
 
 The harness remains a development harness. It is not an in-game bot.
@@ -300,18 +305,19 @@ The implementation step for this spec must prove all of the following with a hea
 2. The existing two-player session check still passes: two clients join one dedicated server, receive different `playerId` values, stay connected, read the same session view, and one disconnect leaves the other able to ping/pong. `HARNESS_SESSION_CHECK_OK`.
 3. The existing six-client roster check still passes: six clients join one dedicated server, receive six different `playerId` values, stay connected, read the same session view, and one disconnect leaves the other five able to ping/pong. `HARNESS_ROSTER_CHECK_OK`.
 4. The existing lobby check still passes: even-side start, smaller-side late join, 2v1 after a 1v1 start plus one late join, and short-handed disconnect after match start. `HARNESS_LOBBY_CHECK_OK`.
-5. Conquer plants a bomb to gather the crystals. Protect stops that. Crystal claim is not the objective.
-6. The bomb is a game object. The server spawns it on the floor. A conquer player picks it up by walking close, and can throw it for another player to carry.
-7. Only the carrier may plant. Plant takes 3.2 seconds. An interrupted plant resets to zero.
-8. After a successful plant, the bomb stays secure for 40 seconds. If that secure finishes, conquer wins.
-9. Any living protect player may defuse. Defuse takes 10 seconds. An interrupted defuse resets to zero. A successful defuse ends the round for protect.
-10. If the carrier dies before planting, the bomb drops and another living conquer player can pick it up.
-11. The map has two bomb sites. Conquer chooses one by planting at one of them.
-12. A round lasts 180 seconds. Protect wins if the timer expires before a successful plant is secured.
-13. If the bomb is planted, the round continues until the 40-second secure finishes, protect defuses, or the planted side is fully eliminated.
-14. Full elimination still ends a round. If round-end events happen together, objective wins, then elimination, then timer.
-15. The later implementation must not invent pickup distance, throw controls, throw distance, exact site positions, or map size as settled rules.
-16. Conventional Commits stay enforced, and the harness docs describe the new check. The .NET 10 SDK prerequisite stays visible.
+5. The existing phase check still passes: match start, the 180-second timer, protect win if that timer expires before a successful plant is secured, intermission, side swap, first to 3, return to lobby, late-join wait, unique names, unused player ids, idle timeout, and short-handed continue after a live-round disconnect. `HARNESS_PHASE_CHECK_OK`.
+6. Conquer plants a bomb to gather the crystals. Protect stops that. Crystal claim is not the objective.
+7. The bomb is a game object. The server spawns it on the floor. A conquer player picks it up by walking close, and can throw it for another player to carry.
+8. Only the carrier may plant. Plant takes 3.2 seconds. An interrupted plant resets to zero.
+9. After a successful plant, the bomb stays secure for 40 seconds. If that secure finishes, conquer wins.
+10. Any living protect player may defuse. Defuse takes 10 seconds. An interrupted defuse resets to zero. A successful defuse ends the round for protect.
+11. If the carrier dies before planting, the bomb drops and another living conquer player can pick it up.
+12. The map has two bomb sites. Conquer chooses one by planting at one of them.
+13. A round lasts 180 seconds. Protect wins if the timer expires before a successful plant is secured.
+14. If the bomb is planted, the round continues until the 40-second secure finishes, protect defuses, or the planted side is fully eliminated.
+15. Full elimination still ends a round. If round-end events happen together, objective wins, then elimination, then timer.
+16. The later implementation must not invent pickup distance, throw controls, throw distance, exact site positions, or map size as settled rules.
+17. Conventional Commits stay enforced, and the harness docs describe the new check. The .NET 10 SDK prerequisite stays visible.
 
 A passing objective run that shows server spawn on the floor, conquer pickup by walking close, throw for another carrier, plant only by the carrier in 3.2 seconds with reset on interrupt, 40-second secure, defuse by a living protect player in 10 seconds with reset on interrupt, drop on carrier death before plant, two bomb sites, protect win if the timer expires before a successful plant is secured, planted-round continuation, full elimination still ending the round, and the simultaneous-event order is the proof that this objective slice is done. Pickup distance, throw controls, throw distance, exact site positions, and map size stay open.
 

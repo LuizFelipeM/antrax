@@ -15,4 +15,27 @@ public static class ProtocolDefaults
 
     public const int MinPlayersToStart = 2;
     public const int MaxSlotsPerSide = 3;
+
+    /// <summary>
+    /// Match start lasts 30 seconds before the first live round.
+    /// </summary>
+    public const int MatchStartSeconds = 30;
+
+    /// <summary>
+    /// A live round lasts 180 seconds.
+    /// </summary>
+    public const int RoundSeconds = 180;
+
+    /// <summary>
+    /// Intermission lasts 30 seconds.
+    /// </summary>
+    public const int IntermissionSeconds = 30;
+
+    /// <summary>
+    /// A connection that sends no protocol message for 2 minutes is idle.
+    /// </summary>
+    public const int IdleTimeoutSeconds = 120;
+
+    public const int WinsToTakeMatch = 3;
+    public const int RoundsBeforeSwap = 2;
 }

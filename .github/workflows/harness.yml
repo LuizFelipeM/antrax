@@ -62,6 +62,10 @@ jobs:
         run: |
           chmod +x scripts/harness/*.sh scripts/install-git-hooks.sh scripts/docs/*.sh
           ./scripts/harness/run-lobby-check.sh
+      - name: Run phase check
+        run: |
+          chmod +x scripts/harness/*.sh scripts/install-git-hooks.sh scripts/docs/*.sh
+          ./scripts/harness/run-phase-check.sh
       - name: Upload harness logs
         if: always()
         uses: actions/upload-artifact@v4

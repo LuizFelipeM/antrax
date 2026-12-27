@@ -12,5 +12,9 @@ public static class MessageTypes
     public const string Unready = "unready";
     public const string Lobby = "lobby";
     public const string LobbyState = "lobby_state";
+    public const string Phase = "phase";
+    public const string Timer = "timer";
+    public const string Sides = "sides";
+    public const string Score = "score";
     public const string Error = "error";
 }

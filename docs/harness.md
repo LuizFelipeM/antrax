@@ -131,7 +131,37 @@ The earlier commands remain:
 
 See [Lobby](lobby.md) for the lobby rules this check proves.
 
-The match and round phase check is specified in [Match and round phases](match-and-round-phases.md) and belongs to a later implementation step. That later check must keep this six-client roster check green, along with the one-client, two-player, and lobby checks. That phase page records late-join assignment to the side with fewer players, or either open side on a tie, a 1v1 start plus one late join that becomes 2v1, and a post-start disconnect that removes the player, continues short-handed, and does not reassign sides.
+## Phase check
+
+From the repo root:
+
+```bash
+./scripts/harness/run-phase-check.sh
+```
+
+That command:
+
+1. Runs `./scripts/harness/run-lobby-check.sh` and requires `HARNESS_LOBBY_CHECK_OK`
+2. Starts one dedicated server
+3. Requires a duplicate display name to be refused, and requires a reconnect to receive a new player id
+4. Starts a new server, joins one idle client, and requires the 2-minute idle timeout to close that connection
+5. Starts a new server, starts a 1v1 match, waits until the first live round, disconnects one player, and requires the remaining player to stay in the match with the same side
+6. Starts a new server, runs a 1v1 match through match start, live rounds, intermission, side swap after 2 rounds, first to 3, and return to lobby
+7. During that match, requires match start to last 30 seconds, a live round timer near 180 seconds, protect to win round 1 on timer expiry, ready changes during match start and intermission, ready rejection during a live round, and a late join that cannot play until the next round
+8. Stops the server
+
+A passing run prints `HARNESS_PHASE_CHECK_OK` and exits `0`.
+
+The earlier commands remain:
+
+```bash
+./scripts/harness/run-check.sh
+./scripts/harness/run-session-check.sh
+./scripts/harness/run-roster-check.sh
+./scripts/harness/run-lobby-check.sh
+```
+
+See [Match and round phases](match-and-round-phases.md) for the phase rules this check proves. The first phase proof ends a round on the timer only. The bomb, combat, and elimination are not built yet.
 
 The isometric arena check is specified in [Isometric arena](isometric-arena.md) and belongs to a later implementation step. That later check must keep this six-client roster check green, along with the one-client, two-player, lobby, and phase checks. That arena spec records the required isometric camera. Each player's camera is semi-fixed. It follows that player's character, and it also moves toward the mouse direction, up to a maximum distance where the player's character is still visible on one edge of the camera. This is exactly how Battlerite does it. That arena spec does not name a new harness command yet.
 
@@ -192,6 +222,7 @@ Harness logs go to `logs/harness/`:
 | `logs/harness/session-check.log` | Full `run-session-check.sh` output |
 | `logs/harness/roster-check.log` | Full `run-roster-check.sh` output |
 | `logs/harness/lobby-check.log` | Full `run-lobby-check.sh` output |
+| `logs/harness/phase-check.log` | Full `run-phase-check.sh` output |
 | `logs/harness/server.log` | Dedicated server stdout/stderr |
 | `logs/harness/client.log` | Headless Godot client stdout/stderr for the one-client check |
 | `logs/harness/client-a.log` | Headless Godot client A for the two-player session check |
@@ -212,6 +243,15 @@ Harness logs go to `logs/harness/`:
 | `logs/harness/client-lobby-dropstart-b.log` | Headless Godot client that stays in the short-handed started match |
 | `logs/harness/client-lobby-drop-a.log` | Headless Godot lobby client that disconnects |
 | `logs/harness/client-lobby-drop-b.log` | Headless Godot lobby client that stays after the disconnect |
+| `logs/harness/client-phase-name-a.log` | Headless Godot client that holds a unique display name |
+| `logs/harness/client-phase-name-b.log` | Headless Godot client whose duplicate name is refused |
+| `logs/harness/client-phase-id-a.log` | Headless Godot client that proves player ids are not reused |
+| `logs/harness/client-phase-idle-a.log` | Headless Godot client that proves the 2-minute idle timeout |
+| `logs/harness/client-phase-drop-a.log` | Headless Godot client that disconnects during a live round |
+| `logs/harness/client-phase-drop-b.log` | Headless Godot client that stays after a live-round disconnect |
+| `logs/harness/client-phase-clock-a.log` | Headless Godot phase client A for the full match clock |
+| `logs/harness/client-phase-clock-b.log` | Headless Godot phase client B for the full match clock |
+| `logs/harness/client-phase-late-1.log` | Headless Godot client that joins during a live round and waits until the next round |
 | `logs/harness/server.pid` | Background server pid, if the server is running |
 
 `logs/` is gitignored.
@@ -226,8 +266,8 @@ Harness logs go to `logs/harness/`:
 | `GODOT` | unset | Optional path to the Godot .NET binary |
 | `ANTRAX_TOOLS_DIR` | `~/.local` | Where `ensure-tools.sh` installs Godot |
 | `ANTRAX_CLIENT_NAME` | `harness-client` | Join name. The session check sets `harness-client-a` and `harness-client-b`. The roster check sets `harness-client-1` through `harness-client-6`. The lobby check sets names such as `harness-lobby-a` |
-| `ANTRAX_HARNESS_MODE` | unset | Set to `session` for the two-player path, `roster` for the six-client path, or `lobby` for the lobby path |
-| `ANTRAX_HARNESS_ROLE` | unset | `a` or `b` when `ANTRAX_HARNESS_MODE=session`; `1` through `6` when `ANTRAX_HARNESS_MODE=roster`; lobby roles such as `start-a`, `odd-1`, `odd5-1`, `quad-1`, `hex-1`, `cap-7`, `hold-a`, `late-1`, `late-7`, `dropstart-b`, or `drop-b` when `ANTRAX_HARNESS_MODE=lobby` |
+| `ANTRAX_HARNESS_MODE` | unset | Set to `session` for the two-player path, `roster` for the six-client path, `lobby` for the lobby path, or `phase` for the phase path |
+| `ANTRAX_HARNESS_ROLE` | unset | `a` or `b` when `ANTRAX_HARNESS_MODE=session`; `1` through `6` when `ANTRAX_HARNESS_MODE=roster`; lobby roles such as `start-a`, `odd-1`, `odd5-1`, `quad-1`, `hex-1`, `cap-7`, `hold-a`, `late-1`, `late-7`, `dropstart-b`, or `drop-b` when `ANTRAX_HARNESS_MODE=lobby`; phase roles such as `clock-a`, `clock-b`, `late-1`, `name-a`, `name-b`, `id-a`, `idle-a`, `drop-a`, or `drop-b` when `ANTRAX_HARNESS_MODE=phase` |
 | `ANTRAX_RENDEZVOUS_DIR` | unset | Directory the session, roster, or lobby clients use to wait for each other |
 
 ## Failure checks
@@ -286,6 +326,19 @@ The lobby check also fails if:
 - A disconnect after match start drops the remaining player, reassigns that player's side, or ends the started match
 - A lobby disconnect drops the remaining player or leaves the disconnected player in the lobby
 
+The phase check also fails if:
+
+- The lobby check does not print `HARNESS_LOBBY_CHECK_OK`
+- A duplicate display name is accepted
+- A player id is reused after a disconnect
+- An idle client stays connected after 2 minutes
+- A live-round disconnect drops the remaining player, reassigns that player's side, or ends the match
+- Match start does not lead into a live round
+- Round 1 does not award a protect win when the timer expires
+- Sides do not swap after 2 rounds
+- The match does not return to the lobby after first to 3
+- A late join can play during the current round
+
 ## Manual loop
 
 ```bash
@@ -296,4 +349,4 @@ The lobby check also fails if:
 ./scripts/harness/stop-server.sh
 ```
 
-Prefer `./scripts/harness/run-check.sh` for the one-client path, `./scripts/harness/run-session-check.sh` when proving the two-player session, `./scripts/harness/run-roster-check.sh` when proving the six-client roster, and `./scripts/harness/run-lobby-check.sh` when proving the lobby.
+Prefer `./scripts/harness/run-check.sh` for the one-client path, `./scripts/harness/run-session-check.sh` when proving the two-player session, `./scripts/harness/run-roster-check.sh` when proving the six-client roster, `./scripts/harness/run-lobby-check.sh` when proving the lobby, and `./scripts/harness/run-phase-check.sh` when proving match and round phases.
