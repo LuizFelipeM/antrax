@@ -4,7 +4,7 @@
 
 This page specifies the server-authoritative phase machine for Antrax. It does not implement the phases.
 
-The settled phases are lobby, match start, round live, round end, intermission, match end, and return to lobby. A live round lasts 180 seconds. Protect wins if that timer expires before a successful plant is secured. A round also ends on the bomb objective or on full elimination. If the bomb is planted, the round continues until the 40-second secure finishes, protect defuses, or the planted side is fully eliminated. If round-end events happen together, objective wins, then elimination, then timer. The bomb plant is specified in [Round objective](round-objective.md). Health and damage stay open. A disconnect after match start removes that player. The match continues short-handed. Remaining players keep their sides. There is no side reassignment. Sides swap after 2 rounds. Spawns follow the new role after the swap. Dead players stay dead until the round ends. The match is first to 3 round wins. After a match starts, a late joiner is accepted while fewer than six players are connected, assigned a side immediately, fills the smaller side or either open side on a tie, and cannot play until the next round. A 1v1 start plus one late join is 2v1, and that 2v1 is correct. A seventh concurrent join is refused. Crystal claim is no longer the settled objective.
+The settled phases are lobby, match start, round live, round end, intermission, match end, and return to lobby. A live round lasts 180 seconds. Protect wins if that timer expires before a successful plant is secured. A round also ends on the bomb objective or on full elimination. If the bomb is planted, the round continues until the 40-second secure finishes, protect defuses, or the planted side is fully eliminated. If round-end events happen together, objective wins, then elimination, then timer. The bomb plant is specified in [Round objective](round-objective.md). Combat, input, and death are specified in [Combat, input, and death](combat-input-death.md). Character names, health values, damage values, speed values, and skill effects stay open. Friendly fire is off. During match start, round end, intermission, and match end, players may not fight. A disconnect after match start removes that player. The match continues short-handed. Remaining players keep their sides. There is no side reassignment. Sides swap after 2 rounds. Spawns follow the new role after the swap. Dead players stay dead until the round ends. The match is first to 3 round wins. After a match starts, a late joiner is accepted while fewer than six players are connected, assigned a side immediately, fills the smaller side or either open side on a tie, and cannot play until the next round. A 1v1 start plus one late join is 2v1, and that 2v1 is correct. A seventh concurrent join is refused. Crystal claim is no longer the settled objective.
 
 Before any later harness run of this slice, install a .NET 10 SDK. A `dotnet` runtime alone is not enough, because `global.json` requires SDK 10.0.100. Godot .NET is required to run the client.
 
@@ -12,7 +12,7 @@ Before any later harness run of this slice, install a .NET 10 SDK. A `dotnet` ru
 
 The lobby spec puts joined players on a 3v3 lobby, has the server assign conquer or protect, and starts a match only when at least 2 connected players have even sides and every connected player has readied. See [Lobby](lobby.md).
 
-This spec adds the phase machine that takes over after that lobby start: match start, live rounds, round end, intermission, side swap, late join, match end, and return to lobby. Camera, movement, and role spawns are specified in [Isometric arena](isometric-arena.md). Each player's camera is semi-fixed: it follows that player's character, and it also moves toward the mouse direction, up to a maximum distance where the player's character is still visible on one edge of the camera. This is exactly how Battlerite does it. Combat numbers stay for a later spec. The bomb plant is specified in [Round objective](round-objective.md). Crystal claim is no longer the settled objective.
+This spec adds the phase machine that takes over after that lobby start: match start, live rounds, round end, intermission, side swap, late join, match end, and return to lobby. Camera, movement, and role spawns are specified in [Isometric arena](isometric-arena.md). Each player's camera is semi-fixed: it follows that player's character, and it also moves toward the mouse direction, up to a maximum distance where the player's character is still visible on one edge of the camera. This is exactly how Battlerite does it. Combat, input, and death are specified in [Combat, input, and death](combat-input-death.md). Character names, health values, damage values, speed values, and skill effects stay open. The bomb plant is specified in [Round objective](round-objective.md). Crystal claim is no longer the settled objective.
 
 ## Starting point on master
 
@@ -53,6 +53,8 @@ This slice covers:
 - Sides swap after 2 rounds have been played
 - Spawns follow the new role after the swap
 - Dead players stay dead until the round ends
+- Friendly fire is off
+- During match start, round end, intermission, and match end, players may not fight
 - The match is first to 3 round wins
 - A late joiner is accepted after the match starts while fewer than six players are connected, assigned a side immediately, fills the smaller side or either open side on a tie, and cannot play until the next round. A 1v1 start plus one late join is 2v1, and that 2v1 is correct
 - A seventh concurrent join is refused
@@ -63,9 +65,9 @@ This slice does not cover:
 
 - Implementing the phases in this docs change
 - Implementing the bomb. The bomb plant is specified in [Round objective](round-objective.md)
-- Health values, damage values, or how a player dies
+- Health values, damage values, speed values, skill effects, or character names
 - Implementing the isometric arena. Camera, movement, and role spawns are specified in [Isometric arena](isometric-arena.md)
-- Combat kit, health, or damage
+- Implementing combat. Combat, input, and death are specified in [Combat, input, and death](combat-input-death.md)
 - In-game bots
 - Matchmaking, accounts, hosting, or public servers
 - Changing the server off C# or the client off the current Godot C# project
@@ -124,6 +126,8 @@ At match start, both teams have 0 round wins. Sides are the sides assigned for t
 
 The first round then goes live. How long match start lasts before that first live round is open.
 
+During match start, players may not fight. Combat, input, and death are specified in [Combat, input, and death](combat-input-death.md). Whether players may move or change ready during match start stays open.
+
 Players who were in the lobby at match start play that first round on their assigned sides. A player who joins after the match has started follows the late-join rule below.
 
 ## Round live
@@ -141,7 +145,7 @@ During a live round:
 - A disconnect removes that player. The round continues short-handed. Remaining players keep their sides.
 - A player who joined after match start cannot play until the next round. That player may play a later live round on the side the server assigned.
 
-How players move and aim is specified in [Isometric arena](isometric-arena.md). Each player's camera is semi-fixed. It follows that player's character, and it also moves toward the mouse direction, up to a maximum distance where the player's character is still visible on one edge of the camera. This is exactly how Battlerite does it. How they attack, health, and damage stay open for later specs. This phase records that a round is live, timed, and closed only by a settled round-end event. The bomb-plant method is specified in [Round objective](round-objective.md).
+How players move and aim is specified in [Isometric arena](isometric-arena.md). Each player's camera is semi-fixed. It follows that player's character, and it also moves toward the mouse direction, up to a maximum distance where the player's character is still visible on one edge of the camera. This is exactly how Battlerite does it. How they fight, the first kit, friendly fire, and death are specified in [Combat, input, and death](combat-input-death.md). Players may fight during a live round. Character names, health values, damage values, speed values, and skill effects stay open. This phase records that a round is live, timed, and closed only by a settled round-end event. The bomb-plant method is specified in [Round objective](round-objective.md).
 
 ## Round end
 
@@ -151,11 +155,13 @@ The server ends a live round when any one of these happens:
 - One side is fully eliminated.
 - The 180-second round timer expires before a successful plant is secured.
 
+During round end, players may not fight.
+
 When the timer expires before a successful plant is secured, protect wins the round.
 
 Conquer plants a bomb to gather the crystals. Protect stops that plant. A finished 40-second secure after a successful plant ends the round for conquer. A defuse ends the round for protect. Protect eliminating the other team before the plant also ends the round for protect. The plant, secure, and defuse rules are specified in [Round objective](round-objective.md). Crystal claim is no longer the settled objective.
 
-Full elimination still ends the round. The side that is not fully eliminated wins the round. How health reaches death stays open.
+Full elimination still ends the round. The side that is not fully eliminated wins the round. Combat death is specified in [Combat, input, and death](combat-input-death.md). How health reaches death stays open until the per-character health and damage numbers are set. Friendly fire is off.
 
 If the bomb is planted, the round continues until the 40-second secure finishes, protect defuses, or the planted side is fully eliminated. The 180-second timer does not end that planted round by itself.
 
@@ -195,13 +201,13 @@ Full elimination still ends a round.
 
 If round-end events happen together, objective wins, then elimination, then timer.
 
-This spec does not record health values or damage values. Those stay open. The bomb plant is specified in [Round objective](round-objective.md). A later combat spec must use the round-end events on this page. It must not invent a different timer length or a different timer winner. Crystal claim is no longer the settled objective.
+This spec does not record character names, health values, or damage values. Those stay open. Combat, input, and death are specified in [Combat, input, and death](combat-input-death.md). The bomb plant is specified in [Round objective](round-objective.md). That combat spec and that objective spec must use the round-end events on this page. They must not invent a different timer length or a different timer winner. Crystal claim is no longer the settled objective.
 
 ## Death until round end
 
 A dead player stays dead until the round ends.
 
-Death does not remove that player from the match. The player remains on the assigned side. That player does not return to play during the same live round.
+Death does not remove that player from the match. The player remains on the assigned side. That player does not return to play during the same live round. That player does not fight while dead. See [Combat, input, and death](combat-input-death.md).
 
 When the round ends, the stay-dead rule for that round is over. At the next live round, players who are still in the match spawn for the current role. Exact spawn points stay open on [Isometric arena](isometric-arena.md). This page records that spawns follow the current role, including the new role after the swap.
 
@@ -255,7 +261,7 @@ If 2 rounds have been played, the side swap happens before the next live round. 
 
 A late joiner who could not play the previous round may play the next live round after intermission, on the side the server assigned.
 
-How long intermission lasts is open. Whether players may move or ready during intermission is open. The next live round still uses a 180-second timer.
+How long intermission lasts is open. Whether players may move or ready during intermission is open. During round end and intermission, players may not fight. The next live round still uses a 180-second timer.
 
 ## Match end
 
@@ -266,6 +272,8 @@ When one team reaches 3 round wins, the server enters match end. That team wins 
 First to 3 can happen on round 3, 4, or 5. After 2 rounds, the highest possible score is 2, so the match does not end before the side swap. After the swap, later rounds use the swapped sides until one team reaches 3.
 
 The server owns the score. A client does not declare match end.
+
+During match end, players may not fight. Whether players may move or change ready during match end stays open.
 
 ## Return to lobby
 
@@ -321,7 +329,7 @@ The implementation step for this spec must prove all of the following with a hea
 4. The existing lobby check still passes: even-side start, smaller-side late join, 2v1 after a 1v1 start plus one late join, and short-handed disconnect after match start. `HARNESS_LOBBY_CHECK_OK`.
 5. After a legal lobby start, the server moves through match start into a live round.
 6. A live round uses a 180-second timer. If that timer expires before a successful plant is secured, protect wins the round. If the bomb is planted, the round continues until the 40-second secure finishes, protect defuses, or the planted side is fully eliminated.
-7. A live round also ends on the bomb objective or on full elimination, once those later specs define how those events are produced. If round-end events happen together, objective wins, then elimination, then timer. This spec does not require a health value or a damage value. The bomb plant itself is specified in [Round objective](round-objective.md).
+7. A live round also ends on the bomb objective or on full elimination, once those later specs define how those events are produced. If round-end events happen together, objective wins, then elimination, then timer. This spec does not require a character name, health value, or damage value. Combat, input, and death are specified in [Combat, input, and death](combat-input-death.md). The bomb plant itself is specified in [Round objective](round-objective.md).
 8. A disconnect after match start removes that player. The match continues short-handed. Remaining players keep their sides. There is no side reassignment.
 9. After 2 rounds, sides swap. Spawns for the next round follow the new role.
 10. A dead player stays dead until the round ends.
@@ -330,32 +338,34 @@ The implementation step for this spec must prove all of the following with a hea
 13. A seventh concurrent join is refused. The six connected players stay in the session.
 14. Conventional Commits stay enforced, and the harness docs describe the new check. The .NET 10 SDK prerequisite stays visible.
 
-A passing phase run that shows lobby start, a timed live round, protect win if the timer expires before a successful plant is secured, planted-round continuation, the simultaneous-event order, short-handed continue after a post-start disconnect with no side reassignment, swap after 2 rounds, first to 3, late join to the side with fewer players and waiting until the next round, seventh-join refusal, and return to lobby is the proof that this phase slice is done. The bomb object, plant, and defuse stay for the later objective implementation. Health and damage stay for later steps.
+A passing phase run that shows lobby start, a timed live round, protect win if the timer expires before a successful plant is secured, planted-round continuation, the simultaneous-event order, short-handed continue after a post-start disconnect with no side reassignment, swap after 2 rounds, first to 3, late join to the side with fewer players and waiting until the next round, seventh-join refusal, and return to lobby is the proof that this phase slice is done. The bomb object, plant, and defuse stay for the later objective implementation. Character names, health, damage, speed, and skill effects stay for later steps. Combat, input, and death are specified in [Combat, input, and death](combat-input-death.md). During match start, round end, intermission, and match end, players may not fight.
 
 ## Open details
 
 These are unstated. Do not treat them as settled rules in this slice:
 
 - Pickup distance, throw controls, throw distance, and exact bomb-site positions, which stay open on [Round objective](round-objective.md)
-- Health values and damage values
+- Character names, health values, basic-attack damage values, speed values, and skill effects
 - How long match start lasts before the first live round
 - How long intermission lasts
-- Whether players may move, fight, or ready during match start, round end, intermission, or match end
+- Whether players may move or change ready during match start, round end, intermission, or match end
 - New protocol message names for phase, timer, sides, and score
 - Whether player ids are reused after a disconnect
 - Whether display names must be unique
 - An idle or heartbeat timeout
 - Exact spawn points, which stay open on [Isometric arena](isometric-arena.md)
-- Map size, spawn coordinates, move speed, camera angle or height, collision, and map art, which stay open on [Isometric arena](isometric-arena.md)
-- The combat kit
+- Map size, spawn coordinates, camera angle or height, collision, and map art, which stay open on [Isometric arena](isometric-arena.md)
+- Speed values for each character, which stay open on [Combat, input, and death](combat-input-death.md)
+- Skills beyond the first basic attack, which stay open on [Combat, input, and death](combat-input-death.md)
 
-Health, damage, and intermission length are open on purpose. Later specs must ask for those details before implementation. They do not change the 180-second timer, the protect win if that timer expires before a successful plant is secured, the planted-round continuation, the simultaneous-event order, the seventh-join refusal, the smaller-side late join, the 2v1 roster after a 1v1 start plus one late join, post-start disconnect removal with no side reassignment, or the phase list on this page. Crystal claim is no longer the settled objective.
+Character names, health, damage, speed, skill effects, and intermission length are open on purpose. Later specs must ask for those details before implementation. They do not change the 180-second timer, the protect win if that timer expires before a successful plant is secured, the planted-round continuation, the simultaneous-event order, the seventh-join refusal, the smaller-side late join, the 2v1 roster after a 1v1 start plus one late join, post-start disconnect removal with no side reassignment, no fighting outside a live round, or the phase list on this page. Crystal claim is no longer the settled objective.
 
 A seventh concurrent join is refused. That rule is settled.
 
 ## Related pages
 
 - [Round objective](round-objective.md)
+- [Combat, input, and death](combat-input-death.md)
 - [Isometric arena](isometric-arena.md)
 - [Lobby](lobby.md)
 - [Session up to 3v3](session-up-to-3v3.md)

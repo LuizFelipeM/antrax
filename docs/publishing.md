@@ -58,6 +58,7 @@ nav:
   - Match and round phases: match-and-round-phases.md
   - Isometric arena: isometric-arena.md
   - Round objective: round-objective.md
+  - Combat, input, and death: combat-input-death.md
   - Harness: harness.md
   - Commit guardrails: commits.md
   - Code review: code-review.md

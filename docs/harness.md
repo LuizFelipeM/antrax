@@ -137,6 +137,8 @@ The isometric arena check is specified in [Isometric arena](isometric-arena.md) 
 
 The round-objective check is specified in [Round objective](round-objective.md) and belongs to a later implementation step. That later check must keep this six-client roster check green, along with the one-client, two-player, lobby, phase, and arena checks. That objective spec records the settled bomb plant: conquer plants in 3.2 seconds, the bomb stays secure for 40 seconds after a successful plant, and protect defuses in 10 seconds. It does not name a new harness command yet. Pickup distance, throw controls, throw distance, exact site positions, and map size stay open.
 
+The combat, input, and death check is specified in [Combat, input, and death](combat-input-death.md) and belongs to a later implementation step. That later check must keep this six-client roster check green, along with the one-client, two-player, lobby, phase, arena, and objective checks. That combat spec records Battlerite-style gamepad-portable controls, the first kit of one basic attack, 3 characters, per-character health, damage, speed, and skills, friendly fire off, stay-dead until the round ends, full elimination, and no fighting outside a live round. Character names and the per-character numbers stay open. That combat spec does not name a new harness command yet.
+
 ## Install tools only
 
 ```bash
