@@ -166,7 +166,7 @@ public sealed class GameSession
         }
     }
 
-    public PhaseSnapshot PhaseSnapshot(DateTime utcNow)
+    public PhaseSnapshot PhaseSnapshot()
     {
         lock (_gate)
         {

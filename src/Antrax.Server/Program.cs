@@ -71,7 +71,8 @@ static async Task RunPhaseClockAsync(GameSession session, CancellationToken canc
         while (!cancellationToken.IsCancellationRequested)
         {
             var now = DateTime.UtcNow;
-            var snapshot = session.PhaseSnapshot(now);
+            session.Advance(now);
+            var snapshot = session.PhaseSnapshot();
             if (snapshot.Phase != lastPhase || snapshot.Round != lastRound)
             {
                 var score = session.ScoreSnapshot();
@@ -324,7 +325,7 @@ static async Task HandleClientAsync(TcpClient client, int playerId, GameSession 
                         break;
                     }
 
-                    var phase = session.PhaseSnapshot(DateTime.UtcNow);
+                    var phase = session.PhaseSnapshot();
                     await channel.SendAsync(
                         new ProtocolMessage
                         {
