@@ -22,6 +22,7 @@ Console.Out.Flush();
 var nextPlayerId = 0;
 var session = new GameSession();
 _ = Task.Run(() => RunPhaseClockAsync(session, cts.Token), cts.Token);
+_ = Task.Run(() => RunArenaClockAsync(session, cts.Token), cts.Token);
 try
 {
     while (!cts.IsCancellationRequested)
@@ -99,6 +100,22 @@ static async Task RunPhaseClockAsync(GameSession session, CancellationToken canc
             }
 
             await Task.Delay(100, cancellationToken).ConfigureAwait(false);
+        }
+    }
+    catch (OperationCanceledException)
+    {
+        // Server is shutting down.
+    }
+}
+
+static async Task RunArenaClockAsync(GameSession session, CancellationToken cancellationToken)
+{
+    try
+    {
+        while (!cancellationToken.IsCancellationRequested)
+        {
+            session.TickArena(DateTime.UtcNow);
+            await Task.Delay(20, cancellationToken).ConfigureAwait(false);
         }
     }
     catch (OperationCanceledException)
@@ -396,6 +413,85 @@ static async Task HandleClientAsync(TcpClient client, int playerId, GameSession 
                     Console.Out.Flush();
                     break;
 
+                case MessageTypes.Move:
+                    if (!joined)
+                    {
+                        await SendJoinRequiredAsync(channel, "move", cancellationToken).ConfigureAwait(false);
+                        break;
+                    }
+
+                    if (TryRejectArenaMutation(message, allowMove: true, allowAim: false, out var moveReject))
+                    {
+                        await SendErrorAsync(channel, moveReject, cancellationToken).ConfigureAwait(false);
+                        break;
+                    }
+
+                    if (!session.TryMove(
+                            playerId,
+                            message.W == true,
+                            message.A == true,
+                            message.S == true,
+                            message.D == true,
+                            out var moveError))
+                    {
+                        await SendErrorAsync(channel, moveError, cancellationToken).ConfigureAwait(false);
+                        break;
+                    }
+
+                    await SendArenaStateAsync(channel, session, cancellationToken).ConfigureAwait(false);
+                    Console.WriteLine($"MOVE playerId={playerId} w={message.W == true} a={message.A == true} s={message.S == true} d={message.D == true}");
+                    Console.Out.Flush();
+                    break;
+
+                case MessageTypes.Aim:
+                    if (!joined)
+                    {
+                        await SendJoinRequiredAsync(channel, "aim", cancellationToken).ConfigureAwait(false);
+                        break;
+                    }
+
+                    if (TryRejectArenaMutation(message, allowMove: false, allowAim: true, out var aimReject))
+                    {
+                        await SendErrorAsync(channel, aimReject, cancellationToken).ConfigureAwait(false);
+                        break;
+                    }
+
+                    if (message.AimX is null || message.AimY is null)
+                    {
+                        await SendErrorAsync(channel, "aim requires mouse aim", cancellationToken).ConfigureAwait(false);
+                        break;
+                    }
+
+                    if (!session.TryAim(playerId, message.AimX.Value, message.AimY.Value, out var aimError))
+                    {
+                        await SendErrorAsync(channel, aimError, cancellationToken).ConfigureAwait(false);
+                        break;
+                    }
+
+                    await SendArenaStateAsync(channel, session, cancellationToken).ConfigureAwait(false);
+                    Console.WriteLine($"AIM playerId={playerId} aimX={message.AimX} aimY={message.AimY}");
+                    Console.Out.Flush();
+                    break;
+
+                case MessageTypes.Arena:
+                    if (!joined)
+                    {
+                        await SendJoinRequiredAsync(channel, "arena", cancellationToken).ConfigureAwait(false);
+                        break;
+                    }
+
+                    if (TryRejectArenaMutation(message, allowMove: false, allowAim: false, out var arenaReject))
+                    {
+                        await SendErrorAsync(channel, arenaReject, cancellationToken).ConfigureAwait(false);
+                        break;
+                    }
+
+                    await SendArenaStateAsync(channel, session, cancellationToken).ConfigureAwait(false);
+                    var arena = session.ArenaSnapshot();
+                    Console.WriteLine($"ARENA_STATE playerId={playerId} phase={arena.Phase} count={arena.Players.Count}");
+                    Console.Out.Flush();
+                    break;
+
                 default:
                     await SendErrorAsync(channel, $"unknown type '{message.Type}'", cancellationToken).ConfigureAwait(false);
                     break;
@@ -515,8 +611,88 @@ static bool TryRejectClientControl(ProtocolMessage message, out string error)
         return true;
     }
 
+    if (TryRejectArenaMutation(message, allowMove: false, allowAim: false, out error))
+    {
+        return true;
+    }
+
     error = "";
     return false;
+}
+
+static bool TryRejectArenaMutation(ProtocolMessage message, bool allowMove, bool allowAim, out string error)
+{
+    if (message.PlayerId is not null)
+    {
+        error = "client cannot choose playerId";
+        return true;
+    }
+
+    if (message.Side is not null)
+    {
+        error = "client cannot choose side";
+        return true;
+    }
+
+    if (message.X is not null || message.Y is not null)
+    {
+        error = "client cannot set position";
+        return true;
+    }
+
+    if (message.OnMap is not null)
+    {
+        error = "client cannot set who is on the map";
+        return true;
+    }
+
+    if (message.Players is not null)
+    {
+        error = "client cannot set session membership";
+        return true;
+    }
+
+    if (!allowMove && (message.W is not null || message.A is not null || message.S is not null || message.D is not null))
+    {
+        error = "client cannot send movement intent on this message";
+        return true;
+    }
+
+    if (!allowAim && (message.AimX is not null || message.AimY is not null))
+    {
+        error = "client cannot set aim on this message";
+        return true;
+    }
+
+    if (message.Phase is not null
+        || message.Timer is not null
+        || message.ConquerScore is not null
+        || message.ProtectScore is not null
+        || message.CanFight is not null
+        || message.Round is not null
+        || message.Swapped is not null
+        || message.Ready is not null)
+    {
+        error = "client cannot set match state";
+        return true;
+    }
+
+    error = "";
+    return false;
+}
+
+static Task SendArenaStateAsync(LineChannel channel, GameSession session, CancellationToken cancellationToken)
+{
+    var arena = session.ArenaSnapshot();
+    return channel.SendAsync(
+        new ProtocolMessage
+        {
+            Type = MessageTypes.Arena,
+            Phase = arena.Phase,
+            CanFight = arena.CanFight,
+            Players = arena.Players,
+        },
+        cancellationToken);
 }
 
 static Task SendLobbyStateAsync(LineChannel channel, LobbySnapshot lobby, CancellationToken cancellationToken)
