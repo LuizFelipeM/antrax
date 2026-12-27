@@ -24,7 +24,7 @@ Read this against the live lobby, the six-client session, and the phase spec alr
 - Dedicated C# server in `src/Antrax.Server/`
 - Shared C# protocol in `src/Antrax.Protocol/` (TCP newline JSON)
 - Default endpoint `127.0.0.1:17777`, overridable with `ANTRAX_HOST` and `ANTRAX_PORT`
-- Current messages: `join`, `join_ack`, `ping`, `pong`, `session`, `session_state`, `ready`, `unready`, `lobby`, `lobby_state`, `error`
+- Current messages: `join`, `join_ack`, `ping`, `pong`, `session`, `session_state`, `ready`, `unready`, `lobby`, `lobby_state`, `phase`, `timer`, `sides`, `score`, `error`
 - `join_ack` returns a server-assigned `playerId`
 - One dedicated server process is one session of currently joined players
 - After join, those players are in the lobby until a match starts
@@ -36,13 +36,14 @@ Read this against the live lobby, the six-client session, and the phase spec alr
 - `session_state` lists each joined player's `playerId` and `name`
 - Empty slots stay empty. The session view does not list bots
 - Lobby is recorded in [Lobby](lobby.md). It is built on master
-- Match and round phases are specified in [Match and round phases](match-and-round-phases.md). They are not implemented on master yet
+- Match and round phases are recorded in [Match and round phases](match-and-round-phases.md). They are implemented
 - One-client check: `./scripts/harness/run-check.sh`
 - Two-player session check: `./scripts/harness/run-session-check.sh`
 - Six-client roster check: `./scripts/harness/run-roster-check.sh`
 - Lobby check: `./scripts/harness/run-lobby-check.sh`
+- Phase check: `./scripts/harness/run-phase-check.sh`
 
-Until this slice is implemented, the live loop remains the lobby. Master proves connectivity and lobby start. The phases and this arena are specified. They are not built yet.
+Until this slice is implemented, the live loop is the lobby plus match and round phases. This arena is specified. It is not built yet.
 
 ## Scope
 
