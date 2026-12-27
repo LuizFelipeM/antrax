@@ -4,7 +4,7 @@
 
 This page specifies combat, the input map, and death for Antrax. It does not implement combat.
 
-Controls stay Battlerite-style and gamepad-portable: WASD, mouse aim, LMB basic attack, and skills on RMB, Q, E, R, and F. The first kit is one basic attack. The first playable match has 3 characters. Health, basic-attack damage, speed, and skills are per character. This page does not invent health, damage, speed, skill effects, or character names. Friendly fire is off. Dead players stay dead until the round ends. One side fully eliminated ends the round. During match start, round end, intermission, and match end, players may not fight. Server authority stays with the C# server. Clients send intent.
+Controls stay Battlerite-style and gamepad-portable: WASD, mouse aim, LMB basic attack, and skills on RMB, Q, E, R, and F. The first kit is one basic attack. The first playable match has 3 characters. Health, basic-attack damage, speed, and skills are per character. This page does not invent health, damage, speed, skill effects, or character names. Friendly fire is off. Dead players stay dead until the round ends. One side fully eliminated ends the round. During match start, round end, intermission, and match end, players may move and change ready, and may not fight. Server authority stays with the C# server. Clients send intent.
 
 Before any later harness run of this slice, install a .NET 10 SDK. A `dotnet` runtime alone is not enough, because `global.json` requires SDK 10.0.100. Godot .NET is required to run the client.
 
@@ -60,7 +60,7 @@ This slice covers:
 - Friendly fire off
 - Dead players who stay dead until the round ends
 - One side fully eliminated ending the round
-- No fighting during match start, round end, intermission, and match end
+- During match start, round end, intermission, and match end, players may move and change ready, and may not fight
 - Server authority on the C# server, with clients sending intent
 - The existing one-client, two-player, six-client, and lobby harnesses remaining green
 
@@ -131,9 +131,9 @@ When a player chooses a character, and whether two players may choose the same c
 
 Players fight during a live round.
 
-During match start, round end, intermission, and match end, players may not fight.
+During match start, round end, intermission, and match end, players may move and change ready, and may not fight.
 
-A client may still send combat intent during those phases. The server does not apply a fight then. This page does not settle whether players may move or change ready during those phases. Those actions stay with [Match and round phases](match-and-round-phases.md).
+A client may still send combat intent during those phases. The server does not apply a fight then. Movement during those phases uses the WASD rule. This page does not invent a movement number. Speed stays per character and stays open. See [Isometric arena](isometric-arena.md) and [Match and round phases](match-and-round-phases.md).
 
 A late joiner who cannot play until the next round does not fight during the current live round. See [Match and round phases](match-and-round-phases.md).
 
@@ -187,7 +187,7 @@ The phase machine remains the match clock and the phase list. See [Match and rou
 
 That phase page records lobby, match start, round live, round end, intermission, match end, and return to lobby. A live round lasts 180 seconds. Protect wins if that timer expires before a successful plant is secured. A round also ends on the bomb objective or on full elimination. If the bomb is planted, the round continues until the 40-second secure finishes, protect defuses, or the planted side is fully eliminated. If round-end events happen together, objective wins, then elimination, then timer. Dead players stay dead until the round ends. The match is first to 3 round wins. After match end, players return to the lobby.
 
-A live round is the phase in which players may fight. During match start, round end, intermission, and match end, players may not fight.
+A live round is the phase in which players may fight. During match start, round end, intermission, and match end, players may move and change ready, and may not fight.
 
 Full elimination ends the round. The side that is not fully eliminated wins the round. How health reaches death stays open until character numbers are set.
 
@@ -249,11 +249,11 @@ The implementation step for this spec must prove all of the following with a hea
 8. Friendly fire is off.
 9. A dead player stays dead until the round ends.
 10. One side fully eliminated ends the round. The side that is not fully eliminated wins the round.
-11. During match start, round end, intermission, and match end, players may not fight.
+11. During match start, round end, intermission, and match end, players may move and change ready, and may not fight.
 12. Server authority stays with the C# server. Clients send intent.
 13. Conventional Commits stay enforced, and the harness docs describe the new check. The .NET 10 SDK prerequisite stays visible.
 
-A passing combat run that shows the first-kit basic attack, reserved skill inputs, per-character stats without invented numbers, friendly fire off, stay-dead until round end, team elimination, and no fighting outside a live round is the proof that this combat slice is done. Health, damage, speed, skill effects, and character names stay open.
+A passing combat run that shows the first-kit basic attack, reserved skill inputs, per-character stats without invented numbers, friendly fire off, stay-dead until round end, team elimination, movement and ready changes outside a live round, and no fighting outside a live round is the proof that this combat slice is done. Health, damage, speed, skill effects, and character names stay open.
 
 ## Open details
 
@@ -270,12 +270,11 @@ These are unstated. Do not treat them as settled rules in this slice:
 - Whether two players may choose the same character
 - Gamepad button names
 - New protocol message names for combat intent, health, death, and elimination
-- Whether players may move or change ready during match start, round end, intermission, or match end
 - Whether a side with no remaining connected playing players ends the round as full elimination
 - Pickup distance, throw controls, throw distance, and exact bomb-site positions, which stay open on [Round objective](round-objective.md)
 - Map size, spawn coordinates, camera angle or height, collision, and map art, which stay open on [Isometric arena](isometric-arena.md)
 
-Character names, health, basic-attack damage, speed, and skill effects are open on purpose. A later implementation must not invent those as settled rules. They do not change the Battlerite-style input map, the first kit of one basic attack, the 3 characters, per-character stats, friendly fire off, stay-dead until the round ends, full elimination ending the round, no fighting outside a live round, or server authority on this page.
+Character names, health, basic-attack damage, speed, and skill effects are open on purpose. A later implementation must not invent those as settled rules. They do not change the Battlerite-style input map, the first kit of one basic attack, the 3 characters, per-character stats, friendly fire off, stay-dead until the round ends, full elimination ending the round, movement and ready changes outside a live round, no fighting outside a live round, or server authority on this page.
 
 ## Related pages
 

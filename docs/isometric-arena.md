@@ -164,7 +164,7 @@ A live round is one contest on the shared map. Conquer plants a bomb to gather t
 
 During a live round, each playing player is on conquer or protect. Spawns follow the current role. After the side swap, spawns follow the new role, as this page records.
 
-During match start, round end, intermission, and match end, players may not fight. See [Combat, input, and death](combat-input-death.md). Whether players may move or change ready during those phases stays open on the phase page. This arena spec does not settle movement or ready during those phases.
+During match start, round end, intermission, and match end, players may move and change ready, and may not fight. See [Combat, input, and death](combat-input-death.md) and [Match and round phases](match-and-round-phases.md). Speed stays per character and stays open. This page does not invent a movement number.
 
 ## Late join
 
@@ -250,10 +250,9 @@ These are unstated. Do not treat them as settled rules in this slice:
 - Character names, health values, basic-attack damage values, and skill effects, which stay open on [Combat, input, and death](combat-input-death.md)
 - Gamepad button names
 - New protocol message names for movement, aim, skill inputs, and arena state
-- Whether players may move during match start, round end, intermission, or match end
 - Pickup distance, throw controls, throw distance, and exact bomb-site positions, which stay open on [Round objective](round-objective.md)
 
-Map size, spawn coordinates, per-character speed values, camera angle or height, collision, and map art are open on purpose. A later implementation must not invent those values as settled rules. They do not change the required isometric camera, the semi-fixed camera that follows the player's character and moves toward the mouse direction, the shared map, role spawns, WASD, mouse aim, the skill inputs, no fighting outside a live round, or server authority on this page. The camera limit is the character remaining visible on one edge. This page does not invent a numeric max distance. Exact bomb-site positions stay open and depend on map size.
+Map size, spawn coordinates, per-character speed values, camera angle or height, collision, and map art are open on purpose. A later implementation must not invent those values as settled rules. They do not change the required isometric camera, the semi-fixed camera that follows the player's character and moves toward the mouse direction, the shared map, role spawns, WASD, mouse aim, the skill inputs, movement and ready changes outside a live round, no fighting outside a live round, or server authority on this page. The camera limit is the character remaining visible on one edge. This page does not invent a numeric max distance. Exact bomb-site positions stay open and depend on map size.
 
 ## Related pages
 
