@@ -14,13 +14,13 @@ The lobby puts joined players on a 3v3 lobby, has the server assign conquer or p
 
 The phase machine takes over after that lobby start: match start, live rounds, round end, intermission, side swap, late join, match end, and return to lobby. See [Match and round phases](match-and-round-phases.md).
 
-The arena spec adds the shared map those live rounds use: the required isometric camera, the semi-fixed camera, role spawns, WASD movement, and mouse aim. See [Isometric arena](isometric-arena.md).
+The arena page records the shared map those live rounds use: the required isometric camera, the semi-fixed camera, role spawns, WASD movement, and mouse aim. See [Isometric arena](isometric-arena.md). That arena is implemented.
 
 This spec adds the combat, input, and death rules those live rounds use. Health numbers, basic-attack damage numbers, speed numbers, skill effects, and character names stay open. The bomb plant is specified in [Round objective](round-objective.md). Crystal claim is no longer the settled objective.
 
 ## Starting point on master
 
-Read this against the live lobby, the six-client session, the recorded match phases, the arena spec, and the round-objective spec. See [Architecture](architecture.md), [Harness](harness.md), [Session up to 3v3](session-up-to-3v3.md), [Lobby](lobby.md), [Match and round phases](match-and-round-phases.md), [Isometric arena](isometric-arena.md), and [Round objective](round-objective.md).
+Read this against the live lobby, the six-client session, the recorded match phases, the recorded arena, and the round-objective spec. See [Architecture](architecture.md), [Harness](harness.md), [Session up to 3v3](session-up-to-3v3.md), [Lobby](lobby.md), [Match and round phases](match-and-round-phases.md), [Isometric arena](isometric-arena.md), and [Round objective](round-objective.md).
 
 - Godot 4 C# client in `client/`
 - Dedicated C# server in `src/Antrax.Server/`

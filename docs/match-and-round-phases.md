@@ -16,7 +16,7 @@ Before any harness run of this slice, install a .NET 10 SDK. A `dotnet` runtime 
 
 The lobby puts joined players on a 3v3 lobby, has the server assign conquer or protect, and starts a match only when at least 2 connected players have even sides and every connected player has readied. See [Lobby](lobby.md).
 
-This slice adds the phase machine that takes over after that lobby start: match start, live rounds, round end, intermission, side swap, late join, match end, and return to lobby. Camera, movement, and role spawns are specified in [Isometric arena](isometric-arena.md). Each player's camera is semi-fixed: it follows that player's character, and it also moves toward the mouse direction, up to a maximum distance where the player's character is still visible on one edge of the camera. This is exactly how Battlerite does it. Combat, input, and death are specified in [Combat, input, and death](combat-input-death.md). Character names, health values, damage values, speed values, and skill effects stay open. The bomb plant is specified in [Round objective](round-objective.md). Crystal claim is no longer the settled objective.
+This slice adds the phase machine that takes over after that lobby start: match start, live rounds, round end, intermission, side swap, late join, match end, and return to lobby. Camera, movement, and role spawns are recorded in [Isometric arena](isometric-arena.md). Each player's camera is semi-fixed: it follows that player's character, and it also moves toward the mouse direction, up to a maximum distance where the player's character is still visible on one edge of the camera. This is exactly how Battlerite does it. Combat, input, and death are specified in [Combat, input, and death](combat-input-death.md). Character names, health values, damage values, speed values, and skill effects stay open. The bomb plant is specified in [Round objective](round-objective.md). Crystal claim is no longer the settled objective.
 
 ## Starting point
 
@@ -26,7 +26,7 @@ See [Architecture](architecture.md), [Harness](harness.md), [Session up to 3v3](
 - Dedicated C# server in `src/Antrax.Server/`
 - Shared C# protocol in `src/Antrax.Protocol/` (TCP newline JSON)
 - Default endpoint `127.0.0.1:17777`, overridable with `ANTRAX_HOST` and `ANTRAX_PORT`
-- Messages: `join`, `join_ack`, `ping`, `pong`, `session`, `session_state`, `ready`, `unready`, `lobby`, `lobby_state`, `phase`, `timer`, `sides`, `score`, `error`
+- Messages: `join`, `join_ack`, `ping`, `pong`, `session`, `session_state`, `ready`, `unready`, `lobby`, `lobby_state`, `phase`, `timer`, `sides`, `score`, `move`, `aim`, `arena`, `error`
 - `join_ack` returns a server-assigned `playerId`
 - One dedicated server process is one session of currently joined players
 - Six clients can stay connected at once and read the same session view
@@ -144,7 +144,7 @@ The live round lasts 180 seconds. The server owns that timer. The timer runs whi
 During a live round:
 
 - Each playing player is on conquer or protect for the current round.
-- Spawns follow the current role. After the side swap, spawns follow the new role. Exact spawn points stay open.
+- Spawns follow the current role. After the side swap, spawns follow the new role. Conquer spawns at x = -16. Protect spawns at x = 16. Each side has three slots at y = -4, 0, and 4. See [Isometric arena](isometric-arena.md).
 - The conquer team tries to plant a bomb to gather the crystals. The protect team tries to stop that plant.
 - A dead player stays dead until the round ends.
 - A player may not change ready.
@@ -215,7 +215,7 @@ A dead player stays dead until the round ends.
 
 Death does not remove that player from the match. The player remains on the assigned side. That player does not return to play during the same live round. That player does not fight while dead. See [Combat, input, and death](combat-input-death.md).
 
-When the round ends, the stay-dead rule for that round is over. At the next live round, players who are still in the match spawn for the current role. Exact spawn points stay open on [Isometric arena](isometric-arena.md). This page records that spawns follow the current role, including the new role after the swap.
+When the round ends, the stay-dead rule for that round is over. At the next live round, players who are still in the match spawn for the current role. Conquer spawns at x = -16. Protect spawns at x = 16. Each side has three slots at y = -4, 0, and 4. See [Isometric arena](isometric-arena.md). This page records that spawns follow the current role, including the new role after the swap.
 
 ## Disconnect after match start
 
@@ -355,9 +355,7 @@ These stay for later slices. This slice does not invent them:
 - Pickup distance, throw controls, throw distance, and exact bomb-site positions, which stay open on [Round objective](round-objective.md)
 - Character names, health values, basic-attack damage values, speed values, and skill effects, which stay open on [Combat, input, and death](combat-input-death.md)
 - Skills beyond the first basic attack, which stay open on [Combat, input, and death](combat-input-death.md)
-- Exact spawn points, which stay open on [Isometric arena](isometric-arena.md)
 - Final map art, which stays open on [Isometric arena](isometric-arena.md)
-- Movement, which belongs to the arena step
 - Bomb, combat, and elimination behavior, which later steps implement without changing the timer, the protect timer win, or the simultaneous round-end order
 
 Match start lasting 30 seconds, intermission lasting 30 seconds, movement and ready changes with no fighting during match start, round end, intermission, and match end, protocol names `phase`, `timer`, `sides`, and `score`, unique display names, player ids that are not reused, and idle timeout of 2 minutes are settled. Later specs must ask for the still-open details before implementation. They do not change the 180-second timer, the protect win if that timer expires before a successful plant is secured, the planted-round continuation, the simultaneous-event order, the seventh-join refusal, the smaller-side late join, the 2v1 roster after a 1v1 start plus one late join, post-start disconnect removal with no side reassignment, friendly fire off, or the phase list on this page. Crystal claim is no longer the settled objective.
