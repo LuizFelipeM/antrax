@@ -232,17 +232,12 @@ internal static class HarnessArenaClient
         await WriteRendezvousFileAsync(Path.Combine(rendezvous, $"{role}.live"), "ok", timeout.Token);
         await WaitForFileAsync(Path.Combine(rendezvous, "late-1.checked"), timeout.Token);
         await WaitUntilRoundLiveAsync(channel, 2, timeout.Token);
-        var arena = await RequestArenaAsync(channel, timeout.Token);
-        var late = arena.Players!.Single(player => player.Name == "harness-arena-late-1");
-        if (late.OnMap != true)
-        {
-            throw new InvalidOperationException("Late join was not on the map on the next round");
-        }
-
+        var late = await WaitUntilNamedPlayerOnMapAsync(channel, "harness-arena-late-1", timeout.Token);
         GD.Print($"CLIENT_LATE_NEXT_MAP playerId={late.PlayerId} x={late.X} y={late.Y}");
         await WriteRendezvousFileAsync(Path.Combine(rendezvous, $"{role}.done"), "ok", timeout.Token);
         await WaitForFileWithPingAsync(channel, Path.Combine(rendezvous, "late-hold-a.done"), timeout.Token);
         await WaitForFileWithPingAsync(channel, Path.Combine(rendezvous, "late-hold-b.done"), timeout.Token);
+        await WaitForFileWithPingAsync(channel, Path.Combine(rendezvous, "late-1.done"), timeout.Token);
     }
 
     private static async Task RunLateJoinAsync()
@@ -277,6 +272,7 @@ internal static class HarnessArenaClient
         GD.Print($"CLIENT_LATE_SPAWN playerId={playerId} x={spawned.X} y={spawned.Y}");
         await WriteRendezvousFileAsync(Path.Combine(rendezvous, "late-1.done"), "ok", timeout.Token);
         await WaitForFileWithPingAsync(channel, Path.Combine(rendezvous, "late-hold-a.done"), timeout.Token);
+        await WaitForFileWithPingAsync(channel, Path.Combine(rendezvous, "late-hold-b.done"), timeout.Token);
     }
 
     private static async Task RunSwapAsync(string role)
@@ -445,6 +441,32 @@ internal static class HarnessArenaClient
     private static int PeerId(ProtocolMessage sides, int playerId)
     {
         return sides.Players!.Single(player => player.PlayerId != playerId).PlayerId;
+    }
+
+    private static async Task<SessionPlayer> WaitUntilNamedPlayerOnMapAsync(
+        LineChannel channel,
+        string name,
+        CancellationToken cancellationToken)
+    {
+        var lastPing = DateTime.UtcNow;
+        while (true)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (DateTime.UtcNow - lastPing > TimeSpan.FromSeconds(15))
+            {
+                await PingAsync(channel, "wait-named-map", cancellationToken);
+                lastPing = DateTime.UtcNow;
+            }
+
+            var arena = await RequestArenaAsync(channel, cancellationToken);
+            var player = arena.Players!.FirstOrDefault(entry => entry.Name == name);
+            if (player?.OnMap == true)
+            {
+                return player;
+            }
+
+            await Task.Delay(50, cancellationToken);
+        }
     }
 
     private static async Task<ProtocolMessage> WaitUntilOnMapAsync(LineChannel channel, int playerId, CancellationToken cancellationToken)

@@ -239,7 +239,9 @@ if ! grep -q "CLIENT_LATE_WAIT_MAP" "$log_dir/client-arena-late-1.log"; then
   echo "Late join client played on the map during the current round" | tee -a "$log_dir/arena-check.log" >&2
   exit 1
 fi
-if ! grep -q "CLIENT_LATE_SPAWN" "$log_dir/client-arena-late-1.log" || ! grep -q "CLIENT_LATE_NEXT_MAP" "$log_dir/client-arena-late-hold-a.log"; then
+if ! grep -q "CLIENT_LATE_SPAWN" "$log_dir/client-arena-late-1.log" \
+  || ! grep -q "CLIENT_LATE_NEXT_MAP" "$log_dir/client-arena-late-hold-a.log" \
+  || ! grep -q "CLIENT_LATE_NEXT_MAP" "$log_dir/client-arena-late-hold-b.log"; then
   echo "Late join client did not spawn on the next round" | tee -a "$log_dir/arena-check.log" >&2
   exit 1
 fi
