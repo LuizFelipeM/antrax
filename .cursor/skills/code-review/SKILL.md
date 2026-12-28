@@ -44,7 +44,7 @@ If the diff includes implementation code, treat the task as an implementation ta
 
 A later docs-only commit does not turn an implementation pull request into a specification task while code is still in the diff against the base.
 
-CI in `.github/workflows/harness.yml` always runs analysis and every harness check. The skip rule applies only to the local code-review gates.
+CI in `.github/workflows/harness.yml` uses the same documentation classification from the changed files only, because a workflow run has no task prompt. It skips the harness when the pull request or push diff is documentation only, or documentation plus `scripts/docs/export-wiki.sh` as the only code change. It skips analysis only when the diff changes no code file. Any other code change runs static analysis and `./scripts/harness/run-all-checks.sh`. Conventional Commits still run. The local review skip still uses the task prompt and the diff.
 
 ## Gates
 

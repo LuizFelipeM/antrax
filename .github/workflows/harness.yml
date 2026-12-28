@@ -31,10 +31,28 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Classify changed files
+        id: classify
+        env:
+          ANTRAX_CI_EVENT: ${{ github.event_name }}
+          ANTRAX_CI_PR_BASE: ${{ github.event.pull_request.base.sha }}
+          ANTRAX_CI_PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          ANTRAX_CI_PUSH_BEFORE: ${{ github.event.before }}
+          ANTRAX_CI_SHA: ${{ github.sha }}
+        run: |
+          chmod +x scripts/ci/*.sh
+          ./scripts/ci/classify-diff.sh
       - name: Run static analysis
+        if: steps.classify.outputs.skip_analysis != 'true'
         run: |
           chmod +x scripts/analysis/*.sh scripts/harness/*.sh scripts/install-git-hooks.sh
           ./scripts/analysis/run-analysis.sh
+      - name: Skip static analysis
+        if: steps.classify.outputs.skip_analysis == 'true'
+        run: |
+          echo "skipped: specification diff, ${{ steps.classify.outputs.reason }}"
       - name: Upload analysis logs
         if: always()
         uses: actions/upload-artifact@v4
@@ -46,10 +64,28 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Classify changed files
+        id: classify
+        env:
+          ANTRAX_CI_EVENT: ${{ github.event_name }}
+          ANTRAX_CI_PR_BASE: ${{ github.event.pull_request.base.sha }}
+          ANTRAX_CI_PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          ANTRAX_CI_PUSH_BEFORE: ${{ github.event.before }}
+          ANTRAX_CI_SHA: ${{ github.sha }}
+        run: |
+          chmod +x scripts/ci/*.sh
+          ./scripts/ci/classify-diff.sh
       - name: Run every harness check once
+        if: steps.classify.outputs.skip_harness != 'true'
         run: |
           chmod +x scripts/harness/*.sh scripts/install-git-hooks.sh scripts/docs/*.sh
           ./scripts/harness/run-all-checks.sh
+      - name: Skip harness suite
+        if: steps.classify.outputs.skip_harness == 'true'
+        run: |
+          echo "skipped: specification diff, ${{ steps.classify.outputs.reason }}"
       - name: Upload harness logs
         if: always()
         uses: actions/upload-artifact@v4
