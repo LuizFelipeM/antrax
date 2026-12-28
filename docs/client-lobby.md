@@ -44,7 +44,7 @@ The windowed client always opens on the join screen. A packaged build also shows
 | --- | --- |
 | Fields | Display name, server address, port, and join code |
 | Prefill | `ANTRAX_CLIENT_NAME`, `ANTRAX_HOST`, `ANTRAX_PORT`, and `ANTRAX_JOIN_CODE` when set. Otherwise a random `player-` name, `127.0.0.1`, `17777`, and an empty join code |
-| Packaged default address | A packaged build may carry a playtest server address and port. The client uses them when `ANTRAX_HOST` and `ANTRAX_PORT` are unset |
+| Packaged default address | A packaged build may carry a playtest server address and port. Each of the two is used when its own `ANTRAX_HOST` or `ANTRAX_PORT` is unset |
 | Invalid launch port | The screen shows the invalid value and asks for a valid one |
 | Display name | Trim surrounding spaces and require 1 to 16 characters. The server still decides whether the name is free |
 | Server address | An IP address or a host name |
@@ -67,12 +67,12 @@ The online server requires a join code.
 | Server setting | `ANTRAX_JOIN_CODE`, read when the server starts |
 | Length | At least 8 characters after trimming. The server refuses to start with a shorter code. An empty or blank value counts as unset |
 | Network servers | A server bound to any address other than loopback refuses to start without a code |
-| Local servers | A server bound to loopback without a code accepts joins as before and ignores any `joinCode`. If a code is set, it is enforced |
+| Local servers | A server bound to loopback without a code accepts joins as before and ignores any `joinCode` on `join`. If a code is set, it is enforced |
 | Client request | The client sends the code in `joinCode` on `join`, and omits the field when the join code field is empty |
 | Comparison | Surrounding spaces are trimmed on both sides. The rest must match exactly, including case |
 | Order | The server checks the code before lobby capacity and the display name |
 | Refusal | A missing or wrong code gets `error` with `invalid join code`. The server then closes that connection |
-| Secrecy | The code is never logged, returned in a reply, committed to the repo, or put into a packaged build |
+| Secrecy | The code is never logged, returned in a reply, committed to the repo, or put into a packaged build. Headless checks generate a throwaway code at run time |
 
 A refused connection does not join. The client opens a new connection for each retry.
 
@@ -90,7 +90,7 @@ The lobby view appears whenever the server reports the lobby phase.
 | Empty slots | Not listed |
 | Leave | A Leave button closes the connection and returns to the join screen. Closing the window also leaves |
 | Refresh | The client sends `lobby` 4 times a second while in the lobby |
-| Other traffic | While in the lobby the client sends only `lobby`, `ready`, and `unready` |
+| Other traffic | While in the lobby the client sends only `lobby`, `ready`, and `unready`. Game input in the lobby view is ignored |
 | Layout | A plain centered panel that fits 640 by 360 and scales with the window |
 
 The status line describes what the lobby is waiting for:
@@ -112,7 +112,7 @@ The status line only describes the server's state. The server alone decides when
 | Key | Enter toggles the same way. One press sends one message, and holding Enter sends nothing more |
 | Input action | `lobby_ready`, bound to Enter |
 | Message | `ready` or `unready`, chosen from the last state the server reported |
-| While waiting | The button is disabled until the reply arrives. The view then shows what the server returns |
+| While waiting | The button is disabled and Enter is ignored until the reply arrives. The view then shows what the server returns |
 | Focus | Clicking the button does not leave it focused, so the next Enter press toggles once |
 | After joining | The Enter press that submitted the join screen does not also ready the player |
 | Refused change | The client sends `lobby` again and shows the server's state |
@@ -142,7 +142,7 @@ After a failure the client closes the connection, clears the previous match from
 
 | Event | What the client does |
 | --- | --- |
-| `lobby_state` reports `started` | Hides the lobby view and starts the arena loop |
+| `lobby_state` reports `started` | Hides the lobby view, clears queued input, and starts the arena loop |
 | A late join | The first `lobby_state` reports `started`, so the client goes straight to the arena |
 | The arena state reports `lobby` | Stops the arena loop, clears queued input and leftover bodies, sends `lobby`, and shows the lobby view |
 | Return to lobby | Players stay connected with the same name and `playerId`. Everyone shows "Not ready" |
@@ -179,7 +179,7 @@ The implementation will put the lobby logic in one class that both the windowed 
 7. A full lobby, a taken name, an unreachable server, and a lost connection each return to the join screen with the right message.
 8. A retry after a failure joins again.
 
-The check will be chained into `./scripts/harness/run-all-checks.sh`. The existing checks keep passing because their servers listen on loopback without a join code. See [Harness](harness.md).
+The check will be chained into `./scripts/harness/run-all-checks.sh`. The existing checks keep passing because their servers listen on loopback without a join code. Those checks will clear any inherited `ANTRAX_JOIN_CODE`. See [Harness](harness.md).
 
 ## Open details
 
