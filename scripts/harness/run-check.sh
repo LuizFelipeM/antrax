@@ -3,6 +3,8 @@
 # Exits 0 only when the client connects, receives join_ack, and completes ping/pong.
 set -euo pipefail
 
+unset ANTRAX_JOIN_CODE
+
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 log_dir="${ANTRAX_LOG_DIR:-$root/logs/harness}"
 mkdir -p "$log_dir"

@@ -1,0 +1,474 @@
+using System.Globalization;
+using System.Net.Sockets;
+using Antrax.Protocol;
+
+namespace Antrax.Client;
+
+internal enum ClientScreen
+{
+    Join,
+    Connecting,
+    Lobby,
+    Arena,
+}
+
+internal enum JoinField
+{
+    Name,
+    Host,
+    Port,
+    JoinCode,
+}
+
+internal sealed class LobbyRow
+{
+    public required int PlayerId { get; init; }
+
+    public required string Name { get; init; }
+
+    public required bool Ready { get; init; }
+
+    public required bool Self { get; init; }
+
+    public string Text =>
+        $"{Name} {(Ready ? "Ready" : "Not ready")}{(Self ? " (you)" : "")}";
+}
+
+internal sealed class LobbyView
+{
+    public required string Title { get; init; }
+
+    public required string Status { get; init; }
+
+    public required IReadOnlyList<LobbyRow> Rows { get; init; }
+
+    public required bool LocalReady { get; init; }
+
+    public string ReadyButtonText => LocalReady ? "Unready" : "Ready";
+}
+
+/// <summary>
+/// Join-screen, lobby, ready, and retry logic shared by the windowed client
+/// and the headless client-lobby check.
+/// </summary>
+internal sealed class ClientLobbySession : IDisposable
+{
+    public const int RequestTimeoutSeconds = 5;
+    public const int NameMinLength = 1;
+    public const int NameMaxLength = 16;
+    public const int LobbyRefreshMilliseconds = 250;
+
+    private readonly SemaphoreSlim _io = new(1, 1);
+    private LineChannel? _channel;
+    private bool _disposed;
+    private bool _readyPending;
+    private List<SessionPlayer> _players = [];
+
+    public ClientScreen Screen { get; private set; } = ClientScreen.Join;
+
+    public string Name { get; set; } = "";
+
+    public string Host { get; set; } = ProtocolDefaults.Host;
+
+    public string PortText { get; set; } = ProtocolDefaults.Port.ToString(CultureInfo.InvariantCulture);
+
+    public string JoinCode { get; set; } = "";
+
+    public string? FailureMessage { get; private set; }
+
+    public JoinField? FocusField { get; private set; }
+
+    public string? InvalidLaunchPort { get; private set; }
+
+    public int PlayerId { get; private set; }
+
+    public LobbyView? Lobby { get; private set; }
+
+    public bool ReadyPending => _readyPending;
+
+    public bool FieldsLocked => Screen == ClientScreen.Connecting;
+
+    public string JoinButtonText => Screen == ClientScreen.Connecting ? "Connecting..." : "Join";
+
+    public LineChannel? Channel => _channel;
+
+    public static ClientLobbySession FromLaunchSettings()
+    {
+        var session = new ClientLobbySession();
+        var name = Environment.GetEnvironmentVariable("ANTRAX_CLIENT_NAME");
+        session.Name = string.IsNullOrWhiteSpace(name) ? RandomName() : name;
+        session.Host = Environment.GetEnvironmentVariable("ANTRAX_HOST") ?? ProtocolDefaults.Host;
+        var port = Environment.GetEnvironmentVariable("ANTRAX_PORT");
+        if (string.IsNullOrWhiteSpace(port))
+        {
+            session.PortText = ProtocolDefaults.Port.ToString(CultureInfo.InvariantCulture);
+        }
+        else if (TryParsePort(port, out _))
+        {
+            session.PortText = port.Trim();
+        }
+        else
+        {
+            session.PortText = port;
+            session.InvalidLaunchPort = port;
+            session.FailureMessage = $"Enter a valid port from 1 to 65535. Launch value: {port}";
+            session.FocusField = JoinField.Port;
+        }
+
+        var joinCode = Environment.GetEnvironmentVariable("ANTRAX_JOIN_CODE");
+        session.JoinCode = string.IsNullOrWhiteSpace(joinCode) ? "" : joinCode.Trim();
+        return session;
+    }
+
+    public bool TryValidate(out string reason)
+    {
+        var name = Name.Trim();
+        if (name.Length is < NameMinLength or > NameMaxLength)
+        {
+            reason = "Display name must be 1 to 16 characters";
+            FocusField = JoinField.Name;
+            return false;
+        }
+
+        if (string.IsNullOrWhiteSpace(Host))
+        {
+            reason = "Server address must be an IP address or a host name";
+            FocusField = JoinField.Host;
+            return false;
+        }
+
+        if (!TryParsePort(PortText, out _))
+        {
+            reason = InvalidLaunchPort is null
+                ? "Port must be a whole number from 1 to 65535"
+                : $"Enter a valid port from 1 to 65535. Launch value: {InvalidLaunchPort}";
+            FocusField = JoinField.Port;
+            return false;
+        }
+
+        reason = "";
+        return true;
+    }
+
+    public async Task JoinAsync()
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        FailureMessage = null;
+        FocusField = null;
+        if (!TryValidate(out var reason))
+        {
+            FailureMessage = reason;
+            Screen = ClientScreen.Join;
+            return;
+        }
+
+        var host = Host.Trim();
+        if (!TryParsePort(PortText, out var port))
+        {
+            Screen = ClientScreen.Join;
+            FailureMessage = "Port must be a whole number from 1 to 65535";
+            FocusField = JoinField.Port;
+            return;
+        }
+        var name = Name.Trim();
+        var joinCode = JoinCode.Trim();
+        Name = name;
+        Host = host;
+        PortText = port.ToString(CultureInfo.InvariantCulture);
+        JoinCode = joinCode;
+        InvalidLaunchPort = null;
+        Screen = ClientScreen.Connecting;
+        await _io.WaitAsync();
+        try
+        {
+            CloseChannel();
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(RequestTimeoutSeconds));
+            _channel = await LineChannel.ConnectAsync(host, port, timeout.Token);
+            var join = new ProtocolMessage
+            {
+                Type = MessageTypes.Join,
+                Name = name,
+            };
+            if (joinCode.Length > 0)
+            {
+                join.JoinCode = joinCode;
+            }
+
+            await _channel.SendAsync(join, timeout.Token);
+            var reply = await _channel.ReceiveAsync(timeout.Token);
+            if (reply.Type == MessageTypes.Error)
+            {
+                FailJoin(reply.Error, host, port);
+                return;
+            }
+
+            if (reply.Type != MessageTypes.JoinAck || reply.Ok != true || reply.PlayerId is null)
+            {
+                FailJoin(reply.Error, host, port);
+                return;
+            }
+
+            PlayerId = reply.PlayerId.Value;
+            Screen = ClientScreen.Lobby;
+        }
+        catch (Exception)
+        {
+            FailUnreachable(host, port);
+            return;
+        }
+        finally
+        {
+            _io.Release();
+        }
+
+        await RefreshLobbyAsync();
+    }
+
+    public async Task RefreshLobbyAsync()
+    {
+        if (_channel is null || Screen is ClientScreen.Join or ClientScreen.Connecting)
+        {
+            return;
+        }
+
+        try
+        {
+            var lobby = await RequestAsync(new ProtocolMessage { Type = MessageTypes.Lobby });
+            ApplyLobbyState(lobby);
+        }
+        catch (Exception)
+        {
+            FailLost();
+        }
+    }
+
+    public async Task ToggleReadyAsync()
+    {
+        if (Screen != ClientScreen.Lobby || _readyPending || Lobby is null || _channel is null)
+        {
+            return;
+        }
+
+        _readyPending = true;
+        try
+        {
+            var type = Lobby.LocalReady ? MessageTypes.Unready : MessageTypes.Ready;
+            var reply = await RequestAsync(new ProtocolMessage { Type = type });
+            if (reply.Type == MessageTypes.Error)
+            {
+                reply = await RequestAsync(new ProtocolMessage { Type = MessageTypes.Lobby });
+            }
+
+            ApplyLobbyState(reply);
+        }
+        catch (Exception)
+        {
+            FailLost();
+        }
+        finally
+        {
+            _readyPending = false;
+        }
+    }
+
+    public async Task<ProtocolMessage> RequestAsync(ProtocolMessage message)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        await _io.WaitAsync();
+        try
+        {
+            if (_channel is null)
+            {
+                throw new IOException("Connection closed before a protocol message arrived.");
+            }
+
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(RequestTimeoutSeconds));
+            await _channel.SendAsync(message, timeout.Token);
+            return await _channel.ReceiveAsync(timeout.Token);
+        }
+        finally
+        {
+            _io.Release();
+        }
+    }
+
+    public void NoteArena(ProtocolMessage message)
+    {
+        if (Screen != ClientScreen.Arena)
+        {
+            return;
+        }
+
+        if (message.Type == MessageTypes.Arena && message.Phase == MatchPhases.Lobby)
+        {
+            Screen = ClientScreen.Lobby;
+        }
+    }
+
+    public void Leave()
+    {
+        CloseChannel();
+        ClearMatch();
+        Screen = ClientScreen.Join;
+        FailureMessage = null;
+        FocusField = null;
+        _readyPending = false;
+    }
+
+    public void FailLost()
+    {
+        CloseChannel();
+        ClearMatch();
+        Screen = ClientScreen.Join;
+        FailureMessage = "Connection to the server was lost";
+        FocusField = null;
+        _readyPending = false;
+    }
+
+    public void Dispose()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        _disposed = true;
+        CloseChannel();
+        _io.Dispose();
+    }
+
+    public static string StatusFor(IReadOnlyList<SessionPlayer> players)
+    {
+        var count = players.Count;
+        if (count == 1)
+        {
+            return "Waiting for another player";
+        }
+
+        if (count is 3 or 5)
+        {
+            return "Need one more player for even teams";
+        }
+
+        if (count is 2 or 4 or 6)
+        {
+            var waiting = players.Count(player => player.Ready != true);
+            if (waiting == 1)
+            {
+                return "Waiting for 1 player to ready up";
+            }
+
+            if (waiting > 1)
+            {
+                return $"Waiting for {waiting} players to ready up";
+            }
+        }
+
+        return "";
+    }
+
+    private void ApplyLobbyState(ProtocolMessage message)
+    {
+        if (message.Type == MessageTypes.Error)
+        {
+            return;
+        }
+
+        if (message.Type != MessageTypes.LobbyState || message.Players is null)
+        {
+            throw new InvalidDataException($"Expected lobby_state, got type={message.Type}");
+        }
+
+        _players = [.. message.Players.OrderBy(player => player.PlayerId)];
+        if (message.Phase == LobbyPhases.Started)
+        {
+            Lobby = null;
+            Screen = ClientScreen.Arena;
+            return;
+        }
+
+        var self = _players.FirstOrDefault(player => player.PlayerId == PlayerId);
+        Lobby = new LobbyView
+        {
+            Title = $"Lobby {_players.Count} / {ProtocolDefaults.FullRosterSize}",
+            Status = StatusFor(_players),
+            LocalReady = self?.Ready == true,
+            Rows = [.. _players.Select(player => new LobbyRow
+            {
+                PlayerId = player.PlayerId,
+                Name = player.Name ?? "",
+                Ready = player.Ready == true,
+                Self = player.PlayerId == PlayerId,
+            })],
+        };
+        Screen = ClientScreen.Lobby;
+    }
+
+    private void FailJoin(string? error, string host, int port)
+    {
+        CloseChannel();
+        ClearMatch();
+        Screen = ClientScreen.Join;
+        if (string.Equals(error, "invalid join code", StringComparison.Ordinal))
+        {
+            FailureMessage = "Wrong or missing join code";
+            FocusField = JoinField.JoinCode;
+            return;
+        }
+
+        if (string.Equals(error, "lobby is full", StringComparison.Ordinal))
+        {
+            FailureMessage = "The lobby is full (6 players)";
+            return;
+        }
+
+        if (string.Equals(error, "name already in use", StringComparison.Ordinal))
+        {
+            FailureMessage = "That name is already in use";
+            FocusField = JoinField.Name;
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(error))
+        {
+            FailUnreachable(host, port);
+            return;
+        }
+
+        FailureMessage = $"Could not join: {error}";
+    }
+
+    private void FailUnreachable(string host, int port)
+    {
+        CloseChannel();
+        ClearMatch();
+        Screen = ClientScreen.Join;
+        FailureMessage = $"Could not reach the server at {host}:{port}";
+        FocusField = null;
+        _readyPending = false;
+    }
+
+    private void ClearMatch()
+    {
+        PlayerId = 0;
+        Lobby = null;
+        _players = [];
+    }
+
+    private void CloseChannel()
+    {
+        _channel?.Dispose();
+        _channel = null;
+    }
+
+    private static bool TryParsePort(string? raw, out int port)
+    {
+        return int.TryParse(raw?.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out port)
+            && port is >= 1 and <= 65535;
+    }
+
+    private static string RandomName()
+    {
+        return $"player-{Guid.NewGuid():N}"[..16];
+    }
+}

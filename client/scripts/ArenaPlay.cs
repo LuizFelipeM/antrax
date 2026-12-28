@@ -4,14 +4,15 @@ using Godot;
 namespace Antrax.Client;
 
 /// <summary>
-/// Windowed play client for the shared isometric arena.
+/// Windowed play client. Opens on the join screen, waits in the lobby,
+/// and runs the existing arena loop after a match starts.
 /// Headless harness modes stay on the existing check path.
 /// </summary>
 public partial class ArenaPlay : Node3D
 {
     private readonly Dictionary<int, MeshInstance3D> _bodies = [];
     private Camera3D? _camera;
-    private LineChannel? _channel;
+    private ClientLobbySession? _session;
     private int _playerId;
     private Vector3 _character = Vector3.Zero;
     private bool _running;
@@ -25,16 +26,36 @@ public partial class ArenaPlay : Node3D
     private BombView? _bombView;
     private ProtocolMessage? _bomb;
     private bool _throwQueued;
+    private bool _readyArmed = true;
+    private CanvasLayer? _overlay;
+    private VBoxContainer? _joinPanel;
+    private VBoxContainer? _lobbyPanel;
+    private LineEdit? _nameField;
+    private LineEdit? _hostField;
+    private LineEdit? _portField;
+    private LineEdit? _joinCodeField;
+    private Button? _joinButton;
+    private Label? _joinError;
+    private Label? _lobbyTitle;
+    private Label? _lobbyStatus;
+    private VBoxContainer? _lobbyRows;
+    private Button? _readyButton;
+    private Button? _leaveButton;
+    private ClientScreen? _shownScreen;
+    private string? _shownFailure;
 
     public override void _Ready()
     {
         BuildWorld();
+        BuildOverlay();
+        _session = ClientLobbySession.FromLaunchSettings();
+        ShowJoinScreen();
         _ = RunAsync();
     }
 
     public override void _Process(double delta)
     {
-        if (_camera is null)
+        if (_session?.Screen != ClientScreen.Arena || _camera is null)
         {
             return;
         }
@@ -46,6 +67,19 @@ public partial class ArenaPlay : Node3D
 
     public override void _UnhandledInput(InputEvent @event)
     {
+        if (_session?.Screen != ClientScreen.Arena)
+        {
+            if (_session?.Screen == ClientScreen.Lobby
+                && _readyArmed
+                && @event.IsActionPressed("lobby_ready")
+                && !@event.IsEcho())
+            {
+                _ = ToggleReadyAsync();
+            }
+
+            return;
+        }
+
         if (@event.IsActionPressed("basic_attack"))
         {
             _attackQueued = true;
@@ -77,82 +111,103 @@ public partial class ArenaPlay : Node3D
     public override void _ExitTree()
     {
         _running = false;
-        _channel?.Dispose();
+        _session?.Dispose();
     }
 
     private async Task RunAsync()
     {
         _running = true;
-        var host = System.Environment.GetEnvironmentVariable("ANTRAX_HOST") ?? ProtocolDefaults.Host;
-        var port = ReadPort();
-        var name = System.Environment.GetEnvironmentVariable("ANTRAX_CLIENT_NAME");
-        if (string.IsNullOrWhiteSpace(name))
+        var nextLobbyRefresh = DateTime.UtcNow;
+        while (_running && _session is not null)
         {
-            name = $"player-{Guid.NewGuid():N}"[..16];
-        }
-
-        try
-        {
-            using var timeout = new CancellationTokenSource();
-            _channel = await LineChannel.ConnectAsync(host, port, timeout.Token);
-            await _channel.SendAsync(new ProtocolMessage { Type = MessageTypes.Join, Name = name }, timeout.Token);
-            var joinAck = await _channel.ReceiveAsync(timeout.Token);
-            if (joinAck.Type != MessageTypes.JoinAck || joinAck.PlayerId is null)
+            try
             {
-                SetStatus($"Join failed: {joinAck.Error}");
-                return;
-            }
-
-            _playerId = joinAck.PlayerId.Value;
-            SetStatus($"Joined playerId={_playerId}. Ready with Enter. WASD move. Mouse aim.");
-            while (_running && _channel is not null)
-            {
-                if (Input.IsKeyPressed(Key.Enter))
+                if (_session.Screen == ClientScreen.Lobby)
                 {
-                    await _channel.SendAsync(new ProtocolMessage { Type = MessageTypes.Ready }, timeout.Token);
-                    await _channel.ReceiveAsync(timeout.Token);
+                    if (!Input.IsActionPressed("lobby_ready"))
+                    {
+                        _readyArmed = true;
+                    }
+
+                    if (DateTime.UtcNow >= nextLobbyRefresh)
+                    {
+                        await _session.RefreshLobbyAsync();
+                        nextLobbyRefresh = DateTime.UtcNow.AddMilliseconds(ClientLobbySession.LobbyRefreshMilliseconds);
+                        SyncOverlay();
+                    }
                 }
-
-                var w = Input.IsPhysicalKeyPressed(Key.W);
-                var a = Input.IsPhysicalKeyPressed(Key.A);
-                var s = Input.IsPhysicalKeyPressed(Key.S);
-                var d = Input.IsPhysicalKeyPressed(Key.D);
-                await _channel.SendAsync(
-                    new ProtocolMessage { Type = MessageTypes.Move, W = w, A = a, S = s, D = d },
-                    timeout.Token);
-                var moveReply = await _channel.ReceiveAsync(timeout.Token);
-                ApplyArena(moveReply);
-
-                var mouseWorld = ProjectMouseToGround(GetViewport().GetMousePosition());
-                await _channel.SendAsync(
-                    new ProtocolMessage { Type = MessageTypes.Aim, AimX = mouseWorld.X, AimY = mouseWorld.Z },
-                    timeout.Token);
-                var aimReply = await _channel.ReceiveAsync(timeout.Token);
-                ApplyArena(aimReply);
-
-                await _channel.SendAsync(new ProtocolMessage { Type = MessageTypes.Arena }, timeout.Token);
-                var arena = await _channel.ReceiveAsync(timeout.Token);
-                ApplyArena(arena);
-                await SendCombatInputAsync(_channel, mouseWorld, timeout.Token);
-                await SendBombInputAsync(_channel, timeout.Token);
-                await Task.Delay(20);
+                else if (_session.Screen == ClientScreen.Arena)
+                {
+                    _playerId = _session.PlayerId;
+                    await RunArenaTickAsync();
+                    SyncOverlay();
+                }
+                else
+                {
+                    SyncOverlay();
+                }
             }
-        }
-        catch (Exception ex)
-        {
-            SetStatus(ex.Message);
+            catch (Exception)
+            {
+                _session.FailLost();
+                ClearArenaBodies();
+                ShowJoinScreen();
+            }
+
+            await Task.Delay(20);
         }
     }
 
-    private async Task SendCombatInputAsync(LineChannel channel, Vector3 aim, CancellationToken cancellationToken)
+    private async Task RunArenaTickAsync()
     {
+        if (_session?.Channel is null)
+        {
+            _session?.FailLost();
+            return;
+        }
+
+        var w = Input.IsPhysicalKeyPressed(Key.W);
+        var a = Input.IsPhysicalKeyPressed(Key.A);
+        var s = Input.IsPhysicalKeyPressed(Key.S);
+        var d = Input.IsPhysicalKeyPressed(Key.D);
+        var moveReply = await _session.RequestAsync(
+            new ProtocolMessage { Type = MessageTypes.Move, W = w, A = a, S = s, D = d });
+        ApplyArena(moveReply);
+
+        var mouseWorld = ProjectMouseToGround(GetViewport().GetMousePosition());
+        var aimReply = await _session.RequestAsync(
+            new ProtocolMessage { Type = MessageTypes.Aim, AimX = mouseWorld.X, AimY = mouseWorld.Z });
+        ApplyArena(aimReply);
+
+        var arena = await _session.RequestAsync(new ProtocolMessage { Type = MessageTypes.Arena });
+        ApplyArena(arena);
+        _session.NoteArena(arena);
+        if (_session.Screen != ClientScreen.Arena)
+        {
+            ClearArenaBodies();
+            ClearQueuedInput();
+            await _session.RefreshLobbyAsync();
+            return;
+        }
+
+        await SendCombatInputAsync(mouseWorld);
+        await SendBombInputAsync();
+    }
+
+    private async Task SendCombatInputAsync(Vector3 aim)
+    {
+        if (_session is null)
+        {
+            return;
+        }
+
         var self = _state?.Players?.FirstOrDefault(player => player.PlayerId == _playerId);
         if (_pickQueued is { } pick)
         {
             _pickQueued = null;
             if (_state?.Phase == MatchPhases.MatchStart && self is { Character: null })
             {
-                await SendCombatAsync(channel, new ProtocolMessage { Type = MessageTypes.Character, Character = pick }, cancellationToken);
+                await SendCombatAsync(new ProtocolMessage { Type = MessageTypes.Character, Character = pick });
             }
         }
 
@@ -161,19 +216,22 @@ public partial class ArenaPlay : Node3D
         if (wantsAttack && _state?.Phase == MatchPhases.RoundLive && self is { Alive: true, Cooldown: <= 0 })
         {
             await SendCombatAsync(
-                channel,
-                new ProtocolMessage { Type = MessageTypes.Attack, AimX = aim.X, AimY = aim.Z },
-                cancellationToken);
+                new ProtocolMessage { Type = MessageTypes.Attack, AimX = aim.X, AimY = aim.Z });
         }
 
         while (_skillsQueued.TryDequeue(out var slot))
         {
-            await SendCombatAsync(channel, new ProtocolMessage { Type = MessageTypes.Skill, Slot = slot }, cancellationToken);
+            await SendCombatAsync(new ProtocolMessage { Type = MessageTypes.Skill, Slot = slot });
         }
     }
 
-    private async Task SendBombInputAsync(LineChannel channel, CancellationToken cancellationToken)
+    private async Task SendBombInputAsync()
     {
+        if (_session is null)
+        {
+            return;
+        }
+
         var self = _state?.Players?.FirstOrDefault(player => player.PlayerId == _playerId);
         var messages = _bombInput.Next(
             Input.IsActionPressed(BombInput.UseAction),
@@ -185,12 +243,10 @@ public partial class ArenaPlay : Node3D
         _throwQueued = false;
         foreach (var message in messages)
         {
-            await channel.SendAsync(message, cancellationToken);
-            ApplyBomb(await channel.ReceiveAsync(cancellationToken));
+            ApplyBomb(await _session.RequestAsync(message));
         }
 
-        await channel.SendAsync(new ProtocolMessage { Type = MessageTypes.Bomb }, cancellationToken);
-        ApplyBomb(await channel.ReceiveAsync(cancellationToken));
+        ApplyBomb(await _session.RequestAsync(new ProtocolMessage { Type = MessageTypes.Bomb }));
     }
 
     private void ApplyBomb(ProtocolMessage message)
@@ -204,10 +260,14 @@ public partial class ArenaPlay : Node3D
         _bombView?.Apply(message, _playerId);
     }
 
-    private async Task SendCombatAsync(LineChannel channel, ProtocolMessage message, CancellationToken cancellationToken)
+    private async Task SendCombatAsync(ProtocolMessage message)
     {
-        await channel.SendAsync(message, cancellationToken);
-        ApplyArena(await channel.ReceiveAsync(cancellationToken));
+        if (_session is null)
+        {
+            return;
+        }
+
+        ApplyArena(await _session.RequestAsync(message));
     }
 
     private void ApplyArena(ProtocolMessage message)
@@ -256,6 +316,7 @@ public partial class ArenaPlay : Node3D
                     ? new Color(0.45f, 0.45f, 0.45f)
                     : player.PlayerId == _playerId ? new Color(0.25f, 0.55f, 0.9f) : new Color(0.85f, 0.35f, 0.28f);
             }
+
             if (player.PlayerId == _playerId)
             {
                 _character = ArenaCamera.WorldFromMap(player.X.Value, player.Y.Value);
@@ -321,6 +382,352 @@ public partial class ArenaPlay : Node3D
         AddChild(_bombView);
     }
 
+    private void BuildOverlay()
+    {
+        _overlay = new CanvasLayer();
+        AddChild(_overlay);
+
+        var root = new ColorRect
+        {
+            Color = new Color(0.08f, 0.09f, 0.1f, 0.94f),
+            AnchorRight = 1,
+            AnchorBottom = 1,
+        };
+        _overlay.AddChild(root);
+
+        var center = new CenterContainer
+        {
+            AnchorRight = 1,
+            AnchorBottom = 1,
+        };
+        root.AddChild(center);
+
+        var stack = new VBoxContainer
+        {
+            Alignment = BoxContainer.AlignmentMode.Center,
+        };
+        center.AddChild(stack);
+
+        var resultSpace = new Control
+        {
+            CustomMinimumSize = new Vector2(0, 24),
+        };
+        stack.AddChild(resultSpace);
+
+        _joinPanel = BuildJoinPanel();
+        stack.AddChild(_joinPanel);
+        _lobbyPanel = BuildLobbyPanel();
+        stack.AddChild(_lobbyPanel);
+    }
+
+    private VBoxContainer BuildJoinPanel()
+    {
+        var panel = new VBoxContainer
+        {
+            CustomMinimumSize = new Vector2(280, 0),
+        };
+        panel.AddChild(new Label { Text = "Join" });
+        _nameField = AddField(panel, "Display name", secret: false);
+        _hostField = AddField(panel, "Server address", secret: false);
+        _portField = AddField(panel, "Port", secret: false);
+        _joinCodeField = AddField(panel, "Join code", secret: true);
+        _joinButton = new Button { Text = "Join" };
+        _joinButton.Pressed += () => _ = SubmitJoinAsync();
+        panel.AddChild(_joinButton);
+        _joinError = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart };
+        panel.AddChild(_joinError);
+        return panel;
+    }
+
+    private LineEdit AddField(VBoxContainer panel, string label, bool secret)
+    {
+        panel.AddChild(new Label { Text = label });
+        var field = new LineEdit
+        {
+            Secret = secret,
+        };
+        field.TextSubmitted += _text => { _ = SubmitJoinAsync(); };
+        panel.AddChild(field);
+        return field;
+    }
+
+    private VBoxContainer BuildLobbyPanel()
+    {
+        var panel = new VBoxContainer
+        {
+            CustomMinimumSize = new Vector2(280, 0),
+        };
+        _lobbyTitle = new Label { Text = "Lobby" };
+        panel.AddChild(_lobbyTitle);
+        _lobbyRows = new VBoxContainer();
+        panel.AddChild(_lobbyRows);
+        _lobbyStatus = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart };
+        panel.AddChild(_lobbyStatus);
+        _readyButton = new Button
+        {
+            Text = "Ready",
+            FocusMode = Control.FocusModeEnum.None,
+        };
+        _readyButton.Pressed += () => _ = ToggleReadyAsync();
+        panel.AddChild(_readyButton);
+        _leaveButton = new Button { Text = "Leave" };
+        _leaveButton.Pressed += LeaveLobby;
+        panel.AddChild(_leaveButton);
+        panel.Visible = false;
+        return panel;
+    }
+
+    private async Task SubmitJoinAsync()
+    {
+        if (_session is null || _session.Screen is ClientScreen.Connecting or ClientScreen.Lobby or ClientScreen.Arena)
+        {
+            return;
+        }
+
+        ReadJoinFields();
+        _readyArmed = false;
+        SyncOverlay();
+        await _session.JoinAsync();
+        if (_session.Screen == ClientScreen.Arena)
+        {
+            _playerId = _session.PlayerId;
+            ClearQueuedInput();
+        }
+
+        SyncOverlay();
+        FocusJoinField();
+    }
+
+    private async Task ToggleReadyAsync()
+    {
+        if (_session is null || _session.Screen != ClientScreen.Lobby || !_readyArmed)
+        {
+            return;
+        }
+
+        _readyArmed = false;
+        await _session.ToggleReadyAsync();
+        if (_session.Screen == ClientScreen.Arena)
+        {
+            _playerId = _session.PlayerId;
+            ClearQueuedInput();
+        }
+
+        SyncOverlay();
+        GetViewport().GuiReleaseFocus();
+    }
+
+    private void LeaveLobby()
+    {
+        _session?.Leave();
+        ClearArenaBodies();
+        ClearQueuedInput();
+        ShowJoinScreen();
+    }
+
+    private void ReadJoinFields()
+    {
+        if (_session is null)
+        {
+            return;
+        }
+
+        _session.Name = _nameField?.Text ?? "";
+        _session.Host = _hostField?.Text ?? "";
+        _session.PortText = _portField?.Text ?? "";
+        _session.JoinCode = _joinCodeField?.Text ?? "";
+    }
+
+    private void ShowJoinScreen()
+    {
+        SyncOverlay();
+        FocusJoinField();
+    }
+
+    private void SyncOverlay()
+    {
+        if (_session is null || _overlay is null)
+        {
+            return;
+        }
+
+        var onJoin = _session.Screen is ClientScreen.Join or ClientScreen.Connecting;
+        var onLobby = _session.Screen == ClientScreen.Lobby;
+        _overlay.Visible = onJoin || onLobby;
+        if (_joinPanel is not null)
+        {
+            _joinPanel.Visible = onJoin;
+        }
+
+        if (_lobbyPanel is not null)
+        {
+            _lobbyPanel.Visible = onLobby;
+        }
+
+        if (_status is not null)
+        {
+            _status.Visible = _session.Screen == ClientScreen.Arena;
+        }
+
+        var rewriteJoin = onJoin && (_shownScreen != _session.Screen || _shownFailure != _session.FailureMessage);
+        _shownScreen = _session.Screen;
+        _shownFailure = _session.FailureMessage;
+        if (rewriteJoin)
+        {
+            WriteJoinFields();
+        }
+        else if (onJoin)
+        {
+            LockJoinFields(_session.FieldsLocked);
+        }
+
+        if (onLobby)
+        {
+            WriteLobby();
+        }
+    }
+
+    private void WriteJoinFields()
+    {
+        if (_session is null)
+        {
+            return;
+        }
+
+        SetField(_nameField, _session.Name, !_session.FieldsLocked);
+        SetField(_hostField, _session.Host, !_session.FieldsLocked);
+        SetField(_portField, _session.PortText, !_session.FieldsLocked);
+        SetField(_joinCodeField, _session.JoinCode, !_session.FieldsLocked);
+        LockJoinFields(_session.FieldsLocked);
+        if (_joinError is not null)
+        {
+            _joinError.Text = _session.FailureMessage ?? "";
+        }
+    }
+
+    private void LockJoinFields(bool locked)
+    {
+        if (_session is null)
+        {
+            return;
+        }
+
+        if (_nameField is not null)
+        {
+            _nameField.Editable = !locked;
+        }
+
+        if (_hostField is not null)
+        {
+            _hostField.Editable = !locked;
+        }
+
+        if (_portField is not null)
+        {
+            _portField.Editable = !locked;
+        }
+
+        if (_joinCodeField is not null)
+        {
+            _joinCodeField.Editable = !locked;
+        }
+
+        if (_joinButton is not null)
+        {
+            _joinButton.Text = _session.JoinButtonText;
+            _joinButton.Disabled = locked;
+        }
+    }
+
+    private void WriteLobby()
+    {
+        if (_session?.Lobby is not { } lobby || _lobbyRows is null)
+        {
+            return;
+        }
+
+        if (_lobbyTitle is not null)
+        {
+            _lobbyTitle.Text = lobby.Title;
+        }
+
+        if (_lobbyStatus is not null)
+        {
+            _lobbyStatus.Text = lobby.Status;
+        }
+
+        foreach (var child in _lobbyRows.GetChildren())
+        {
+            child.QueueFree();
+        }
+
+        foreach (var row in lobby.Rows)
+        {
+            _lobbyRows.AddChild(new Label { Text = row.Text });
+        }
+
+        if (_readyButton is not null)
+        {
+            _readyButton.Text = lobby.ReadyButtonText;
+            _readyButton.Disabled = _session.ReadyPending;
+        }
+    }
+
+    private void FocusJoinField()
+    {
+        if (_session?.FocusField is not { } field)
+        {
+            return;
+        }
+
+        var edit = field switch
+        {
+            JoinField.Name => _nameField,
+            JoinField.Host => _hostField,
+            JoinField.Port => _portField,
+            JoinField.JoinCode => _joinCodeField,
+            _ => null,
+        };
+        edit?.GrabFocus();
+        edit?.SelectAll();
+    }
+
+    private void ClearArenaBodies()
+    {
+        foreach (var body in _bodies.Values)
+        {
+            body.QueueFree();
+        }
+
+        _bodies.Clear();
+        _state = null;
+        _bomb = null;
+        _character = Vector3.Zero;
+    }
+
+    private void ClearQueuedInput()
+    {
+        _attackQueued = false;
+        _pickQueued = null;
+        _skillsQueued.Clear();
+        _throwQueued = false;
+    }
+
+    private static void SetField(LineEdit? field, string value, bool editable)
+    {
+        if (field is null)
+        {
+            return;
+        }
+
+        if (field.Text != value)
+        {
+            field.Text = value;
+        }
+
+        field.Editable = editable;
+    }
+
     private static MeshInstance3D CreateBody(bool self)
     {
         var mesh = new MeshInstance3D
@@ -363,21 +770,5 @@ public partial class ArenaPlay : Node3D
         {
             _status.Text = text;
         }
-    }
-
-    private static int ReadPort()
-    {
-        var raw = System.Environment.GetEnvironmentVariable("ANTRAX_PORT");
-        if (string.IsNullOrWhiteSpace(raw))
-        {
-            return ProtocolDefaults.Port;
-        }
-
-        if (!int.TryParse(raw, out var port) || port is < 1 or > 65535)
-        {
-            throw new InvalidOperationException($"Invalid ANTRAX_PORT: {raw}");
-        }
-
-        return port;
     }
 }

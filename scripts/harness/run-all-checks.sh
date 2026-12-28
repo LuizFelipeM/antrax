@@ -17,13 +17,14 @@ checks=(
   "combat-check.log:HARNESS_COMBAT_CHECK_OK"
   "bomb-check.log:HARNESS_BOMB_CHECK_OK"
   "match-check.log:HARNESS_MATCH_CHECK_OK"
+  "client-lobby-check.log:HARNESS_CLIENT_LOBBY_CHECK_OK"
 )
 
 for check in "${checks[@]}"; do
   rm -f "$log_dir/${check%%:*}"
 done
 
-"$root/scripts/harness/run-match-check.sh"
+"$root/scripts/harness/run-client-lobby-check.sh"
 
 for check in "${checks[@]}"; do
   file="${check%%:*}"

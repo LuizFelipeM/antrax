@@ -6,6 +6,7 @@ using Antrax.Server;
 var host = Environment.GetEnvironmentVariable("ANTRAX_HOST") ?? ProtocolDefaults.Host;
 var port = ReadPort();
 var bindAddress = IPAddress.Parse(host == "localhost" ? "127.0.0.1" : host);
+var joinCode = ReadJoinCode(bindAddress);
 
 using var cts = new CancellationTokenSource();
 Console.CancelKeyPress += (_, args) =>
@@ -44,7 +45,7 @@ try
         }
 
         var playerId = Interlocked.Increment(ref nextPlayerId);
-        _ = Task.Run(() => HandleClientAsync(client, playerId, session, cts.Token), cts.Token);
+        _ = Task.Run(() => HandleClientAsync(client, playerId, session, joinCode, cts.Token), cts.Token);
     }
 }
 finally
@@ -67,6 +68,30 @@ static int ReadPort()
     }
 
     return port;
+}
+
+static string? ReadJoinCode(IPAddress bindAddress)
+{
+    var raw = Environment.GetEnvironmentVariable("ANTRAX_JOIN_CODE");
+    var trimmed = raw?.Trim();
+    if (string.IsNullOrEmpty(trimmed))
+    {
+        if (!IPAddress.IsLoopback(bindAddress))
+        {
+            Console.Error.WriteLine("ANTRAX_JOIN_CODE is required when the server is bound beyond loopback");
+            Environment.Exit(1);
+        }
+
+        return null;
+    }
+
+    if (trimmed.Length < 8)
+    {
+        Console.Error.WriteLine("ANTRAX_JOIN_CODE must be at least 8 characters");
+        Environment.Exit(1);
+    }
+
+    return trimmed;
 }
 
 static async Task RunPhaseClockAsync(GameSession session, CancellationToken cancellationToken)
@@ -130,7 +155,7 @@ static async Task RunArenaClockAsync(GameSession session, CancellationToken canc
     }
 }
 
-static async Task HandleClientAsync(TcpClient client, int playerId, GameSession session, CancellationToken cancellationToken)
+static async Task HandleClientAsync(TcpClient client, int playerId, GameSession session, string? joinCode, CancellationToken cancellationToken)
 {
     client.NoDelay = true;
     var remote = client.Client.RemoteEndPoint?.ToString() ?? "unknown";
@@ -171,6 +196,12 @@ static async Task HandleClientAsync(TcpClient client, int playerId, GameSession 
 
             lastActivity = DateTime.UtcNow;
 
+            if (message.JoinCode is not null && message.Type != MessageTypes.Join)
+            {
+                await SendErrorAsync(channel, "joinCode is only allowed on join", cancellationToken).ConfigureAwait(false);
+                continue;
+            }
+
             switch (message.Type)
             {
                 case MessageTypes.Join:
@@ -178,6 +209,14 @@ static async Task HandleClientAsync(TcpClient client, int playerId, GameSession 
                     {
                         await SendErrorAsync(channel, joinControlError, cancellationToken).ConfigureAwait(false);
                         break;
+                    }
+
+                    if (joinCode is not null && !JoinCodeMatches(joinCode, message.JoinCode))
+                    {
+                        await SendErrorAsync(channel, "invalid join code", cancellationToken).ConfigureAwait(false);
+                        Console.WriteLine($"JOIN_REFUSED playerId={playerId} reason=join-code count={session.Count}");
+                        Console.Out.Flush();
+                        return;
                     }
 
                     var name = message.Name ?? "";
@@ -867,4 +906,10 @@ static Task SendErrorAsync(LineChannel channel, string error, CancellationToken 
             Error = error,
         },
         cancellationToken);
+}
+
+static bool JoinCodeMatches(string expected, string? offered)
+{
+    var trimmed = offered?.Trim() ?? "";
+    return string.Equals(trimmed, expected, StringComparison.Ordinal);
 }

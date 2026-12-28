@@ -6,6 +6,8 @@
 # Also runs the existing one-client, two-player, six-client, and lobby checks.
 set -euo pipefail
 
+unset ANTRAX_JOIN_CODE
+
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 log_dir="${ANTRAX_LOG_DIR:-$root/logs/harness}"
 mkdir -p "$log_dir"
