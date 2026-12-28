@@ -60,7 +60,7 @@ jobs:
           name: analysis-logs
           path: logs/analysis/
 
-  headless-round-trip:
+  unit-and-e2e-tests:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -77,18 +77,18 @@ jobs:
         run: |
           chmod +x scripts/ci/*.sh
           ./scripts/ci/classify-diff.sh
-      - name: Run every harness check once
-        if: steps.classify.outputs.skip_harness != 'true'
+      - name: Run unit and end-to-end tests
+        if: steps.classify.outputs.skip_tests != 'true'
         run: |
-          chmod +x scripts/harness/*.sh scripts/install-git-hooks.sh scripts/docs/*.sh
-          ./scripts/harness/run-all-checks.sh
-      - name: Skip harness suite
-        if: steps.classify.outputs.skip_harness == 'true'
+          chmod +x scripts/tests/*.sh scripts/harness/*.sh scripts/install-git-hooks.sh
+          ./scripts/tests/run-tests.sh
+      - name: Skip unit and end-to-end tests
+        if: steps.classify.outputs.skip_tests == 'true'
         run: |
           echo "skipped: ${{ steps.classify.outputs.reason }}"
-      - name: Upload harness logs
+      - name: Upload test logs
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: harness-logs
-          path: logs/harness/
+          name: test-logs
+          path: logs/tests/
