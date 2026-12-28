@@ -27,13 +27,13 @@ internal sealed partial class ArenaSimulation
 
     public void StartRound(DateTime utcNow)
     {
-        _now = utcNow;
+        AdvanceClock(utcNow);
         ClearAttacks();
         foreach (var body in _bodies.Values)
         {
             body.Alive = true;
             body.Health = body.Character?.Health ?? 0;
-            body.ReadyAt = utcNow;
+            body.ReadyAt = DateTime.MinValue;
             body.AttackCount = 0;
         }
     }
@@ -91,7 +91,7 @@ internal sealed partial class ArenaSimulation
         UpdateFacing(body);
         body.ReadyAt = utcNow.AddSeconds(body.Character.CooldownSeconds);
         body.AttackCount++;
-        _now = utcNow > _now ? utcNow : _now;
+        AdvanceClock(utcNow);
         _pendingAttacks.Add(new PendingAttack(playerId, body.Side, body.Character, body.X, body.Y, body.FacingX, body.FacingY));
         error = "";
         return true;
@@ -99,7 +99,7 @@ internal sealed partial class ArenaSimulation
 
     public void TickCombat(double deltaSeconds, DateTime utcNow)
     {
-        _now = utcNow;
+        AdvanceClock(utcNow);
         var damage = new Dictionary<int, int>();
 
         for (var i = _projectiles.Count - 1; i >= 0; i--)
@@ -269,6 +269,15 @@ internal sealed partial class ArenaSimulation
         projectile.Y += projectile.DirY * step;
         projectile.Traveled += step;
         return projectile.Traveled < character.RangeMeters - 1e-9;
+    }
+
+    private void AdvanceClock(DateTime utcNow)
+    {
+        // A tick can sample the clock before it takes the session lock.
+        if (utcNow > _now)
+        {
+            _now = utcNow;
+        }
     }
 
     private double CooldownLeft(ArenaBody body)

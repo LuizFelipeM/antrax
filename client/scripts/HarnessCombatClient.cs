@@ -194,7 +194,7 @@ internal sealed class HarnessCombatClient : IDisposable
         foreach (var state in next.Players!)
         {
             var character = Characters.Find(state.Character)!;
-            Require(state.OnMap == true && state.Alive == true && state.Health == character.Health && state.AttackCount == 0 && state.Cooldown == 0, $"Player {state.PlayerId} was not reset for the next round");
+            Require(state.OnMap == true && state.Alive == true && state.Health == character.Health && state.AttackCount == 0 && state.Cooldown == 0, $"Player {state.PlayerId} was not reset for the next round: onMap={state.OnMap} alive={state.Alive} health={state.Health} attacks={state.AttackCount} cooldown={state.Cooldown}");
         }
 
         Require(Of(next, brakk).Character == Characters.Brakk.Id && Of(next, fallback).Character == Characters.Vexa.Id, "Characters changed between rounds");

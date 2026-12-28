@@ -73,7 +73,7 @@ public static class CombatGeometry
         double launchY)
     {
         var nearest = CoverDistance(x, y, dirX, dirY, length, radius, launchX, launchY);
-        var wall = WallDistance(x, y, dirX, dirY);
+        var wall = WallDistance(x, y, dirX, dirY, radius);
         if (wall <= length && (nearest is null || wall < nearest))
         {
             nearest = wall;
@@ -183,10 +183,10 @@ public static class CombatGeometry
         return near <= far;
     }
 
-    private static double WallDistance(double x, double y, double dirX, double dirY)
+    private static double WallDistance(double x, double y, double dirX, double dirY, double radius)
     {
-        var tx = AxisExit(x, dirX, ArenaMap.HalfWidthMeters);
-        var ty = AxisExit(y, dirY, ArenaMap.HalfDepthMeters);
+        var tx = AxisExit(x, dirX, ArenaMap.HalfWidthMeters - radius);
+        var ty = AxisExit(y, dirY, ArenaMap.HalfDepthMeters - radius);
         return Math.Max(0, Math.Min(tx, ty));
     }
 
