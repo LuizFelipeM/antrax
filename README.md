@@ -42,6 +42,18 @@ Before running the harness, install a .NET 10 SDK. A `dotnet` runtime alone is n
 
 `run-phase-check.sh` keeps those checks green, then proves match start, the 180-second timer, protect win on timer expiry, intermission, side swap, first to 3, return to lobby, late-join wait, unique names, unused player ids, idle timeout, and short-handed continue after a live-round disconnect.
 
+```bash
+./scripts/harness/run-arena-check.sh
+```
+
+`run-arena-check.sh` keeps those checks green, then proves the shared map, role spawns, screen-relative WASD and mouse intent, wall and cover collision, the isometric semi-fixed camera, late-join wait on the map, spawn change after the swap, and short-handed continue after a post-start disconnect.
+
+```bash
+./scripts/harness/run-all-checks.sh
+```
+
+`run-all-checks.sh` runs every check above once. CI and the code-review harness gate use this command. The phase and arena checks use a test-only clock speedup that production never uses.
+
 Before opening or updating a pull request, have the `code-review` agent run the review loop in [docs/code-review.md](docs/code-review.md) and put the last review run results in the pull request description.
 
 Details: [docs/harness.md](docs/harness.md), [docs/code-review.md](docs/code-review.md), and [docs/commits.md](docs/commits.md).

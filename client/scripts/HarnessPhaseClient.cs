@@ -5,6 +5,10 @@ namespace Antrax.Client;
 
 internal static class HarnessPhaseClient
 {
+    private static readonly int ClockScale = ReadScale("ANTRAX_HARNESS_CLOCK_SCALE");
+    private static readonly int IdleScale = ReadScale("ANTRAX_HARNESS_IDLE_SCALE");
+    private static readonly int PollMs = ClockScale > 1 ? 10 : 50;
+
     public static async Task RunAsync()
     {
         var role = ReadRequiredEnv("ANTRAX_HARNESS_ROLE");
@@ -216,7 +220,7 @@ internal static class HarnessPhaseClient
                 throw new InvalidOperationException("Match returned to lobby before a first-to-3 score or match-end phase was observed");
             }
 
-            await Task.Delay(50, timeout.Token);
+            await Task.Delay(PollMs, timeout.Token);
         }
 
         if (winningScore is null)
@@ -361,7 +365,7 @@ internal static class HarnessPhaseClient
         using var channel = await ConnectAsync(host, port, timeout.Token);
         var joinAck = await JoinAsync(channel, "harness-phase-idle", timeout.Token);
         GD.Print($"CLIENT_JOIN_ACK playerId={joinAck.PlayerId} name=harness-phase-idle");
-        await Task.Delay(TimeSpan.FromSeconds(ProtocolDefaults.IdleTimeoutSeconds + 5), timeout.Token);
+        await Task.Delay(TimeSpan.FromSeconds((ProtocolDefaults.IdleTimeoutSeconds + 5.0) / IdleScale + (IdleScale > 1 ? 1 : 0)), timeout.Token);
         try
         {
             await PingAsync(channel, "harness-idle", timeout.Token);
@@ -572,7 +576,7 @@ internal static class HarnessPhaseClient
                 return phase;
             }
 
-            await Task.Delay(50, cancellationToken);
+            await Task.Delay(PollMs, cancellationToken);
         }
     }
 
@@ -597,7 +601,7 @@ internal static class HarnessPhaseClient
                 return phase;
             }
 
-            await Task.Delay(50, cancellationToken);
+            await Task.Delay(PollMs, cancellationToken);
         }
     }
 
@@ -623,7 +627,7 @@ internal static class HarnessPhaseClient
                 return score;
             }
 
-            await Task.Delay(50, cancellationToken);
+            await Task.Delay(PollMs, cancellationToken);
         }
     }
 
@@ -641,7 +645,7 @@ internal static class HarnessPhaseClient
                 return sides;
             }
 
-            await Task.Delay(50, cancellationToken);
+            await Task.Delay(PollMs, cancellationToken);
         }
     }
 
@@ -656,7 +660,8 @@ internal static class HarnessPhaseClient
     private static void AssertTimerNear(ProtocolMessage timer, int expected)
     {
         var value = timer.Timer ?? -1;
-        if (value > expected || value < expected - 2)
+        var slack = ClockScale > 1 ? Math.Max(2, (int)Math.Ceiling(ClockScale * 0.5)) : 2;
+        if (value > expected || value < expected - slack)
         {
             throw new InvalidOperationException($"Expected timer near {expected}, got {value}");
         }
@@ -699,7 +704,7 @@ internal static class HarnessPhaseClient
         while (!File.Exists(path))
         {
             cancellationToken.ThrowIfCancellationRequested();
-            await Task.Delay(50, cancellationToken);
+            await Task.Delay(PollMs, cancellationToken);
         }
     }
 
@@ -720,8 +725,24 @@ internal static class HarnessPhaseClient
                 lastPing = DateTime.UtcNow;
             }
 
-            await Task.Delay(50, cancellationToken);
+            await Task.Delay(PollMs, cancellationToken);
         }
+    }
+
+    private static int ReadScale(string name)
+    {
+        var raw = System.Environment.GetEnvironmentVariable(name);
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            return 1;
+        }
+
+        if (!int.TryParse(raw, out var scale) || scale < 1)
+        {
+            throw new InvalidOperationException($"Invalid {name}: {raw}");
+        }
+
+        return scale;
     }
 
     private static string ReadHost()

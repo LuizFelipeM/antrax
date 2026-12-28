@@ -13,6 +13,12 @@ public partial class HarnessClient : Node
         try
         {
             var mode = System.Environment.GetEnvironmentVariable("ANTRAX_HARNESS_MODE");
+            if (string.IsNullOrWhiteSpace(mode) && DisplayServer.GetName() != "headless")
+            {
+                GetTree().CallDeferred(SceneTree.MethodName.ChangeSceneToFile, "res://scenes/arena.tscn");
+                return;
+            }
+
             if (string.Equals(mode, "session", StringComparison.OrdinalIgnoreCase))
             {
                 await RunSessionClientAsync();
@@ -32,6 +38,11 @@ public partial class HarnessClient : Node
             {
                 await HarnessPhaseClient.RunAsync();
                 GD.Print("HARNESS_PHASE_OK");
+            }
+            else if (string.Equals(mode, "arena", StringComparison.OrdinalIgnoreCase))
+            {
+                await HarnessArenaClient.RunAsync(this);
+                GD.Print("HARNESS_ARENA_OK");
             }
             else
             {

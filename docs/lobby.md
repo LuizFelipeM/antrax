@@ -10,7 +10,7 @@ Before any harness run of this slice, install a .NET 10 SDK. A `dotnet` runtime 
 
 The merged session holds up to six joined clients on one dedicated server, with unique player ids and a shared session view. Empty slots stay empty. See [Session up to 3v3](session-up-to-3v3.md).
 
-This slice adds the lobby on that session: side slots, server assignment of conquer or protect at match start, even-side start with at least 2 players, ready-up, clear ready, odd-count stay, seventh-join refusal, lobby disconnect removal, a late join after match start that fills the smaller side, and a disconnect after match start that leaves the match short-handed. Match and round phases are recorded in [Match and round phases](match-and-round-phases.md). The isometric arena is specified in [Isometric arena](isometric-arena.md). The bomb plant is specified in [Round objective](round-objective.md). Combat, input, and death are specified in [Combat, input, and death](combat-input-death.md). That combat slice is not built. The late-join play restriction is enforced by the phase machine: a late join cannot play until the next round.
+This slice adds the lobby on that session: side slots, server assignment of conquer or protect at match start, even-side start with at least 2 players, ready-up, clear ready, odd-count stay, seventh-join refusal, lobby disconnect removal, a late join after match start that fills the smaller side, and a disconnect after match start that leaves the match short-handed. Match and round phases are recorded in [Match and round phases](match-and-round-phases.md). The isometric arena is recorded in [Isometric arena](isometric-arena.md). The bomb plant is specified in [Round objective](round-objective.md). Combat, input, and death are specified in [Combat, input, and death](combat-input-death.md). That combat slice is not built. The late-join play restriction is enforced by the phase machine: a late join cannot play until the next round.
 
 ## Current lobby
 
@@ -20,7 +20,7 @@ See [Architecture](architecture.md), [Harness](harness.md), and [Session up to 3
 - Dedicated C# server in `src/Antrax.Server/`
 - Shared C# protocol in `src/Antrax.Protocol/` (TCP newline JSON)
 - Default endpoint `127.0.0.1:17777`, overridable with `ANTRAX_HOST` and `ANTRAX_PORT`
-- Messages: `join`, `join_ack`, `ping`, `pong`, `session`, `session_state`, `ready`, `unready`, `lobby`, `lobby_state`, `error`
+- Messages: `join`, `join_ack`, `ping`, `pong`, `session`, `session_state`, `ready`, `unready`, `lobby`, `lobby_state`, `phase`, `timer`, `sides`, `score`, `move`, `aim`, `arena`, `error`
 - `join_ack` returns a server-assigned `playerId`
 - One dedicated server process is one session of currently joined players
 - After join, those players are in the lobby until a match starts
@@ -75,7 +75,7 @@ This slice does not cover:
 
 - Match and round phases, which are recorded in [Match and round phases](match-and-round-phases.md)
 - Round timer, score, side swap, or return to lobby after a match
-- Implementing the isometric arena. Camera, movement, and spawns are specified in [Isometric arena](isometric-arena.md)
+- The isometric arena, which is recorded in [Isometric arena](isometric-arena.md)
 - Implementing combat. Combat, input, and death are specified in [Combat, input, and death](combat-input-death.md)
 - The bomb objective, which is specified in [Round objective](round-objective.md)
 - In-game bots

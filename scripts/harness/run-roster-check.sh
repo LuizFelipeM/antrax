@@ -25,16 +25,13 @@ cleanup() {
 }
 trap cleanup EXIT
 
-echo "Running existing one-client harness check" | tee -a "$log_dir/roster-check.log"
-"$root/scripts/harness/run-check.sh" | tee -a "$log_dir/roster-check.log"
+echo "Running existing two-player session check" | tee -a "$log_dir/roster-check.log"
+"$root/scripts/harness/run-session-check.sh" | tee -a "$log_dir/roster-check.log"
 
 if ! grep -q "HARNESS_CHECK_OK" "$log_dir/check.log"; then
   echo "One-client check did not print HARNESS_CHECK_OK" | tee -a "$log_dir/roster-check.log" >&2
   exit 1
 fi
-
-echo "Running existing two-player session check" | tee -a "$log_dir/roster-check.log"
-"$root/scripts/harness/run-session-check.sh" | tee -a "$log_dir/roster-check.log"
 
 if ! grep -q "HARNESS_SESSION_CHECK_OK" "$log_dir/session-check.log"; then
   echo "Two-player session check did not print HARNESS_SESSION_CHECK_OK" | tee -a "$log_dir/roster-check.log" >&2

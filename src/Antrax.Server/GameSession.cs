@@ -23,6 +23,15 @@ public sealed class GameSession
     private bool _bombPlanted;
     private string? _lastRoundWinner;
     private string? _lastRoundEndCause;
+    private readonly ArenaSimulation _arena = new();
+    private DateTime? _lastArenaTick;
+
+    public GameSession(ServerClock? clock = null)
+    {
+        Clock = clock ?? ServerClock.RealTime;
+    }
+
+    public ServerClock Clock { get; }
 
     public int Count
     {
@@ -76,6 +85,7 @@ public sealed class GameSession
                 player.Side = side;
                 player.Team = TeamForCurrentSideLocked(side);
                 player.CanPlay = false;
+                _arena.MarkWaiting(playerId);
             }
 
             _players[playerId] = player;
@@ -91,6 +101,8 @@ public sealed class GameSession
             {
                 return false;
             }
+
+            _arena.Remove(playerId);
 
             if (_players.Count == 0)
             {
@@ -140,6 +152,69 @@ public sealed class GameSession
         lock (_gate)
         {
             AdvanceLocked(utcNow);
+        }
+    }
+
+    public void TickArena(DateTime utcNow)
+    {
+        lock (_gate)
+        {
+            if (_lastArenaTick is null)
+            {
+                _lastArenaTick = utcNow;
+                return;
+            }
+
+            var delta = (utcNow - _lastArenaTick.Value).TotalSeconds;
+            _lastArenaTick = utcNow;
+            if (delta > 0.25)
+            {
+                delta = 0.25;
+            }
+
+            _arena.Tick(delta, _phase);
+        }
+    }
+
+    public bool TryMove(int playerId, bool w, bool a, bool s, bool d, out string error)
+    {
+        lock (_gate)
+        {
+            if (!_players.ContainsKey(playerId))
+            {
+                error = "join required before move";
+                return false;
+            }
+
+            return _arena.TrySetMove(playerId, w, a, s, d, _phase, out error);
+        }
+    }
+
+    public bool TryAim(int playerId, double aimX, double aimY, out string error)
+    {
+        lock (_gate)
+        {
+            if (!_players.ContainsKey(playerId))
+            {
+                error = "join required before aim";
+                return false;
+            }
+
+            return _arena.TrySetAim(playerId, aimX, aimY, _phase, out error);
+        }
+    }
+
+    public ArenaSnapshot ArenaSnapshot()
+    {
+        lock (_gate)
+        {
+            var names = _players.ToDictionary(pair => pair.Key, pair => pair.Value.Name);
+            return new ArenaSnapshot
+            {
+                Phase = _phase,
+                CanFight = MatchPhases.AllowsFighting(_phase),
+                Players = _arena.Snapshot(names),
+            };
         }
     }
 
@@ -323,8 +398,9 @@ public sealed class GameSession
             _players[ids[i]].CanPlay = true;
         }
 
+        PlacePlayingPlayersLocked();
         _phase = MatchPhases.MatchStart;
-        _phaseEndsAt = DateTime.UtcNow.AddSeconds(ProtocolDefaults.MatchStartSeconds);
+        _phaseEndsAt = Clock.PhaseNow().AddSeconds(ProtocolDefaults.MatchStartSeconds);
         _roundsPlayed = 0;
         _conquerTeamWins = 0;
         _protectTeamWins = 0;
@@ -342,6 +418,7 @@ public sealed class GameSession
             player.CanPlay = true;
         }
 
+        PlacePlayingPlayersLocked();
         _bombPlanted = false;
         _phase = MatchPhases.RoundLive;
         _phaseEndsAt = utcNow.AddSeconds(ProtocolDefaults.RoundSeconds);
@@ -383,7 +460,7 @@ public sealed class GameSession
         }
 
         _phase = MatchPhases.Intermission;
-        _phaseEndsAt = DateTime.UtcNow.AddSeconds(ProtocolDefaults.IntermissionSeconds);
+        _phaseEndsAt = Clock.PhaseNow().AddSeconds(ProtocolDefaults.IntermissionSeconds);
     }
 
     private void SwapSidesLocked()
@@ -421,6 +498,19 @@ public sealed class GameSession
             player.Team = null;
             player.CanPlay = false;
         }
+
+        _arena.Clear();
+        _lastArenaTick = null;
+    }
+
+    private void PlacePlayingPlayersLocked()
+    {
+        var playing = _players
+            .Where(pair => pair.Value.CanPlay && pair.Value.Side is not null)
+            .Select(pair => (pair.Key, pair.Value.Side!))
+            .ToList();
+        _arena.PlacePlayingPlayers(playing);
+        _lastArenaTick = DateTime.UtcNow;
     }
 
     private int CurrentRoundLocked()
@@ -546,4 +636,13 @@ public sealed class ScoreSnapshot
     public required int ConquerScore { get; init; }
 
     public required int ProtectScore { get; init; }
+}
+
+public sealed class ArenaSnapshot
+{
+    public required string Phase { get; init; }
+
+    public required bool CanFight { get; init; }
+
+    public required List<SessionPlayer> Players { get; init; }
 }

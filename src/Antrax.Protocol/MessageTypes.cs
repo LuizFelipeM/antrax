@@ -16,5 +16,8 @@ public static class MessageTypes
     public const string Timer = "timer";
     public const string Sides = "sides";
     public const string Score = "score";
+    public const string Move = "move";
+    public const string Aim = "aim";
+    public const string Arena = "arena";
     public const string Error = "error";
 }
