@@ -1,0 +1,158 @@
+using Antrax.Client;
+using Antrax.Protocol;
+
+namespace Antrax.UnitTests;
+
+public sealed class ClientRulesTests
+{
+    [Fact]
+    public void JoinScreenRejectsAnEmptyNameAndAnInvalidPort()
+    {
+        var session = new ClientLobbySession { Name = "", Host = "127.0.0.1", PortText = "17777" };
+        Assert.False(session.TryValidate(out var reason));
+        Assert.Equal("Display name must be 1 to 16 characters", reason);
+
+        session.Name = "ada";
+        session.PortText = "0";
+        Assert.False(session.TryValidate(out reason));
+        Assert.Equal("Port must be a whole number from 1 to 65535", reason);
+
+        session.PortText = "17777";
+        Assert.True(session.TryValidate(out reason));
+    }
+
+    [Fact]
+    public void LobbyStatusLinesMatchTheRoster()
+    {
+        Assert.Equal("Waiting for another player", ClientLobbySession.StatusFor([Player(1, ready: false)]));
+        Assert.Equal("Need one more player for even teams", ClientLobbySession.StatusFor([Player(1, true), Player(2, true), Player(3, true)]));
+        Assert.Equal("Waiting for 1 player to ready up", ClientLobbySession.StatusFor([Player(1, true), Player(2, false)]));
+        Assert.Equal("", ClientLobbySession.StatusFor([Player(1, true), Player(2, true)]));
+    }
+
+    [Fact]
+    public void HudMapsScoreToTheLocalTeamAndKeepsTheLastScoreAcrossASwapRead()
+    {
+        var model = new MatchHudModel();
+        var arena = Arena(1, LobbySides.Protect);
+        var sides = Sides(1, LobbySides.Protect, swapped: true);
+        var score = new ProtocolMessage { Type = MessageTypes.Score, ConquerScore = 2, ProtectScore = 1 };
+        model.Apply(arena, bomb: null, phase: Phase(MatchPhases.RoundLive, 3), timer: Timer(90), sides, score, 1, DateTime.UtcNow);
+        Assert.Equal("Your team (Protect) 1 – 2 Enemy (Conquer)", model.ScoreText);
+
+        var first = Sides(1, LobbySides.Protect, swapped: false);
+        var second = Sides(1, LobbySides.Conquer, swapped: true);
+        Assert.False(model.ReadSidesScore(first, score, second, 1));
+    }
+
+    [Fact]
+    public void HudShowsRoundResultsTeamColorsAndRefusedActionFeedback()
+    {
+        Assert.Equal("Round won\nBomb secured", MatchHudModel.RoundResult(LobbySides.Conquer, RoundEndOrder.Objective, LobbySides.Conquer));
+        Assert.Equal("Round lost\nTime ran out", MatchHudModel.RoundResult(LobbySides.Protect, RoundEndOrder.Timer, LobbySides.Conquer));
+        Assert.Equal("A teammate already picked that character", MatchHudModel.ReasonFor(MessageTypes.Character, "character already taken", bombRelease: false));
+        Assert.Null(MatchHudModel.ReasonFor(MessageTypes.Move, "cannot move while dead", bombRelease: false));
+
+        var arena = Arena(1, LobbySides.Conquer, teammateId: 2, enemyId: 3);
+        var self = arena.Players!.Single(player => player.PlayerId == 1);
+        var mate = arena.Players!.Single(player => player.PlayerId == 2);
+        var enemy = arena.Players!.Single(player => player.PlayerId == 3);
+        Assert.Equal(MatchHudModel.TeamBlue, MatchHudModel.TeamColor(arena, mate, 1));
+        Assert.Equal(MatchHudModel.TeamRed, MatchHudModel.TeamColor(arena, enemy, 1));
+        Assert.Equal(MatchHudModel.TeamBlue, MatchHudModel.TeamColor(arena, self, 1));
+    }
+
+    [Fact]
+    public void DeadPlayerSpectatesALivingTeammate()
+    {
+        var model = new MatchHudModel();
+        var arena = Arena(1, LobbySides.Conquer, teammateId: 2, enemyId: 3, localAlive: false);
+        var sides = Sides(1, LobbySides.Conquer, swapped: false, teammateId: 2, enemyId: 3);
+        var score = new ProtocolMessage { Type = MessageTypes.Score, ConquerScore = 0, ProtectScore = 0 };
+        var diedAt = DateTime.UtcNow;
+        model.Apply(arena, bomb: null, Phase(MatchPhases.RoundLive, 1), Timer(40), sides, score, 1, diedAt);
+        model.Apply(arena, bomb: null, Phase(MatchPhases.RoundLive, 1), Timer(40), sides, score, 1, diedAt.AddMilliseconds(MatchHudModel.DeathHoldMilliseconds));
+        Assert.True(model.Watching);
+        Assert.Equal(2, model.WatchedPlayerId);
+        Assert.Contains("beau", model.SpectateLabel ?? "");
+    }
+
+    private static SessionPlayer Player(int id, bool ready)
+    {
+        return new SessionPlayer { PlayerId = id, Name = $"p{id}", Ready = ready };
+    }
+
+    private static ProtocolMessage Phase(string phase, int round)
+    {
+        return new ProtocolMessage { Type = MessageTypes.Phase, Phase = phase, Round = round, CanFight = phase == MatchPhases.RoundLive };
+    }
+
+    private static ProtocolMessage Timer(int seconds)
+    {
+        return new ProtocolMessage { Type = MessageTypes.Timer, Timer = seconds };
+    }
+
+    private static ProtocolMessage Sides(int localId, string localSide, bool swapped, int? teammateId = null, int? enemyId = null)
+    {
+        var players = new List<SessionPlayer>
+        {
+            new() { PlayerId = localId, Name = "ada", Side = localSide, CanPlay = true },
+        };
+        if (teammateId is { } mate)
+        {
+            players.Add(new SessionPlayer { PlayerId = mate, Name = "beau", Side = localSide, CanPlay = true });
+        }
+
+        if (enemyId is { } enemy)
+        {
+            var enemySide = localSide == LobbySides.Conquer ? LobbySides.Protect : LobbySides.Conquer;
+            players.Add(new SessionPlayer { PlayerId = enemy, Name = "cam", Side = enemySide, CanPlay = true });
+        }
+
+        return new ProtocolMessage { Type = MessageTypes.Sides, Players = players, Swapped = swapped };
+    }
+
+    private static ProtocolMessage Arena(int localId, string localSide, int? teammateId = null, int? enemyId = null, bool localAlive = true)
+    {
+        var players = new List<SessionPlayer>
+        {
+            Body(localId, "ada", localSide, localAlive),
+        };
+        if (teammateId is { } mate)
+        {
+            players.Add(Body(mate, "beau", localSide, alive: true));
+        }
+
+        if (enemyId is { } enemy)
+        {
+            var enemySide = localSide == LobbySides.Conquer ? LobbySides.Protect : LobbySides.Conquer;
+            players.Add(Body(enemy, "cam", enemySide, alive: true));
+        }
+
+        return new ProtocolMessage
+        {
+            Type = MessageTypes.Arena,
+            Phase = MatchPhases.RoundLive,
+            CanFight = true,
+            Players = players,
+        };
+    }
+
+    private static SessionPlayer Body(int id, string name, string side, bool alive)
+    {
+        return new SessionPlayer
+        {
+            PlayerId = id,
+            Name = name,
+            Side = side,
+            OnMap = true,
+            X = 0,
+            Y = 0,
+            Character = "vexa",
+            Health = alive ? 120 : 0,
+            MaxHealth = 120,
+            Alive = alive,
+            CanPlay = true,
+        };
+    }
+}

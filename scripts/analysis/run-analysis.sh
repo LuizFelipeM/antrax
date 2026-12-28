@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Static analysis for the C# client, server, and protocol.
+# Static analysis for the C# client, server, protocol, and tests.
 # Uses the .NET 10 SDK: recommended analyzers, warn-as-error, and dotnet format.
 set -euo pipefail
 

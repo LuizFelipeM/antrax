@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Classify a pull request or push diff for CI skip decisions.
 # CI has no task prompt, so classification uses the changed files only.
-# The harness runs only when the diff touches src/, client/, scripts/harness/,
-# Antrax.slnx, Directory.Build.props, or global.json.
+# Unit and end-to-end tests run when the diff touches src/, client/, tests/,
+# scripts/tests/, Antrax.slnx, Directory.Build.props, or global.json.
+# The full harness is never a default CI check.
 # Analysis still skips only when the diff changes no code file.
 # Usage: ./scripts/ci/classify-diff.sh [base] [head]
 # With no args, reads the GitHub Actions event range.
@@ -12,7 +13,7 @@ root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$root"
 
 skip_analysis=false
-skip_harness=false
+skip_tests=false
 changed_files=""
 reason=""
 
@@ -29,12 +30,13 @@ is_documentation_path() {
   return 1
 }
 
-is_harness_path() {
+is_test_path() {
   local path="$1"
   case "$path" in
     src/*) return 0 ;;
     client/*) return 0 ;;
-    scripts/harness/*) return 0 ;;
+    tests/*) return 0 ;;
+    scripts/tests/*) return 0 ;;
     Antrax.slnx) return 0 ;;
     Directory.Build.props) return 0 ;;
     global.json) return 0 ;;
@@ -49,12 +51,12 @@ emit() {
   fi
   echo "EOF"
   echo "skip_analysis=$skip_analysis"
-  echo "skip_harness=$skip_harness"
+  echo "skip_tests=$skip_tests"
   echo "reason=$reason"
   if [[ -n "${GITHUB_OUTPUT:-}" ]]; then
     {
       echo "skip_analysis=$skip_analysis"
-      echo "skip_harness=$skip_harness"
+      echo "skip_tests=$skip_tests"
       echo "reason=$reason"
     } >>"$GITHUB_OUTPUT"
   fi
@@ -62,7 +64,7 @@ emit() {
 
 fail_closed() {
   skip_analysis=false
-  skip_harness=false
+  skip_tests=false
   reason="$1"
   echo "CI classification failed closed: $reason" >&2
   emit
@@ -139,13 +141,13 @@ else
 fi
 
 has_code=false
-has_harness_path=false
+has_test_path=false
 
 if [[ -n "$changed_files" ]]; then
   while IFS= read -r path; do
     [[ -z "$path" ]] && continue
-    if is_harness_path "$path"; then
-      has_harness_path=true
+    if is_test_path "$path"; then
+      has_test_path=true
     fi
     if is_documentation_path "$path"; then
       continue
@@ -160,20 +162,20 @@ else
   skip_analysis=false
 fi
 
-if [[ "$has_harness_path" == false ]]; then
-  skip_harness=true
+if [[ "$has_test_path" == false ]]; then
+  skip_tests=true
 else
-  skip_harness=false
+  skip_tests=false
 fi
 
-if [[ "$skip_harness" == true && "$skip_analysis" == true ]]; then
-  reason="diff changes no code file and touches no harness path"
-elif [[ "$skip_harness" == true ]]; then
-  reason="diff touches no harness path"
+if [[ "$skip_tests" == true && "$skip_analysis" == true ]]; then
+  reason="diff changes no code file and touches no test path"
+elif [[ "$skip_tests" == true ]]; then
+  reason="diff touches no test path"
 elif [[ "$skip_analysis" == true ]]; then
-  reason="harness path change runs the harness suite"
+  reason="test path change runs the unit and end-to-end tests"
 else
-  reason="harness path change runs static analysis and the harness suite"
+  reason="test path change runs static analysis and the unit and end-to-end tests"
 fi
 
 emit

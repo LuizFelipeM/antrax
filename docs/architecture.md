@@ -93,4 +93,4 @@ A later Godot dedicated-server export can sit beside this, but it is not require
 - .NET SDK 10, required by Godot 4.8
 - Target framework `net10.0`
 
-See [Harness](harness.md) for install and run commands.
+See [Tests](tests.md) for the default checks and [Harness](harness.md) for the explicit full-harness commands.

@@ -1,0 +1,205 @@
+using Antrax.Protocol;
+using Antrax.Server;
+
+namespace Antrax.UnitTests;
+
+public sealed class CombatBombMatchTests
+{
+    [Fact]
+    public void CharacterPicksRejectDuplicatesAndFallbackAssignsAFreeCharacter()
+    {
+        var driver = new SessionDriver();
+        driver.StartMatch((1, "ada"), (2, "beau"), (3, "cam"), (4, "dee"));
+        var conquer = driver.Session.SidesSnapshot().Players.Where(player => player.Side == LobbySides.Conquer).Select(player => player.PlayerId).ToArray();
+        Assert.True(driver.Session.TryPickCharacter(conquer[0], "brakk", out var error), error);
+        Assert.False(driver.Session.TryPickCharacter(conquer[1], "brakk", out error));
+        Assert.Equal("character already taken", error);
+        driver.EnterLiveRound();
+        Assert.Equal("brakk", driver.Body(conquer[0]).Character);
+        Assert.False(string.IsNullOrEmpty(driver.Body(conquer[1]).Character));
+        Assert.NotEqual("brakk", driver.Body(conquer[1]).Character);
+    }
+
+    [Fact]
+    public void AttackOutsideALiveRoundIsRefusedAndFriendlyFireIsOff()
+    {
+        var driver = new SessionDriver();
+        driver.StartMatch((1, "ada"), (2, "beau"), (3, "cam"), (4, "dee"));
+        Assert.False(driver.Session.TryAttack(1, 0, 0, out var phaseError));
+        Assert.Equal("cannot fight in this phase", phaseError);
+
+        driver.EnterLiveRound();
+        var conquer = driver.Session.SidesSnapshot().Players.Where(player => player.Side == LobbySides.Conquer).Select(player => player.PlayerId).ToArray();
+        var teammate = driver.Body(conquer[1]);
+        var health = teammate.Health;
+        Assert.True(driver.Session.TryAim(conquer[0], teammate.X ?? 0, teammate.Y ?? 0, out var aimError), aimError);
+        Assert.True(driver.Session.TryAttack(conquer[0], teammate.X, teammate.Y, out var attackError), attackError);
+        driver.Tick(3);
+        Assert.Equal(health, driver.Body(conquer[1]).Health);
+    }
+
+    [Fact]
+    public void VexaHitsAnEnemyAndCoverBlocksTheShot()
+    {
+        var driver = new SessionDriver();
+        driver.StartMatch((1, "ada"), (2, "beau"));
+        var conquer = driver.IdOnSide(LobbySides.Conquer);
+        var protect = driver.IdOnSide(LobbySides.Protect);
+        Assert.True(driver.Session.TryPickCharacter(conquer, "vexa", out var pickError), pickError);
+        Assert.True(driver.Session.TryPickCharacter(protect, "oryn", out pickError), pickError);
+        driver.EnterLiveRound();
+
+        driver.WalkToward(conquer, -6.2, 6, 0.8);
+        driver.WalkToward(protect, -9.8, 6, 0.8);
+        var blocked = driver.Body(protect).Health;
+        Assert.True(driver.Session.TryAttack(conquer, driver.Body(protect).X, driver.Body(protect).Y, out var attackError), attackError);
+        driver.Tick(30);
+        Assert.Equal(blocked, driver.Body(protect).Health);
+
+        driver.WalkToward(conquer, 0, 0, 0.8);
+        driver.WalkToward(protect, 1.5, 0, 0.8);
+        Thread.Sleep(600);
+        var before = driver.Body(protect).Health ?? 0;
+        Assert.True(driver.Session.TryAttack(conquer, driver.Body(protect).X, driver.Body(protect).Y, out attackError), attackError);
+        driver.Tick(40);
+        Assert.True((driver.Body(protect).Health ?? 0) < before);
+    }
+
+    [Fact]
+    public void EliminationEndsTheRoundAndTheNextRoundResetsHealth()
+    {
+        var driver = new SessionDriver();
+        driver.StartMatch((1, "ada"), (2, "beau"));
+        var conquer = driver.IdOnSide(LobbySides.Conquer);
+        var protect = driver.IdOnSide(LobbySides.Protect);
+        Assert.True(driver.Session.TryPickCharacter(conquer, "oryn", out var error), error);
+        Assert.True(driver.Session.TryPickCharacter(protect, "oryn", out error), error);
+        driver.EnterLiveRound();
+        driver.WalkToward(conquer, 0, 0, 0.8);
+        driver.WalkToward(protect, 1.2, 0, 0.8);
+
+        for (var shot = 0; shot < 8 && driver.Session.PhaseSnapshot().Phase == MatchPhases.RoundLive; shot++)
+        {
+            driver.Session.TryAttack(conquer, driver.Body(protect).X, driver.Body(protect).Y, out _);
+            driver.Tick(24);
+            Thread.Sleep(1100);
+            driver.Tick();
+        }
+
+        Assert.Equal(MatchPhases.RoundEnd, driver.Session.PhaseSnapshot().Phase);
+        Assert.Equal(LobbySides.Conquer, driver.Session.PhaseSnapshot().LastRoundWinner);
+        Assert.Equal(RoundEndOrder.Elimination, driver.Session.PhaseSnapshot().LastRoundEndCause);
+
+        driver.WaitUntilPhase(MatchPhases.RoundLive, TimeSpan.FromSeconds(5));
+        Assert.Equal(Characters.Oryn.Health, driver.Body(protect).Health);
+        Assert.True(driver.Body(protect).Alive);
+    }
+
+    [Fact]
+    public void BombSpawnsOnTheFloorAndAConquerPlayerPicksItUp()
+    {
+        var driver = new SessionDriver();
+        driver.StartMatch((1, "ada"), (2, "beau"));
+        driver.EnterLiveRound();
+        var bomb = driver.Session.BombSnapshot();
+        Assert.Equal(BombStates.Floor, bomb.BombState);
+        Assert.Equal(BombRules.SpawnX, bomb.X);
+        Assert.Equal(BombRules.SpawnY, bomb.Y);
+
+        var conquer = driver.IdOnSide(LobbySides.Conquer);
+        var protect = driver.IdOnSide(LobbySides.Protect);
+        driver.WalkToward(protect, BombRules.SpawnX, BombRules.SpawnY, 1.2);
+        driver.Tick(2);
+        Assert.Equal(BombStates.Floor, driver.Session.BombSnapshot().BombState);
+
+        driver.WalkToward(conquer, BombRules.SpawnX, BombRules.SpawnY, 1.2);
+        driver.Tick(2);
+        bomb = driver.Session.BombSnapshot();
+        Assert.Equal(BombStates.Carried, bomb.BombState);
+        Assert.Equal(conquer, bomb.CarrierId);
+    }
+
+    [Fact]
+    public void PlantInterruptResetsAndAFinishedPlantCanBeSecured()
+    {
+        var driver = new SessionDriver(phaseScale: 20);
+        driver.StartMatch((1, "ada"), (2, "beau"));
+        driver.EnterLiveRound();
+        var conquer = driver.IdOnSide(LobbySides.Conquer);
+        driver.WalkToward(conquer, BombRules.SpawnX, BombRules.SpawnY, 1.2);
+        driver.Tick(2);
+        driver.WalkToward(conquer, BombRules.SiteA.X, BombRules.SiteA.Y, 1.2);
+        driver.Stop(conquer);
+        Assert.True(driver.Session.TryHoldBomb(conquer, BombActions.Plant, true, out var error), error);
+        driver.WaitPhase(0.4);
+        Assert.True(driver.Session.TryMove(conquer, true, false, false, false, out error), error);
+        driver.Tick();
+        driver.Stop(conquer);
+        Assert.Equal(BombActions.None, driver.Session.BombSnapshot().BombAction);
+        Assert.True(driver.Session.TryHoldBomb(conquer, BombActions.Plant, false, out error), error);
+
+        Assert.True(driver.Session.TryHoldBomb(conquer, BombActions.Plant, true, out error), error);
+        driver.WaitPhase((BombRules.PlantMilliseconds / 1000.0) + 0.4);
+        Assert.Equal(BombStates.Planted, driver.Session.BombSnapshot().BombState);
+
+        driver.WaitPhase((BombRules.SecureMilliseconds / 1000.0) + 0.4);
+        Assert.Equal(MatchPhases.RoundEnd, driver.Session.PhaseSnapshot().Phase);
+        Assert.Equal(LobbySides.Conquer, driver.Session.PhaseSnapshot().LastRoundWinner);
+        Assert.Equal(RoundEndOrder.Objective, driver.Session.PhaseSnapshot().LastRoundEndCause);
+    }
+
+    [Fact]
+    public void ProtectDefuseWinsTheRound()
+    {
+        var driver = new SessionDriver(phaseScale: 20);
+        driver.StartMatch((1, "ada"), (2, "beau"));
+        driver.EnterLiveRound();
+        var conquer = driver.IdOnSide(LobbySides.Conquer);
+        var protect = driver.IdOnSide(LobbySides.Protect);
+        driver.WalkToward(conquer, BombRules.SpawnX, BombRules.SpawnY, 1.2);
+        driver.Tick(2);
+        driver.WalkToward(conquer, 0, BombRules.SiteB.Y, 1.2);
+        driver.WalkToward(conquer, BombRules.SiteB.X, BombRules.SiteB.Y, 1.2);
+        driver.Stop(conquer);
+        Assert.True(driver.Session.TryHoldBomb(conquer, BombActions.Plant, true, out var error), error);
+        driver.WaitPhase((BombRules.PlantMilliseconds / 1000.0) + 0.4);
+        Assert.Equal(BombStates.Planted, driver.Session.BombSnapshot().BombState);
+
+        driver.WalkToward(protect, 0, BombRules.SiteB.Y, 1.2);
+        driver.WalkToward(protect, BombRules.SiteB.X, BombRules.SiteB.Y, 1.2);
+        driver.Stop(protect);
+        Assert.True(driver.Session.TryHoldBomb(protect, BombActions.Defuse, true, out error), error);
+        driver.WaitPhase((BombRules.DefuseMilliseconds / 1000.0) + 0.2);
+        Assert.Equal(MatchPhases.RoundEnd, driver.Session.PhaseSnapshot().Phase);
+        Assert.Equal(LobbySides.Protect, driver.Session.PhaseSnapshot().LastRoundWinner);
+        Assert.Equal(RoundEndOrder.Objective, driver.Session.PhaseSnapshot().LastRoundEndCause);
+    }
+
+    [Fact]
+    public void CarrierDeathDropsTheBomb()
+    {
+        var driver = new SessionDriver();
+        driver.StartMatch((1, "ada"), (2, "beau"), (3, "cam"), (4, "dee"));
+        var conquer = driver.Session.SidesSnapshot().Players.First(player => player.Side == LobbySides.Conquer).PlayerId;
+        var protect = driver.Session.SidesSnapshot().Players.First(player => player.Side == LobbySides.Protect).PlayerId;
+        Assert.True(driver.Session.TryPickCharacter(conquer, "oryn", out var error), error);
+        Assert.True(driver.Session.TryPickCharacter(protect, "oryn", out error), error);
+        driver.EnterLiveRound();
+        driver.WalkToward(conquer, BombRules.SpawnX, BombRules.SpawnY, 1.2);
+        driver.Tick(2);
+        Assert.Equal(conquer, driver.Session.BombSnapshot().CarrierId);
+
+        driver.WalkToward(protect, driver.Body(conquer).X ?? 0, (driver.Body(conquer).Y ?? 0) + 1.2, 0.8);
+        for (var shot = 0; shot < 8 && driver.Body(conquer).Alive == true; shot++)
+        {
+            driver.Session.TryAttack(protect, driver.Body(conquer).X, driver.Body(conquer).Y, out _);
+            driver.Tick(24);
+            Thread.Sleep(1100);
+            driver.Tick();
+        }
+
+        Assert.False(driver.Body(conquer).Alive);
+        Assert.Equal(BombStates.Floor, driver.Session.BombSnapshot().BombState);
+        Assert.Null(driver.Session.BombSnapshot().CarrierId);
+    }
+}
