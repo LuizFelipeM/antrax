@@ -22,6 +22,46 @@ public sealed class ClientRulesTests
     }
 
     [Fact]
+    public void JoinScreenDefaultsStayOnLoopbackUnlessEnvOverridesThem()
+    {
+        var previousHost = Environment.GetEnvironmentVariable("ANTRAX_HOST");
+        var previousPort = Environment.GetEnvironmentVariable("ANTRAX_PORT");
+        var previousCode = Environment.GetEnvironmentVariable("ANTRAX_JOIN_CODE");
+        try
+        {
+            Environment.SetEnvironmentVariable("ANTRAX_HOST", null);
+            Environment.SetEnvironmentVariable("ANTRAX_PORT", null);
+            Environment.SetEnvironmentVariable("ANTRAX_JOIN_CODE", null);
+            var defaults = ClientLobbySession.FromLaunchSettings();
+            Assert.Equal("127.0.0.1", defaults.Host);
+            Assert.Equal("17777", defaults.PortText);
+            Assert.Equal("", defaults.JoinCode);
+
+            Environment.SetEnvironmentVariable("ANTRAX_HOST", "203.0.113.10");
+            Environment.SetEnvironmentVariable("ANTRAX_PORT", "18000");
+            Environment.SetEnvironmentVariable("ANTRAX_JOIN_CODE", "playtest-code");
+            var overridden = ClientLobbySession.FromLaunchSettings();
+            Assert.Equal("203.0.113.10", overridden.Host);
+            Assert.Equal("18000", overridden.PortText);
+            Assert.Equal("playtest-code", overridden.JoinCode);
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("ANTRAX_HOST", previousHost);
+            Environment.SetEnvironmentVariable("ANTRAX_PORT", previousPort);
+            Environment.SetEnvironmentVariable("ANTRAX_JOIN_CODE", previousCode);
+        }
+    }
+
+    [Fact]
+    public void JoinScreenShowsTheBuildCommit()
+    {
+        Assert.False(string.IsNullOrWhiteSpace(BuildInfo.Commit));
+        Assert.Equal($"Build {BuildInfo.Commit}", BuildInfo.JoinScreenLabel);
+        Assert.DoesNotContain("join", BuildInfo.JoinScreenLabel, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
     public void LobbyStatusLinesMatchTheRoster()
     {
         Assert.Equal("Waiting for another player", ClientLobbySession.StatusFor([Player(1, ready: false)]));

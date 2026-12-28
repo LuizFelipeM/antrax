@@ -14,6 +14,7 @@ Start here, then follow the page that matches the job.
 | [Session up to 3v3](session-up-to-3v3.md) | One session sized for up to six clients, short-handed even rosters, and no in-game bots |
 | [Lobby](lobby.md) | Lobby slots, random server side assignment at match start, ready-up, even-side start, smaller-side late join, disconnect after start, and lobby disconnect removal |
 | [Client lobby](client-lobby.md) | Windowed client join screen, join code, lobby view, ready toggle, and retry after a failure |
+| [Packages](packages.md) | Windows and Linux client downloads, the Ubuntu server package, and how to build and run them |
 | [Match and round phases](match-and-round-phases.md) | Lobby, match start, live rounds, the 180-second timer, side swap, late join, first to 3, and return to lobby |
 | [Isometric arena](isometric-arena.md) | Shared 40 by 24 meter map, role spawns, screen-relative WASD, mouse aim, the isometric semi-fixed camera, and reserved skill inputs |
 | [Round objective](round-objective.md) | Bomb sites, pickup, throw, 3.2-second plant, 40-second secure, 10-second defuse, interrupts, and round-end order |
@@ -46,6 +47,7 @@ The unit tests cover session, roster, lobby, phases, arena, combat, bomb, match,
 - `scripts/tests/` — default test command
 - `scripts/harness/` — explicit full-harness commands
 - `scripts/analysis/` — static analysis command
+- `scripts/packages/` — client and Ubuntu server package commands
 - `docs/` — this documentation
 - `.githooks/commit-msg` — Conventional Commits enforcement
 - `.cursor/skills/code-review/` — review skill
