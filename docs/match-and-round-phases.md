@@ -43,6 +43,7 @@ See [Architecture](architecture.md), [Harness](harness.md), [Session up to 3v3](
 - Arena check: `./scripts/harness/run-arena-check.sh`
 - Combat check: `./scripts/harness/run-combat-check.sh`
 - Bomb check: `./scripts/harness/run-bomb-check.sh`
+- Match check: `./scripts/harness/run-match-check.sh`
 
 The live loop includes the lobby, these phases, the isometric arena, combat, and the bomb plant.
 

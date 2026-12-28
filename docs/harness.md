@@ -20,7 +20,7 @@ CI and the code-review harness gate run every check once:
 ./scripts/harness/run-all-checks.sh
 ```
 
-That command runs `./scripts/harness/run-bomb-check.sh` once. Each check in the chain runs the check before it, so the one-client, two-player, six-client, lobby, phase, arena, combat, and bomb checks each run one time. The command then requires every check's success line and prints `HARNESS_ALL_CHECKS_OK`.
+That command runs `./scripts/harness/run-match-check.sh` once. Each check in the chain runs the check before it, so the one-client, two-player, six-client, lobby, phase, arena, combat, bomb, and match checks each run one time. The command then requires every check's success line and prints `HARNESS_ALL_CHECKS_OK`.
 
 ## One command
 
@@ -247,16 +247,40 @@ That command:
 
 A passing run prints `HARNESS_BOMB_CHECK_OK` and exits `0`. See [Round objective](round-objective.md) for the rules this check proves.
 
+## Match check
+
+From the repo root:
+
+```bash
+./scripts/harness/run-match-check.sh
+```
+
+That command:
+
+1. Runs `./scripts/harness/run-bomb-check.sh` and requires `HARNESS_BOMB_CHECK_OK`
+2. Starts one dedicated server and one headless Godot client that opens two connections for a 1v1 match
+3. Requires a clean lobby, rejects client-set match state, and starts an even match with character picks
+4. Plays three rounds: a secure win on site A, an elimination win, and a defuse win on site B after the side swap
+5. At each round start, requires every player to see the same phase, sides, and score, and to spawn for the current role at full health with the bomb on its spawn
+6. After rounds 1 and 2, requires the expected winner, cause, and score, and refuses fighting during intermission
+7. Requires the match to end 3-0 and return the same players to a cleared lobby, then starts a new match
+8. Starts a second server and plays the same match as 3v3 with six connections, adding a bomb handoff, a round that continues after one death, and a bomb dropped on carrier death
+9. Stops the server
+
+The check waits for each phase to change. Round end and match end can pass between two client reads, so the script also requires the final result in the server log. `MATCH_CHECK_SECONDS` records how long the two matches took.
+
+A passing run prints `HARNESS_MATCH_CHECK_OK` and exits `0`. See [Match and round phases](match-and-round-phases.md) for the match rules this check proves.
+
 ## Test-only clock
 
-The phase, arena, combat, and bomb checks speed up the server clock in scenarios that wait through match phases or the idle timeout. Game timings stay the same in game seconds: match start is still 30, a live round 180, intermission 30, and the idle timeout 120.
+The phase, arena, combat, bomb, and match checks speed up the server clock in scenarios that wait through match phases or the idle timeout. Game timings stay the same in game seconds: match start is still 30, a live round 180, intermission 30, and the idle timeout 120.
 
 | Variable | Effect | Harness default |
 | --- | --- | --- |
 | `ANTRAX_HARNESS_CLOCK_SCALE` | Speeds up the match phase clock and the plant, defuse, and secure timers | 10 |
 | `ANTRAX_HARNESS_IDLE_SCALE` | Speeds up the idle timeout | 20 |
 
-Only a Debug server build honors these variables. Without them the server runs in real time, and a Release build ignores them. A scaled server prints `HARNESS_CLOCK`. Arena movement and combat always run in real time, and the arena movement scenario uses the default real-time clock. The combat check uses a phase scale of 4, overridable with `ANTRAX_HARNESS_COMBAT_SCALE`. The bomb check uses 4 for its main match and 10 for its timer match, overridable with `ANTRAX_HARNESS_BOMB_SCALE` and `ANTRAX_HARNESS_BOMB_TIMER_SCALE`. The bomb throw runs in real time.
+Only a Debug server build honors these variables. Without them the server runs in real time, and a Release build ignores them. A scaled server prints `HARNESS_CLOCK`. Arena movement and combat always run in real time, and the arena movement scenario uses the default real-time clock. The combat check uses a phase scale of 4, overridable with `ANTRAX_HARNESS_COMBAT_SCALE`. The bomb check uses 4 for its main match and 10 for its timer match, overridable with `ANTRAX_HARNESS_BOMB_SCALE` and `ANTRAX_HARNESS_BOMB_TIMER_SCALE`. The bomb throw runs in real time. The match check uses 6, overridable with `ANTRAX_HARNESS_MATCH_SCALE`.
 
 Override the defaults with `ANTRAX_HARNESS_TEST_SCALE` and `ANTRAX_HARNESS_TEST_IDLE_SCALE`. Set both to `1` to run in real time.
 
@@ -317,6 +341,7 @@ Harness logs go to `logs/harness/`:
 | `logs/harness/arena-check.log` | Full `run-arena-check.sh` output |
 | `logs/harness/combat-check.log` | Full `run-combat-check.sh` output |
 | `logs/harness/bomb-check.log` | Full `run-bomb-check.sh` output |
+| `logs/harness/match-check.log` | Full `run-match-check.sh` output |
 | `logs/harness/server.log` | Dedicated server stdout/stderr |
 | `logs/harness/client.log` | Headless Godot client stdout/stderr for the one-client check |
 | `logs/harness/client-a.log` | Headless Godot client A for the two-player session check |
@@ -360,6 +385,8 @@ Harness logs go to `logs/harness/`:
 | `logs/harness/server-combat.log` | Server log from the combat check |
 | `logs/harness/client-bomb.log`, `logs/harness/client-bomb-timer.log` | Headless Godot bomb clients |
 | `logs/harness/server-bomb.log`, `logs/harness/server-bomb-timer.log` | Server logs from the bomb check |
+| `logs/harness/client-match-1v1.log`, `logs/harness/client-match-3v3.log` | Headless Godot match clients |
+| `logs/harness/server-match-1v1.log`, `logs/harness/server-match-3v3.log` | Server logs from the match check |
 | `logs/harness/server.pid` | Background server pid, if the server is running |
 
 `logs/` is gitignored.
@@ -374,7 +401,7 @@ Harness logs go to `logs/harness/`:
 | `GODOT` | unset | Optional path to the Godot .NET binary |
 | `ANTRAX_TOOLS_DIR` | `~/.local` | Where `ensure-tools.sh` installs Godot |
 | `ANTRAX_CLIENT_NAME` | `harness-client` | Join name. The session check sets `harness-client-a` and `harness-client-b`. The roster check sets `harness-client-1` through `harness-client-6`. The lobby check sets names such as `harness-lobby-a` |
-| `ANTRAX_HARNESS_MODE` | unset | Set to `session` for the two-player path, `roster` for the six-client path, `lobby` for the lobby path, `phase` for the phase path, `arena` for the arena path, `combat` for the combat path, or `bomb` and `bomb-timer` for the bomb paths |
+| `ANTRAX_HARNESS_MODE` | unset | Set to `session` for the two-player path, `roster` for the six-client path, `lobby` for the lobby path, `phase` for the phase path, `arena` for the arena path, `combat` for the combat path, `bomb` and `bomb-timer` for the bomb paths, or `match-1v1` and `match-3v3` for the match paths |
 | `ANTRAX_HARNESS_ROLE` | unset | `a` or `b` when `ANTRAX_HARNESS_MODE=session`; `1` through `6` when `ANTRAX_HARNESS_MODE=roster`; lobby roles such as `start-a`, `odd-1`, `odd5-1`, `quad-1`, `hex-1`, `cap-7`, `hold-a`, `late-1`, `late-7`, `dropstart-b`, or `drop-b` when `ANTRAX_HARNESS_MODE=lobby`; phase roles such as `clock-a`, `clock-b`, `late-1`, `name-a`, `name-b`, `id-a`, `idle-a`, `drop-a`, or `drop-b` when `ANTRAX_HARNESS_MODE=phase`; arena roles such as `play-a`, `play-b`, `camera`, `late-hold-a`, `late-hold-b`, `late-1`, `swap-a`, `swap-b`, `drop-a`, or `drop-b` when `ANTRAX_HARNESS_MODE=arena` |
 | `ANTRAX_RENDEZVOUS_DIR` | unset | Directory the session, roster, or lobby clients use to wait for each other |
 
@@ -481,6 +508,17 @@ The bomb check also fails if:
 - A dead or disconnected carrier keeps the bomb
 - A round ends with the wrong winner or cause
 
+The match check also fails if:
+
+- The bomb check does not print `HARNESS_BOMB_CHECK_OK`
+- `ANTRAX_HARNESS_MATCH_SCALE` is not a whole number from 1 to 60
+- A round starts with the wrong spawns, health, characters, or bomb
+- Players see different match state
+- A round ends with the wrong winner, cause, or score
+- Sides, spawns, or score do not follow the side swap
+- The match does not end 3-0 and return to a cleared lobby
+- A new match cannot start after the return to lobby
+
 ## Manual loop
 
 ```bash
@@ -491,4 +529,4 @@ The bomb check also fails if:
 ./scripts/harness/stop-server.sh
 ```
 
-Prefer `./scripts/harness/run-check.sh` for the one-client path, `./scripts/harness/run-session-check.sh` when proving the two-player session, `./scripts/harness/run-roster-check.sh` when proving the six-client roster, `./scripts/harness/run-lobby-check.sh` when proving the lobby, `./scripts/harness/run-phase-check.sh` when proving match and round phases, `./scripts/harness/run-arena-check.sh` when proving the isometric arena, `./scripts/harness/run-combat-check.sh` when proving combat, `./scripts/harness/run-bomb-check.sh` when proving the bomb, and `./scripts/harness/run-all-checks.sh` to run every check once.
+Prefer `./scripts/harness/run-check.sh` for the one-client path, `./scripts/harness/run-session-check.sh` when proving the two-player session, `./scripts/harness/run-roster-check.sh` when proving the six-client roster, `./scripts/harness/run-lobby-check.sh` when proving the lobby, `./scripts/harness/run-phase-check.sh` when proving match and round phases, `./scripts/harness/run-arena-check.sh` when proving the isometric arena, `./scripts/harness/run-combat-check.sh` when proving combat, `./scripts/harness/run-bomb-check.sh` when proving the bomb, `./scripts/harness/run-match-check.sh` when proving a full match, and `./scripts/harness/run-all-checks.sh` to run every check once.
