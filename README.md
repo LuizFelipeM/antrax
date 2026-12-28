@@ -70,7 +70,7 @@ Before running the harness, install a .NET 10 SDK. A `dotnet` runtime alone is n
 ./scripts/harness/run-all-checks.sh
 ```
 
-`run-all-checks.sh` runs every check above once. The code-review harness gate uses this command on an implementation task. A specification task skips the harness suite during review. CI skips the harness when the pull request or push diff is documentation only, or documentation plus `scripts/docs/export-wiki.sh` as the only code change. CI skips analysis only when the diff changes no code file. Any other code change runs static analysis and this command. Conventional Commits still run. The phase, arena, combat, bomb, and match checks use a test-only clock speedup that production never uses.
+`run-all-checks.sh` runs every check above once. CI and the code-review harness gate use this command only when the diff touches `src/`, `client/`, `scripts/harness/`, `Antrax.slnx`, `Directory.Build.props`, or `global.json`. Every other change skips the harness, including workflow files, review rules, and documentation. A classifier failure still runs the harness. CI skips analysis only when the diff changes no code file. Conventional Commits still run. The phase, arena, combat, bomb, and match checks use a test-only clock speedup that production never uses.
 
 Before opening or updating a pull request, have the `code-review` agent run the review loop in [docs/code-review.md](docs/code-review.md) and put the last review run results in the pull request description.
 

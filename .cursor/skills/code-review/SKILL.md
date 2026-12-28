@@ -27,7 +27,7 @@ A score of 1 or 2, or any critical finding, is far from good enough and must be 
 
 ## Task kind
 
-Classify the task before running analysis or the harness. Use the task prompt and `git diff <base>...HEAD`. Record the result as `task_kind: implementation` or `task_kind: specification`.
+Classify the task before running analysis. Use the task prompt and `git diff <base>...HEAD`. Record the result as `task_kind: implementation` or `task_kind: specification`. Classify harness scope from that same diff.
 
 A **specification task** is a docs or spec change whose prompt asks to write or update a specification, design, or documentation, and whose diff contains no gameplay, protocol, server, client, or harness code.
 
@@ -40,11 +40,32 @@ Treat the task as an **implementation task** when any of these is true:
 
 Implementation code and code files include: files under `client/`, `src/`, `scripts/harness/`, `scripts/analysis/`, and `scripts/install-git-hooks.sh`; C# sources; project and solution files; Godot project and scene files; `Directory.Build.props`, `global.json`, and `.editorconfig`; `.githooks/`; and `.github/workflows/`. Review skills, the review agent, the pre-PR rule, and Markdown under `docs/` or `README.md` are documentation for this classification.
 
-If the diff includes implementation code, treat the task as an implementation task and run the full suite, even when the prompt asked for a specification.
+If the diff includes implementation code, treat the task as an implementation task, even when the prompt asked for a specification.
 
 A later docs-only commit does not turn an implementation pull request into a specification task while code is still in the diff against the base.
 
-CI in `.github/workflows/harness.yml` uses the same documentation classification from the changed files only, because a workflow run has no task prompt. It skips the harness when the pull request or push diff is documentation only, or documentation plus `scripts/docs/export-wiki.sh` as the only code change. It skips analysis only when the diff changes no code file. Any other code change runs static analysis and `./scripts/harness/run-all-checks.sh`. Conventional Commits still run. The local review skip still uses the task prompt and the diff.
+## Harness scope
+
+The harness gate is separate from the analysis gate and from the specification-task analysis skip.
+
+Run `./scripts/harness/run-all-checks.sh` only when `git diff <base>...HEAD` touches server code, client code, harness scripts, or the project files those checks build:
+
+- `src/`
+- `client/`
+- `scripts/harness/`
+- `Antrax.slnx`
+- `Directory.Build.props`
+- `global.json`
+
+`src/` holds the server and protocol sources and project files. `client/` holds the Godot client, `client/Antrax.Client.csproj`, and `client/Antrax.Client.sln`. Analysis builds `Antrax.slnx`. The harness builds the three `.csproj` files. `Directory.Build.props` and `global.json` are the shared build files those checks use.
+
+Everything else skips the harness, including workflow files, the CI classifier, review rules, review skills, the review agent, and documentation. A later commit that touches none of those paths does not drop a harness run when an earlier path in the same diff against the base still requires it.
+
+If harness-scope classification fails, run the harness.
+
+The local review may classify that scope with `./scripts/ci/classify-diff.sh <base> <head>` and read `skip_harness`. Do not use that script's `skip_analysis` for the local analysis gate. The local analysis rule stays: skip analysis only when the task is a specification task and the diff changes no code file.
+
+CI in `.github/workflows/harness.yml` classifies the pull request or push from the changed files only, because a workflow run has no task prompt. It runs the harness only when the diff touches a path in the list above. Every other change skips the harness, including workflow files, review rules, and documentation. A classifier failure still runs the harness. CI skips analysis only when the diff changes no code file. Conventional Commits still run.
 
 ## Gates
 
@@ -53,7 +74,7 @@ These are pass or fail. They are not quality scores, and they are not scored fro
 | Gate | Pass means |
 | --- | --- |
 | `analysis` | On an implementation task, or when the diff changes any code file: `./scripts/analysis/run-analysis.sh` prints `ANALYSIS_OK`. On a specification task whose diff changes no code file: the analysis command is not run, the report says `skipped: specification task, diff changes no code`, and the gate is `PASS`. |
-| `harness` | On an implementation task: `./scripts/harness/run-all-checks.sh` prints `HARNESS_ALL_CHECKS_OK` after covering `HARNESS_CHECK_OK`, `HARNESS_SESSION_CHECK_OK`, `HARNESS_ROSTER_CHECK_OK`, `HARNESS_LOBBY_CHECK_OK`, `HARNESS_PHASE_CHECK_OK`, `HARNESS_ARENA_CHECK_OK`, `HARNESS_COMBAT_CHECK_OK`, `HARNESS_BOMB_CHECK_OK`, and `HARNESS_MATCH_CHECK_OK` once each. On a specification task: the harness suite and the individual harness checks are not run, the report says `skipped: specification task`, and the gate is `PASS`. |
+| `harness` | When the diff touches `src/`, `client/`, `scripts/harness/`, `Antrax.slnx`, `Directory.Build.props`, or `global.json`, or when harness-scope classification fails: `./scripts/harness/run-all-checks.sh` prints `HARNESS_ALL_CHECKS_OK` after covering `HARNESS_CHECK_OK`, `HARNESS_SESSION_CHECK_OK`, `HARNESS_ROSTER_CHECK_OK`, `HARNESS_LOBBY_CHECK_OK`, `HARNESS_PHASE_CHECK_OK`, `HARNESS_ARENA_CHECK_OK`, `HARNESS_COMBAT_CHECK_OK`, `HARNESS_BOMB_CHECK_OK`, and `HARNESS_MATCH_CHECK_OK` once each. When the diff touches none of those paths: the harness suite and the individual harness checks are not run, the report says `skipped: diff touches no harness path`, and the gate is `PASS`. |
 | `docs` | Wiki-ready docs match the change, the index links new pages, and the .NET 10 SDK prerequisite stays visible |
 | `scope` | The change stays inside the requested task and does not implement later match slices by accident |
 | `commits` | Every new commit is a Conventional Commit, and the commit-msg hook still rejects a non-conforming message |
@@ -62,7 +83,9 @@ A failed gate is a critical finding.
 
 Skip analysis only when the task is a specification task and the diff changes no code file. Static analysis builds the code. If the spec diff changes no code, analysis of unchanged code is wasteful. If any code file changes, run analysis.
 
-On a specification task, still inspect docs, scope, and commits. Still read the diff and score the rubric.
+Skip the harness only when the diff touches none of the harness paths listed above, and harness-scope classification did not fail.
+
+On a specification task, or when the harness is skipped, still inspect docs, scope, and commits. Still read the diff and score the rubric.
 
 ## Diff rule
 
@@ -121,7 +144,7 @@ Score each criterion with an integer from 1 to 5. `correctness` is not a criteri
 ### `failing_test`
 
 - 5: A check added or changed in the diff would fail if the bug in this diff existed, and the report names that check and its output. A check that was already green on the base branch cannot earn this 5. A docs-only diff cannot score 5.
-- 4: The existing harness stays green, and the report cites the gap between that unchanged harness and the claimed contract. This is the highest score when the diff adds no check that would fail for the bug. On a specification task whose harness gate was skipped, this 4 is allowed when the report cites that skip and the gap between the unrun harness and the claimed contract.
+- 4: The existing harness stays green, and the report cites the gap between that unchanged harness and the claimed contract. This is the highest score when the diff adds no check that would fail for the bug. When the harness gate was skipped because the diff touches no harness path, this 4 is allowed when the report cites that skip and the gap between the unrun harness and the claimed contract.
 - 3: A check is green, and it does not exercise the claimed behavior of the diff.
 - 2: No check covers the claimed behavior of the diff.
 - 1: A required check fails, or the claim cannot be tested.
@@ -150,7 +173,7 @@ Critical findings include: a failed gate, a secret in the diff, a change that im
 
    That command must exit non-zero.
 
-3. Read the task prompt and `git diff <base>...HEAD`, usually against `origin/master`. Classify the task as `implementation` or `specification`. List the files the diff changes.
+3. Read the task prompt and `git diff <base>...HEAD`, usually against `origin/master`. Classify the task as `implementation` or `specification`. List the files the diff changes. Classify harness scope from those files. You may run `./scripts/ci/classify-diff.sh <base> HEAD` and use `skip_harness`. If that classification fails, run the harness.
 4. Run static analysis unless the skip rule allows skipping it:
 
    ```bash
@@ -159,15 +182,15 @@ Critical findings include: a failed gate, a secret in the diff, a change that im
 
    A passing run prints `ANALYSIS_OK`. On a specification task whose diff changes no code file, do not run this command. Record `analysis` as `PASS` with `skipped: specification task, diff changes no code`. If any code file changes, run analysis and wait for `ANALYSIS_OK`.
 
-5. Run every harness check once unless the task is a specification task. Do not also run the individual checks:
+5. Run every harness check once unless the harness-scope skip allows skipping it. Do not also run the individual checks:
 
    ```bash
    ./scripts/harness/run-all-checks.sh
    ```
 
-   Wait for `HARNESS_ALL_CHECKS_OK` on an implementation task. On a specification task, do not run `./scripts/harness/run-all-checks.sh` and do not run the individual harness checks. Record `harness` as `PASS` with `skipped: specification task`.
+   Wait for `HARNESS_ALL_CHECKS_OK` when the diff touches a harness path, or when harness-scope classification fails. When the diff touches none of those paths, do not run `./scripts/harness/run-all-checks.sh` and do not run the individual harness checks. Record `harness` as `PASS` with `skipped: diff touches no harness path`.
 
-6. Score only that change. Unchanged files may be read for context, and they cannot be the evidence for a 5. Still inspect docs, scope, and commits on a specification task.
+6. Score only that change. Unchanged files may be read for context, and they cannot be the evidence for a 5. Still inspect docs, scope, and commits when the harness is skipped or the task is a specification task.
 7. Mark each gate `PASS` or `FAIL`. Score every code criterion from 1 to 5. Cite evidence for every score, and mark each citation `in_diff: yes` or `in_diff: no`. List each finding with severity `critical`, `far`, or `note`.
 8. Write the result to `logs/review/latest.md` using the report shape below.
 9. Print `REVIEW_PASS` only when the pass bar is met. Otherwise print `REVIEW_FAIL`.
@@ -189,7 +212,7 @@ diff_files: <files changed against the base>
 | Gate | Result |
 | --- | --- |
 | analysis | PASS, FAIL, or PASS (skipped: specification task, diff changes no code) |
-| harness | PASS, FAIL, or PASS (skipped: specification task) |
+| harness | PASS, FAIL, or PASS (skipped: diff touches no harness path) |
 | docs | PASS or FAIL |
 | scope | PASS or FAIL |
 | commits | PASS or FAIL |
