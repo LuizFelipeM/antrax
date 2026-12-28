@@ -264,7 +264,7 @@ That command:
 5. At each round start, requires every player to see the same phase, sides, and score, and to spawn for the current role at full health with the bomb on its spawn
 6. After rounds 1 and 2, requires the expected winner, cause, and score, and refuses fighting during intermission
 7. Requires the match to end 3-0 and return the same players to a cleared lobby, then starts a new match
-8. Starts a second server and plays the same match as 3v3 with six connections, adding a bomb handoff, a round that continues after one death, and a bomb dropped on carrier death
+8. Starts a second server and plays the same match as 3v3 with six connections, adding a bomb handoff, a round that continues until the last enemy dies, and a bomb dropped on carrier death
 9. Stops the server
 
 The check waits for each phase to change. Round end and match end can pass between two client reads, so the script also requires the final result in the server log. `MATCH_CHECK_SECONDS` records how long the two matches took.
@@ -280,7 +280,7 @@ The phase, arena, combat, bomb, and match checks speed up the server clock in sc
 | `ANTRAX_HARNESS_CLOCK_SCALE` | Speeds up the match phase clock and the plant, defuse, and secure timers | 10 |
 | `ANTRAX_HARNESS_IDLE_SCALE` | Speeds up the idle timeout | 20 |
 
-Only a Debug server build honors these variables. Without them the server runs in real time, and a Release build ignores them. A scaled server prints `HARNESS_CLOCK`. Arena movement and combat always run in real time, and the arena movement scenario uses the default real-time clock. The combat check uses a phase scale of 4, overridable with `ANTRAX_HARNESS_COMBAT_SCALE`. The bomb check uses 4 for its main match and 10 for its timer match, overridable with `ANTRAX_HARNESS_BOMB_SCALE` and `ANTRAX_HARNESS_BOMB_TIMER_SCALE`. The bomb throw runs in real time. The match check uses 6, overridable with `ANTRAX_HARNESS_MATCH_SCALE`.
+Only a Debug server build honors these variables. Without them the server runs in real time, and a Release build ignores them. A scaled server prints `HARNESS_CLOCK`. Arena movement and combat always run in real time, and the arena movement scenario uses the default real-time clock. The combat check uses a phase scale of 4, overridable with `ANTRAX_HARNESS_COMBAT_SCALE`. The bomb check uses 4 for its main match and 10 for its timer match, overridable with `ANTRAX_HARNESS_BOMB_SCALE` and `ANTRAX_HARNESS_BOMB_TIMER_SCALE`. The bomb throw runs in real time. The match check uses 6, overridable from 1 to 8 with `ANTRAX_HARNESS_MATCH_SCALE`.
 
 Override the defaults with `ANTRAX_HARNESS_TEST_SCALE` and `ANTRAX_HARNESS_TEST_IDLE_SCALE`. Set both to `1` to run in real time.
 
@@ -511,7 +511,7 @@ The bomb check also fails if:
 The match check also fails if:
 
 - The bomb check does not print `HARNESS_BOMB_CHECK_OK`
-- `ANTRAX_HARNESS_MATCH_SCALE` is not a whole number from 1 to 60
+- `ANTRAX_HARNESS_MATCH_SCALE` is not a whole number from 1 to 8
 - A round starts with the wrong spawns, health, characters, or bomb
 - Players see different match state
 - A round ends with the wrong winner, cause, or score
