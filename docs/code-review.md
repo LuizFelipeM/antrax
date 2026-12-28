@@ -46,7 +46,7 @@ A specification task is a docs or spec change whose prompt asks to write or upda
 
 An implementation task keeps the current analysis and harness gates.
 
-CI in `.github/workflows/harness.yml` still runs analysis and every harness check on every push and pull request. The skip rule is for the local code-review gates only.
+CI in `.github/workflows/harness.yml` classifies each pull request and push from the changed files only. It has no task prompt. Documentation for that classification is Markdown under `docs/`, `README.md`, the review skills, the review agent, and the pre-PR rule. CI skips the harness when the diff is documentation only, or documentation plus `scripts/docs/export-wiki.sh` as the only code change. CI skips analysis only when the diff changes no code file. Any other code change runs `./scripts/analysis/run-analysis.sh` and `./scripts/harness/run-all-checks.sh`. The Conventional Commits job still runs. The local review skip still uses the task prompt and the diff.
 
 ## Gates
 
