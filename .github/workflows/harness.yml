@@ -52,7 +52,7 @@ jobs:
       - name: Skip static analysis
         if: steps.classify.outputs.skip_analysis == 'true'
         run: |
-          echo "skipped: specification diff, ${{ steps.classify.outputs.reason }}"
+          echo "skipped: ${{ steps.classify.outputs.reason }}"
       - name: Upload analysis logs
         if: always()
         uses: actions/upload-artifact@v4
@@ -85,7 +85,7 @@ jobs:
       - name: Skip harness suite
         if: steps.classify.outputs.skip_harness == 'true'
         run: |
-          echo "skipped: specification diff, ${{ steps.classify.outputs.reason }}"
+          echo "skipped: ${{ steps.classify.outputs.reason }}"
       - name: Upload harness logs
         if: always()
         uses: actions/upload-artifact@v4

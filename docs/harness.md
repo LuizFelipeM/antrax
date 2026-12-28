@@ -14,7 +14,7 @@ Static analysis for the C# projects is a separate command: `./scripts/analysis/r
 
 ## All checks
 
-The code-review harness gate runs every check once on an implementation task. A specification task skips the harness suite and the individual harness checks during review. CI skips this suite when the pull request or push diff is documentation only, or documentation plus `scripts/docs/export-wiki.sh` as the only code change. Any other code change runs static analysis and this suite. Conventional Commits still run. When CI does run the harness, it uses:
+The code-review harness gate and CI run every check once only when the diff touches `src/`, `client/`, `scripts/harness/`, `Antrax.slnx`, `Directory.Build.props`, or `global.json`. `src/` is the server and protocol, including `src/Antrax.Server/Antrax.Server.csproj` and `src/Antrax.Protocol/Antrax.Protocol.csproj`. `client/` is the Godot client, including `client/Antrax.Client.csproj` and `client/Antrax.Client.sln`. Analysis builds `Antrax.slnx`. The harness builds those three project files. `Directory.Build.props` and `global.json` are the shared build files those checks use. Every other change skips this suite, including workflow files, review rules, and documentation. A classifier failure still runs the harness. CI still skips analysis only when the diff changes no code file. Conventional Commits still run. When CI or the review does run the harness, it uses:
 
 ```bash
 ./scripts/harness/run-all-checks.sh

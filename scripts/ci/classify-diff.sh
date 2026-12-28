@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # Classify a pull request or push diff for CI skip decisions.
 # CI has no task prompt, so classification uses the changed files only.
-# Documentation paths match the local code-review skip list.
+# The harness runs only when the diff touches src/, client/, scripts/harness/,
+# Antrax.slnx, Directory.Build.props, or global.json.
+# Analysis still skips only when the diff changes no code file.
 # Usage: ./scripts/ci/classify-diff.sh [base] [head]
 # With no args, reads the GitHub Actions event range.
 set -euo pipefail
@@ -23,6 +25,19 @@ is_documentation_path() {
     .agents/skills/*) return 0 ;;
     .cursor/agents/code-review.md) return 0 ;;
     .cursor/rules/pre-pr-review.mdc) return 0 ;;
+  esac
+  return 1
+}
+
+is_harness_path() {
+  local path="$1"
+  case "$path" in
+    src/*) return 0 ;;
+    client/*) return 0 ;;
+    scripts/harness/*) return 0 ;;
+    Antrax.slnx) return 0 ;;
+    Directory.Build.props) return 0 ;;
+    global.json) return 0 ;;
   esac
   return 1
 }
@@ -124,18 +139,18 @@ else
 fi
 
 has_code=false
-has_non_wiki_code=false
+has_harness_path=false
 
 if [[ -n "$changed_files" ]]; then
   while IFS= read -r path; do
     [[ -z "$path" ]] && continue
+    if is_harness_path "$path"; then
+      has_harness_path=true
+    fi
     if is_documentation_path "$path"; then
       continue
     fi
     has_code=true
-    if [[ "$path" != "scripts/docs/export-wiki.sh" ]]; then
-      has_non_wiki_code=true
-    fi
   done <<<"$changed_files"
 fi
 
@@ -145,18 +160,20 @@ else
   skip_analysis=false
 fi
 
-if [[ "$has_non_wiki_code" == false ]]; then
+if [[ "$has_harness_path" == false ]]; then
   skip_harness=true
 else
   skip_harness=false
 fi
 
 if [[ "$skip_harness" == true && "$skip_analysis" == true ]]; then
-  reason="documentation only, diff changes no code file"
+  reason="diff changes no code file and touches no harness path"
 elif [[ "$skip_harness" == true ]]; then
-  reason="documentation plus scripts/docs/export-wiki.sh as the only code change"
+  reason="diff touches no harness path"
+elif [[ "$skip_analysis" == true ]]; then
+  reason="harness path change runs the harness suite"
 else
-  reason="code change runs static analysis and the harness suite"
+  reason="harness path change runs static analysis and the harness suite"
 fi
 
 emit
