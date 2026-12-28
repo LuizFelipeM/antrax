@@ -45,6 +45,7 @@ Read this against the live lobby, the six-client session, and the recorded match
 - Arena check: `./scripts/harness/run-arena-check.sh`
 - Combat check: `./scripts/harness/run-combat-check.sh`
 - Bomb check: `./scripts/harness/run-bomb-check.sh`
+- Match check: `./scripts/harness/run-match-check.sh`
 
 The live loop includes the lobby, match and round phases, this arena, combat, and the bomb plant.
 
