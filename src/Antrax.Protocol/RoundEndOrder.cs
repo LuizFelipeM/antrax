@@ -2,7 +2,7 @@ namespace Antrax.Protocol;
 
 /// <summary>
 /// Settled simultaneous round-end order: objective, then elimination, then timer.
-/// The objective event is recorded here and is not produced yet.
+/// The server resolves every round end through this order.
 /// </summary>
 public static class RoundEndOrder
 {

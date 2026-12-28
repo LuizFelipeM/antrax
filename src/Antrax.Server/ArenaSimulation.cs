@@ -14,10 +14,12 @@ internal sealed partial class ArenaSimulation
     {
         _bodies.Clear();
         ClearAttacks();
+        ClearBomb();
     }
 
     public void Remove(int playerId)
     {
+        RemoveFromBomb(playerId);
         _bodies.Remove(playerId);
         _projectiles.RemoveAll(projectile => projectile.OwnerId == playerId);
         _pendingAttacks.RemoveAll(attack => attack.OwnerId == playerId);
@@ -86,6 +88,11 @@ internal sealed partial class ArenaSimulation
         body.A = a;
         body.S = s;
         body.D = d;
+        if (IsMoving(body))
+        {
+            InterruptBombAction(playerId);
+        }
+
         error = "";
         return true;
     }

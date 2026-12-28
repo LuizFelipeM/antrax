@@ -2,7 +2,7 @@ namespace Antrax.Protocol;
 
 /// <summary>
 /// Accepted first-arena values. Movement speed comes from <see cref="Characters"/>.
-/// Bomb-site positions stay open and are not placed here.
+/// Bomb sites are placed in <see cref="BombRules"/>.
 /// </summary>
 public static class ArenaMap
 {

@@ -23,5 +23,9 @@ public static class MessageTypes
     public const string Attack = "attack";
     public const string Skill = "skill";
     public const string Combat = "combat";
+    public const string Bomb = "bomb";
+    public const string BombThrow = "bomb_throw";
+    public const string BombPlant = "bomb_plant";
+    public const string BombDefuse = "bomb_defuse";
     public const string Error = "error";
 }

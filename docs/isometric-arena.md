@@ -14,7 +14,7 @@ The lobby puts joined players on a 3v3 lobby, has the server assign conquer or p
 
 The phase machine takes over after that lobby start: match start, live rounds, round end, intermission, side swap, late join, match end, and return to lobby. See [Match and round phases](match-and-round-phases.md).
 
-This slice adds the shared arena those live rounds use: the required isometric camera, the semi-fixed camera that follows the player's character and moves toward the mouse direction, one shared map, role spawns, WASD movement, mouse aim, and the reserved skill input map. Combat, input, and death are recorded in [Combat, input, and death](combat-input-death.md). Skill effects stay open. The bomb plant is specified in [Round objective](round-objective.md). Crystal claim is no longer the settled objective.
+This slice adds the shared arena those live rounds use: the required isometric camera, the semi-fixed camera that follows the player's character and moves toward the mouse direction, one shared map, role spawns, WASD movement, mouse aim, and the reserved skill input map. Combat, input, and death are recorded in [Combat, input, and death](combat-input-death.md). Skill effects stay open. The bomb plant is recorded in [Round objective](round-objective.md). Crystal claim is no longer the settled objective.
 
 ## Starting point
 
@@ -24,7 +24,7 @@ Read this against the live lobby, the six-client session, and the recorded match
 - Dedicated C# server in `src/Antrax.Server/`
 - Shared C# protocol in `src/Antrax.Protocol/` (TCP newline JSON)
 - Default endpoint `127.0.0.1:17777`, overridable with `ANTRAX_HOST` and `ANTRAX_PORT`
-- Messages: `join`, `join_ack`, `ping`, `pong`, `session`, `session_state`, `ready`, `unready`, `lobby`, `lobby_state`, `phase`, `timer`, `sides`, `score`, `move`, `aim`, `arena`, `character`, `attack`, `skill`, `combat`, `error`
+- Messages: `join`, `join_ack`, `ping`, `pong`, `session`, `session_state`, `ready`, `unready`, `lobby`, `lobby_state`, `phase`, `timer`, `sides`, `score`, `move`, `aim`, `arena`, `character`, `attack`, `skill`, `combat`, `bomb`, `bomb_throw`, `bomb_plant`, `bomb_defuse`, `error`
 - `join_ack` returns a server-assigned `playerId`
 - One dedicated server process is one session of currently joined players
 - After join, those players are in the lobby until a match starts
@@ -44,8 +44,9 @@ Read this against the live lobby, the six-client session, and the recorded match
 - Phase check: `./scripts/harness/run-phase-check.sh`
 - Arena check: `./scripts/harness/run-arena-check.sh`
 - Combat check: `./scripts/harness/run-combat-check.sh`
+- Bomb check: `./scripts/harness/run-bomb-check.sh`
 
-The live loop includes the lobby, match and round phases, this arena, and combat. The bomb plant is specified and not built. Combat, input, and death are built.
+The live loop includes the lobby, match and round phases, this arena, combat, and the bomb plant.
 
 ## Scope
 
@@ -67,8 +68,7 @@ This slice does not cover:
 - Implementing combat. Combat, input, and death are recorded in [Combat, input, and death](combat-input-death.md)
 - Character names, health values, damage values, or skill effects
 - Per-character speeds
-- The bomb plant, which is specified in [Round objective](round-objective.md)
-- Pickup distance, throw controls, throw distance, and exact bomb-site positions
+- The bomb plant, which is recorded in [Round objective](round-objective.md)
 - In-game bots
 - Matchmaking, accounts, hosting, or public servers
 - Changing the server off C# or the client off the current Godot C# project
@@ -110,7 +110,7 @@ Players in a live round share one map.
 
 The first arena map is a flat rectangle, 40 by 24 meters, with flat colors and no final art.
 
-The round objective is a bomb plant on that map. The map has two bomb sites. See [Round objective](round-objective.md). Exact bomb-site positions stay open. This page does not place bomb sites as settled rules.
+The round objective is a bomb plant on that map. The map has two bomb sites. See [Round objective](round-objective.md). Site A is at (4, 8) and site B is at (4, -8), each a circle with a 2.5 m radius.
 
 ## Collision
 
@@ -181,7 +181,7 @@ This page does not change those lobby rules. How the server splits players acros
 
 The phase machine remains the match clock and the phase list. See [Match and round phases](match-and-round-phases.md).
 
-That phase page records lobby, match start, round live, round end, intermission, match end, and return to lobby. A live round lasts 180 seconds. Protect wins if that timer expires before a successful plant is secured. A round also ends on the bomb objective or on full elimination. If the bomb is planted, the round continues until the 40-second secure finishes, protect defuses, or the planted side is fully eliminated. If round-end events happen together, objective wins, then elimination, then timer. Dead players stay dead until the round ends. The match is first to 3 round wins. After match end, players return to the lobby.
+That phase page records lobby, match start, round live, round end, intermission, match end, and return to lobby. A live round lasts 180 seconds. Protect wins if that timer expires before a successful plant is secured. A round also ends on the bomb objective or on full elimination. If the bomb is planted, the round continues until the 40-second secure finishes, protect defuses, or either side is fully eliminated. If round-end events happen together, objective wins, then elimination, then timer. Dead players stay dead until the round ends. The match is first to 3 round wins. After match end, players return to the lobby.
 
 A live round is one contest on the shared map. Conquer plants a bomb to gather the crystals. Protect stops that plant. That contest uses this shared map and the required isometric camera. See [Round objective](round-objective.md).
 
@@ -266,10 +266,9 @@ These stay open. This slice does not treat them as settled rules:
 
 - Skill effects, which stay open on [Combat, input, and death](combat-input-death.md)
 - Gamepad button names
-- Pickup distance, throw controls, throw distance, and exact bomb-site positions, which stay open on [Round objective](round-objective.md)
 - Final map art
 
-Crystal claim is no longer the settled objective. Bomb sites are not placed as settled rules.
+Crystal claim is no longer the settled objective. Bomb sites are recorded in [Round objective](round-objective.md).
 
 ## Related pages
 

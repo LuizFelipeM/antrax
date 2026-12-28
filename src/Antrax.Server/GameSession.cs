@@ -20,11 +20,11 @@ public sealed class GameSession
     private int _conquerTeamWins;
     private int _protectTeamWins;
     private bool _sidesSwapped;
-    private bool _bombPlanted;
     private string? _lastRoundWinner;
     private string? _lastRoundEndCause;
     private readonly ArenaSimulation _arena = new();
     private DateTime? _lastArenaTick;
+    private string? _objectiveWinner;
 
     public GameSession(ServerClock? clock = null)
     {
@@ -113,6 +113,11 @@ public sealed class GameSession
 
             if (MatchPhases.IsMatchInProgress(_phase))
             {
+                if (_phase == MatchPhases.RoundLive)
+                {
+                    TickBombLocked(0, Clock.PhaseNow());
+                }
+
                 EndRoundIfEliminatedLocked();
                 return false;
             }
@@ -178,6 +183,8 @@ public sealed class GameSession
             if (_phase == MatchPhases.RoundLive)
             {
                 _arena.TickCombat(Math.Max(0, delta), utcNow);
+                var phaseNow = Clock.PhaseNow();
+                TickBombLocked(Math.Max(0, delta), phaseNow);
                 EndRoundIfEliminatedLocked();
             }
         }
@@ -248,8 +255,62 @@ public sealed class GameSession
                 return false;
             }
 
+            // Reserved skills have no effect yet. A skill with an effect interrupts
+            // its user's plant or defuse with _arena.InterruptBombAction(playerId).
             error = "";
             return true;
+        }
+    }
+
+    public bool TryThrowBomb(int playerId, out string error)
+    {
+        lock (_gate)
+        {
+            if (!_players.ContainsKey(playerId))
+            {
+                error = "join required before bomb_throw";
+                return false;
+            }
+
+            return _arena.TryThrowBomb(playerId, _phase, DateTime.UtcNow, out error);
+        }
+    }
+
+    public bool TryHoldBomb(int playerId, string action, bool? held, out string error)
+    {
+        lock (_gate)
+        {
+            if (!_players.ContainsKey(playerId))
+            {
+                error = "join required before bomb";
+                return false;
+            }
+
+            return _arena.TryHoldBomb(playerId, action, held, _phase, Clock.PhaseNow(), out error);
+        }
+    }
+
+    /// <summary>
+    /// Hook for crowd-control effects such as stun or knock up. No effect calls it yet.
+    /// A future effect calls it on the affected player to reset that player's plant or defuse.
+    /// </summary>
+    public bool ApplyCrowdControl(int playerId)
+    {
+        lock (_gate)
+        {
+            return _arena.InterruptBombAction(playerId);
+        }
+    }
+
+    public ProtocolMessage BombSnapshot()
+    {
+        lock (_gate)
+        {
+            var message = _arena.BombSnapshot(Clock.PhaseNow());
+            message.Phase = _phase;
+            message.Side = _lastRoundWinner;
+            message.RoundEndCause = _lastRoundEndCause;
+            return message;
         }
     }
 
@@ -434,22 +495,13 @@ public sealed class GameSession
 
             if (_phase == MatchPhases.RoundLive)
             {
-                if (_bombPlanted)
+                // A plant due by expiry finishes on the next arena tick, after that tick's deaths.
+                if (_arena.PlantFinishesBy(_phaseEndsAt.Value))
                 {
-                    // A planted bomb keeps the round open until secure, defuse,
-                    // or planted-side elimination. Those events are not built yet.
-                    _phaseEndsAt = null;
                     return;
                 }
 
-                var timerWinner = LobbySides.Protect;
-                var eliminationWinner = EliminationWinnerLocked();
-                var winner = RoundEndOrder.Resolve(
-                    objectiveWinner: null,
-                    eliminationWinner,
-                    timerWinner);
-                var cause = eliminationWinner is null ? RoundEndOrder.Timer : RoundEndOrder.Elimination;
-                AwardRoundLocked(winner ?? LobbySides.Protect, cause);
+                ExpireRoundLocked();
                 return;
             }
 
@@ -493,7 +545,6 @@ public sealed class GameSession
         _conquerTeamWins = 0;
         _protectTeamWins = 0;
         _sidesSwapped = false;
-        _bombPlanted = false;
         _lastRoundWinner = null;
         _lastRoundEndCause = null;
         return true;
@@ -516,10 +567,21 @@ public sealed class GameSession
 
         PlacePlayingPlayersLocked();
         _arena.StartRound(DateTime.UtcNow);
-        _bombPlanted = false;
+        _objectiveWinner = null;
+        _arena.SpawnBomb(utcNow);
         _phase = MatchPhases.RoundLive;
         _phaseEndsAt = utcNow.AddSeconds(ProtocolDefaults.RoundSeconds);
         EndRoundIfEliminatedLocked();
+    }
+
+    private void TickBombLocked(double deltaSeconds, DateTime phaseNow)
+    {
+        _objectiveWinner = _arena.TickBomb(deltaSeconds, phaseNow, _phaseEndsAt);
+        if (_arena.BombPlanted)
+        {
+            // A planted bomb keeps the round open until secure, defuse, or elimination.
+            _phaseEndsAt = null;
+        }
     }
 
     private void EndRoundIfEliminatedLocked()
@@ -529,12 +591,21 @@ public sealed class GameSession
             return;
         }
 
-        var eliminationWinner = EliminationWinnerLocked();
-        var winner = RoundEndOrder.Resolve(objectiveWinner: null, eliminationWinner, timerWinner: null);
+        var winner = RoundEndOrder.Resolve(_objectiveWinner, EliminationWinnerLocked(), timerWinner: null);
         if (winner is not null)
         {
-            AwardRoundLocked(winner, RoundEndOrder.Elimination);
+            AwardRoundLocked(winner, _objectiveWinner is null ? RoundEndOrder.Elimination : RoundEndOrder.Objective);
         }
+    }
+
+    private void ExpireRoundLocked()
+    {
+        var eliminationWinner = EliminationWinnerLocked();
+        var winner = RoundEndOrder.Resolve(_objectiveWinner, eliminationWinner, LobbySides.Protect);
+        var cause = _objectiveWinner is not null
+            ? RoundEndOrder.Objective
+            : eliminationWinner is null ? RoundEndOrder.Timer : RoundEndOrder.Elimination;
+        AwardRoundLocked(winner ?? LobbySides.Protect, cause);
     }
 
     private string? EliminationWinnerLocked()
@@ -579,6 +650,8 @@ public sealed class GameSession
         _lastRoundWinner = winnerSide;
         _lastRoundEndCause = cause;
         _arena.ClearAttacks();
+        _arena.ClearBomb();
+        _objectiveWinner = null;
         _phase = MatchPhases.RoundEnd;
         _phaseEndsAt = null;
         foreach (var player in _players.Values)
@@ -627,7 +700,7 @@ public sealed class GameSession
         _conquerTeamWins = 0;
         _protectTeamWins = 0;
         _sidesSwapped = false;
-        _bombPlanted = false;
+        _objectiveWinner = null;
         _lastRoundWinner = null;
         _lastRoundEndCause = null;
         foreach (var player in _players.Values)

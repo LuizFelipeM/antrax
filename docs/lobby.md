@@ -10,7 +10,7 @@ Before any harness run of this slice, install a .NET 10 SDK. A `dotnet` runtime 
 
 The merged session holds up to six joined clients on one dedicated server, with unique player ids and a shared session view. Empty slots stay empty. See [Session up to 3v3](session-up-to-3v3.md).
 
-This slice adds the lobby on that session: side slots, server assignment of conquer or protect at match start, even-side start with at least 2 players, ready-up, clear ready, odd-count stay, seventh-join refusal, lobby disconnect removal, a late join after match start that fills the smaller side, and a disconnect after match start that leaves the match short-handed. Match and round phases are recorded in [Match and round phases](match-and-round-phases.md). The isometric arena is recorded in [Isometric arena](isometric-arena.md). The bomb plant is specified in [Round objective](round-objective.md). Combat, input, and death are recorded in [Combat, input, and death](combat-input-death.md). That combat slice is built. The late-join play restriction is enforced by the phase machine: a late join cannot play until the next round.
+This slice adds the lobby on that session: side slots, server assignment of conquer or protect at match start, even-side start with at least 2 players, ready-up, clear ready, odd-count stay, seventh-join refusal, lobby disconnect removal, a late join after match start that fills the smaller side, and a disconnect after match start that leaves the match short-handed. Match and round phases are recorded in [Match and round phases](match-and-round-phases.md). The isometric arena is recorded in [Isometric arena](isometric-arena.md). The bomb plant is recorded in [Round objective](round-objective.md). Combat, input, and death are recorded in [Combat, input, and death](combat-input-death.md). That combat slice is built. The late-join play restriction is enforced by the phase machine: a late join cannot play until the next round.
 
 ## Current lobby
 
@@ -20,7 +20,7 @@ See [Architecture](architecture.md), [Harness](harness.md), and [Session up to 3
 - Dedicated C# server in `src/Antrax.Server/`
 - Shared C# protocol in `src/Antrax.Protocol/` (TCP newline JSON)
 - Default endpoint `127.0.0.1:17777`, overridable with `ANTRAX_HOST` and `ANTRAX_PORT`
-- Messages: `join`, `join_ack`, `ping`, `pong`, `session`, `session_state`, `ready`, `unready`, `lobby`, `lobby_state`, `phase`, `timer`, `sides`, `score`, `move`, `aim`, `arena`, `character`, `attack`, `skill`, `combat`, `error`
+- Messages: `join`, `join_ack`, `ping`, `pong`, `session`, `session_state`, `ready`, `unready`, `lobby`, `lobby_state`, `phase`, `timer`, `sides`, `score`, `move`, `aim`, `arena`, `character`, `attack`, `skill`, `combat`, `bomb`, `bomb_throw`, `bomb_plant`, `bomb_defuse`, `error`
 - `join_ack` returns a server-assigned `playerId`
 - One dedicated server process is one session of currently joined players
 - After join, those players are in the lobby until a match starts
@@ -77,7 +77,7 @@ This slice does not cover:
 - Round timer, score, side swap, or return to lobby after a match
 - The isometric arena, which is recorded in [Isometric arena](isometric-arena.md)
 - Implementing combat. Combat, input, and death are recorded in [Combat, input, and death](combat-input-death.md)
-- The bomb objective, which is specified in [Round objective](round-objective.md)
+- The bomb objective, which is recorded in [Round objective](round-objective.md)
 - In-game bots
 - Matchmaking, accounts, hosting, or public servers
 - Changing the server off C# or the client off the current Godot C# project
@@ -262,11 +262,11 @@ A passing run prints `HARNESS_LOBBY_CHECK_OK`. The one-client check still prints
 
 ## Open details
 
-Combat is recorded in [Combat, input, and death](combat-input-death.md). Skill effects stay open there. Pickup distance, throw controls, throw distance, and exact bomb-site positions stay open on [Round objective](round-objective.md).
+Combat is recorded in [Combat, input, and death](combat-input-death.md). Skill effects stay open there. The bomb plant is recorded in [Round objective](round-objective.md).
 
 Player ids are not reused after a disconnect. Display names must be unique. Idle timeout is 2 minutes.
 
-Live-round disconnect, the 180-second timer, protect win if that timer expires before a successful plant is secured, side swap after 2 rounds, first to 3, and return to lobby are recorded in [Match and round phases](match-and-round-phases.md). The bomb plant is specified in [Round objective](round-objective.md) and is not built yet. Late join after match start fills the smaller side, or either open side on a tie. A 1v1 start plus one late join is 2v1, and that 2v1 is correct.
+Live-round disconnect, the 180-second timer, protect win if that timer expires before a successful plant is secured, side swap after 2 rounds, first to 3, and return to lobby are recorded in [Match and round phases](match-and-round-phases.md). The bomb plant is recorded in [Round objective](round-objective.md) and is built. Late join after match start fills the smaller side, or either open side on a tie. A 1v1 start plus one late join is 2v1, and that 2v1 is correct.
 
 ## Related pages
 

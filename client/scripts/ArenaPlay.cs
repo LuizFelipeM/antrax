@@ -21,6 +21,10 @@ public partial class ArenaPlay : Node3D
     private bool _attackQueued;
     private string? _pickQueued;
     private readonly Queue<string> _skillsQueued = new();
+    private readonly BombInput _bombInput = new();
+    private BombView? _bombView;
+    private ProtocolMessage? _bomb;
+    private bool _throwQueued;
 
     public override void _Ready()
     {
@@ -45,6 +49,11 @@ public partial class ArenaPlay : Node3D
         if (@event.IsActionPressed("basic_attack"))
         {
             _attackQueued = true;
+        }
+
+        if (@event.IsActionPressed(BombInput.ThrowAction))
+        {
+            _throwQueued = true;
         }
 
         foreach (var slot in Characters.SkillSlots)
@@ -125,6 +134,7 @@ public partial class ArenaPlay : Node3D
                 var arena = await _channel.ReceiveAsync(timeout.Token);
                 ApplyArena(arena);
                 await SendCombatInputAsync(_channel, mouseWorld, timeout.Token);
+                await SendBombInputAsync(_channel, timeout.Token);
                 await Task.Delay(20);
             }
         }
@@ -160,6 +170,38 @@ public partial class ArenaPlay : Node3D
         {
             await SendCombatAsync(channel, new ProtocolMessage { Type = MessageTypes.Skill, Slot = slot }, cancellationToken);
         }
+    }
+
+    private async Task SendBombInputAsync(LineChannel channel, CancellationToken cancellationToken)
+    {
+        var self = _state?.Players?.FirstOrDefault(player => player.PlayerId == _playerId);
+        var messages = _bombInput.Next(
+            Input.IsActionPressed(BombInput.UseAction),
+            _throwQueued,
+            _state?.Phase,
+            self?.Side,
+            _playerId,
+            _bomb);
+        _throwQueued = false;
+        foreach (var message in messages)
+        {
+            await channel.SendAsync(message, cancellationToken);
+            ApplyBomb(await channel.ReceiveAsync(cancellationToken));
+        }
+
+        await channel.SendAsync(new ProtocolMessage { Type = MessageTypes.Bomb }, cancellationToken);
+        ApplyBomb(await channel.ReceiveAsync(cancellationToken));
+    }
+
+    private void ApplyBomb(ProtocolMessage message)
+    {
+        if (message.Type != MessageTypes.Bomb)
+        {
+            return;
+        }
+
+        _bomb = message;
+        _bombView?.Apply(message, _playerId);
     }
 
     private async Task SendCombatAsync(LineChannel channel, ProtocolMessage message, CancellationToken cancellationToken)
@@ -274,6 +316,9 @@ public partial class ArenaPlay : Node3D
 
         _combat = new CombatView();
         AddChild(_combat);
+
+        _bombView = new BombView();
+        AddChild(_bombView);
     }
 
     private static MeshInstance3D CreateBody(bool self)

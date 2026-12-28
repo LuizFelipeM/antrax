@@ -51,7 +51,7 @@ This slice does not cover:
 - Lobby slots, server side assignment, or ready-up
 - Rejecting a join because the current player count is odd
 - A match start, rounds, timer, score, or return to lobby
-- Combat, movement, camera, spawns, or the bomb objective. Combat, input, and death are recorded in [Combat, input, and death](combat-input-death.md)
+- Combat, movement, camera, spawns, or the bomb objective. Combat, input, and death are recorded in [Combat, input, and death](combat-input-death.md), and the bomb in [Round objective](round-objective.md)
 - In-game bots
 - Matchmaking, accounts, hosting, or public servers
 - Changing the server off C# or the client off the current Godot C# project
