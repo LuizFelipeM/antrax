@@ -103,7 +103,7 @@ At the maximum, the whole character body stays on screen, including the head and
 
 Aim uses the ground point that is actually under the cursor in the current camera view.
 
-A windowed client with no harness mode opens the join screen, then this arena view after a match starts. Headless harness modes keep the existing check path.
+A windowed client with no harness mode opens the join screen, then this arena view after a match starts. The match HUD is recorded in [Match HUD](match-hud.md). Headless harness modes keep the existing check path.
 
 ## Shared map
 

@@ -24,6 +24,8 @@ public partial class BombView : Node3D
 
     public string Status => _label?.Text ?? "";
 
+    public bool ShowScreenChrome { get; set; } = true;
+
     public override void _Ready()
     {
         foreach (var site in BombRules.Sites)
@@ -102,8 +104,9 @@ public partial class BombView : Node3D
             BombActions.Defuse => BombRules.DefuseMilliseconds,
             _ => 0,
         };
-        _progress.Visible = duration > 0;
+        _progress.Visible = ShowScreenChrome && duration > 0;
         _progress.Value = duration > 0 ? Math.Clamp((double)(bomb.ProgressMs ?? 0) / duration, 0, 1) : 0;
+        _label.Visible = ShowScreenChrome;
         _label.Text = StatusFor(bomb, playerId);
     }
 

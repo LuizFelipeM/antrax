@@ -140,7 +140,7 @@ The server refuses these requests with `error`:
 
 ## Client feedback
 
-The arena client draws flat site discs labeled A and B, a bomb marker, a progress bar for a plant or defuse, and a status line with the secure countdown. It polls `bomb` alongside `arena`. [Match HUD](match-hud.md) specifies the later bomb status and refused-action feedback.
+The arena client draws flat site discs labeled A and B and a bomb marker. The match HUD shows bomb status with the carrier's or actor's name, the plant or defuse progress bar, and refused-action feedback. It polls `bomb` alongside `arena`. See [Match HUD](match-hud.md).
 
 ## Harness
 

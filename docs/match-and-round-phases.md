@@ -180,7 +180,7 @@ If a team then has 3 round wins, the server enters match end. Otherwise the serv
 
 During round end, players may move and change ready, and may not fight.
 
-[Match HUD](match-hud.md) specifies a 5-second round end and a 10-second match end. Those durations are not built yet.
+Round end lasts 5 seconds and match end lasts 10 seconds. The `timer` message reports their remaining seconds. See [Match HUD](match-hud.md).
 
 ## Timer
 
