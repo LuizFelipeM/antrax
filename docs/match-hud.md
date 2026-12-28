@@ -12,7 +12,7 @@ A player should be able to follow a whole match from the screen: who is winning,
 
 The HUD only displays state that the C# server reports. The server stays authoritative, and clients send intent. The one server change in this slice is timing round end and match end. The match rules in [Match and round phases](match-and-round-phases.md) otherwise stay the same.
 
-Joining, the lobby view, and the ready control are outside this page.
+Joining, the lobby view, and the ready control are outside this page. The HUD is built after the client lobby, which provides the lobby panel and any join screen mentioned below.
 
 ## Round end and match end
 
@@ -65,7 +65,7 @@ The top-left corner stays free in case a ready control is shown during a match.
 
 **Your team (Conquer) 2 – 1 Enemy (Protect)**
 
-The player's team is always on the left, and each side shows its current role. The server reports `conquerScore` and `protectScore` for the current sides, so the client maps them through the player's own side.
+The player's team is always on the left, and each side shows its current role. The server reports `conquerScore` and `protectScore` for the current sides, so the client maps them through the player's own side from the same `sides` read that guards the score.
 
 ### Round number and timer
 
@@ -189,8 +189,8 @@ This slice adds no message and no field.
 | Score | `score` |
 
 - The client reads `phase`, `timer`, `sides`, and `score` twice a second and again as soon as `arena` reports a new phase. Between reads it counts the timer down locally.
-- To avoid pairing a score with the wrong sides at the swap, the client reads `sides`, `score`, and `sides` again, and discards that read if `swapped` changed.
-- The HUD appears when the client enters the arena and is hidden on the join screen, in the lobby, and on return to lobby. Only the last-match line remains in the lobby.
+- To avoid pairing a score with the wrong sides at the swap, the client reads `sides`, `score`, and `sides` again, and discards that read if `swapped` changed. The score uses the player's side from that `sides` read.
+- The HUD appears when the client enters the arena and is hidden before joining, in the lobby, and on return to lobby. Only the last-match line remains in the lobby.
 
 ## Harness
 
