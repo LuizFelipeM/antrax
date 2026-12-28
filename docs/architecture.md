@@ -31,7 +31,7 @@ Messages are one JSON object per line.
 
 | Direction | Type | Purpose |
 | --- | --- | --- |
-| Client → server | `join` | Ask to enter the server |
+| Client → server | `join` | Ask to enter the server. Optional `joinCode` when the server requires a join code |
 | Server → client | `join_ack` | Confirm the join and assign `playerId` |
 | Client → server | `ping` | Round-trip probe with an `id` |
 | Server → client | `pong` | Echo the same `id` |
@@ -68,6 +68,8 @@ Messages are one JSON object per line.
 This is a development protocol, not the final match protocol. Later match code can extend the same shared library.
 
 One running dedicated server is one session. After a successful join, the player is in that session until the connection closes. `session_state` lists each joined player's `playerId` and `name`. Six clients can stay connected at once and read the same membership. A two-client join still works. Empty slots stay empty. A seventh concurrent join is refused. See [Two-player session](two-player-session.md), [Session up to 3v3](session-up-to-3v3.md), and [Lobby](lobby.md).
+
+The windowed client join screen, lobby view, and join code are recorded in [Client lobby](client-lobby.md).
 
 The live lobby is recorded in [Lobby](lobby.md). That slice covers up to three slots per side, random server assignment of conquer or protect when a match is about to start, ready-up for all connected players, clear ready until the match starts, a minimum of 2 players, even sides only, odd-count stay, seventh-join refusal, no in-game bots, lobby disconnect removal before a live round, a late join after match start that fills the smaller side, and a disconnect after match start that leaves the match short-handed with no side reassignment. A player who joins after match start cannot play until the start of the next round.
 

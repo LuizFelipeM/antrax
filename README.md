@@ -67,10 +67,16 @@ Before running the harness, install a .NET 10 SDK. A `dotnet` runtime alone is n
 `run-match-check.sh` keeps those checks green, then plays a full 1v1 match and a full 3v3 match from the lobby back to the lobby.
 
 ```bash
+./scripts/harness/run-client-lobby-check.sh
+```
+
+`run-client-lobby-check.sh` keeps those checks green, then proves the join screen, lobby view, ready and unready, the join code, and retry after a failure.
+
+```bash
 ./scripts/harness/run-all-checks.sh
 ```
 
-`run-all-checks.sh` runs every check above once. CI always uses this command. The code-review harness gate uses this command on an implementation task. A specification task skips the harness suite during review. The phase, arena, combat, bomb, and match checks use a test-only clock speedup that production never uses.
+`run-all-checks.sh` runs every check above once. CI always uses this command. The code-review harness gate uses this command on an implementation task. A specification task skips the harness suite during review. The phase, arena, combat, bomb, match, and client-lobby checks use a test-only clock speedup that production never uses.
 
 Before opening or updating a pull request, have the `code-review` agent run the review loop in [docs/code-review.md](docs/code-review.md) and put the last review run results in the pull request description.
 

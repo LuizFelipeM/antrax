@@ -3,6 +3,8 @@
 # Also runs the existing one-client check first so that path stays green.
 set -euo pipefail
 
+unset ANTRAX_JOIN_CODE
+
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 log_dir="${ANTRAX_LOG_DIR:-$root/logs/harness}"
 rendezvous="$log_dir/session-rendezvous"

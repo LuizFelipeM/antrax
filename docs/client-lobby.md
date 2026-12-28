@@ -2,15 +2,13 @@
 
 [Back to index](index.md)
 
-This page specifies how a person joins and waits in the windowed Antrax client. It covers the join screen, the join code, the lobby view, ready and unready, connection failures, and the return to the lobby after a match.
-
-This page is a spec. The behavior below is not built yet. The rules the server already enforces are recorded in [Lobby](lobby.md) and [Match and round phases](match-and-round-phases.md).
+This page records how a person joins and waits in the windowed Antrax client. It covers the join screen, the join code, the lobby view, ready and unready, connection failures, and the return to the lobby after a match. The rules the server already enforces are recorded in [Lobby](lobby.md) and [Match and round phases](match-and-round-phases.md).
 
 Before any harness run, install a .NET 10 SDK. A `dotnet` runtime alone is not enough, because `global.json` requires SDK 10.0.100. Godot .NET is required to build and run the client from source.
 
 ## Purpose
 
-The windowed client in `client/scripts/ArenaPlay.cs` currently connects as soon as it opens, shows only "Joined playerId=N. Ready with Enter." in the lobby, cannot clear ready, and stops after a failed join or a dropped connection. This slice replaces that with a join screen and a lobby view.
+The windowed client in `client/scripts/ArenaPlay.cs` opens on the join screen, waits in the lobby view, and returns to the join screen after a refused join or a dropped connection. Shared lobby logic lives in `client/scripts/ClientLobbySession.cs`.
 
 ## Scope
 
@@ -36,7 +34,7 @@ Players use Windows and Linux. A later packaging step will ship portable client 
 
 The first solo test runs a local server and several client windows on one machine. The first playtest with friends runs online against a small paid cloud server in São Paulo.
 
-The windowed client always opens on the join screen. A packaged build also shows the commit it was built from on that screen.
+The windowed client always opens on the join screen. A later packaging step will also show the commit a packaged build came from.
 
 ## Join screen
 
@@ -168,7 +166,7 @@ The server remains the source of membership, ready state, sides, and match start
 
 ## Harness
 
-The implementation will put the lobby logic in one class that both the windowed client and a headless check drive. That check will prove:
+The lobby logic lives in `ClientLobbySession`, which both the windowed client and the headless check drive. Run `./scripts/harness/run-client-lobby-check.sh`. That check proves:
 
 1. Joining from the join screen values, and rejecting an empty or too-long name and an invalid port.
 2. The roster, ready flags, and each status line.
@@ -179,7 +177,7 @@ The implementation will put the lobby logic in one class that both the windowed 
 7. A full lobby, a taken name, an unreachable server, and a lost connection each return to the join screen with the right message.
 8. A retry after a failure joins again.
 
-The check will be chained into `./scripts/harness/run-all-checks.sh`. The existing checks keep passing because their servers listen on loopback without a join code. Those checks will clear any inherited `ANTRAX_JOIN_CODE`. See [Harness](harness.md).
+The check is chained into `./scripts/harness/run-all-checks.sh`. A passing run prints `HARNESS_CLIENT_LOBBY_CHECK_OK`. The existing checks keep passing because their servers listen on loopback without a join code. Those checks clear any inherited `ANTRAX_JOIN_CODE`. See [Harness](harness.md).
 
 ## Open details
 

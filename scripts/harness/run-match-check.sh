@@ -4,6 +4,8 @@
 # Also runs the existing checks through the bomb check.
 set -euo pipefail
 
+unset ANTRAX_JOIN_CODE
+
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 log_dir="${ANTRAX_LOG_DIR:-$root/logs/harness}"
 mkdir -p "$log_dir"

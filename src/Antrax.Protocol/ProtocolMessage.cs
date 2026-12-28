@@ -10,6 +10,9 @@ public sealed class ProtocolMessage
     [JsonPropertyName("name")]
     public string? Name { get; set; }
 
+    [JsonPropertyName("joinCode")]
+    public string? JoinCode { get; set; }
+
     [JsonPropertyName("ok")]
     public bool? Ok { get; set; }
 
