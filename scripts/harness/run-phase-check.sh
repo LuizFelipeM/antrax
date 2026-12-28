@@ -10,6 +10,11 @@ root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 log_dir="${ANTRAX_LOG_DIR:-$root/logs/harness}"
 mkdir -p "$log_dir"
 
+# Test-only clock speedup. Game timings stay the same in game seconds.
+clock_scale="${ANTRAX_HARNESS_TEST_SCALE:-10}"
+idle_scale="${ANTRAX_HARNESS_TEST_IDLE_SCALE:-20}"
+unset ANTRAX_HARNESS_CLOCK_SCALE ANTRAX_HARNESS_IDLE_SCALE
+
 {
   echo "Antrax phase check"
   echo "started_utc=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
@@ -177,6 +182,7 @@ cp "$log_dir/server.log" "$log_dir/server-phase-identity.log"
 idle_rendezvous="$log_dir/phase-idle-rendezvous"
 rm -rf "$idle_rendezvous"
 mkdir -p "$idle_rendezvous"
+export ANTRAX_HARNESS_IDLE_SCALE="$idle_scale"
 "$root/scripts/harness/start-server.sh" | tee -a "$log_dir/phase-check.log"
 wait_for_server
 run_phase_client idle-a "harness-phase-idle" "$idle_rendezvous" "$log_dir/godot-data-phase-idle-a" "$log_dir/client-phase-idle-a.log" 160
@@ -189,6 +195,11 @@ if ! grep -q "IDLE_TIMEOUT" "$log_dir/server.log"; then
   echo "Server log is missing IDLE_TIMEOUT" | tee -a "$log_dir/phase-check.log" >&2
   exit 1
 fi
+if [[ "$idle_scale" != "1" ]] && ! grep -q "HARNESS_CLOCK phaseScale=1 idleScale=$idle_scale" "$log_dir/server.log"; then
+  echo "Idle server did not use the harness idle clock" | tee -a "$log_dir/phase-check.log" >&2
+  exit 1
+fi
+unset ANTRAX_HARNESS_IDLE_SCALE
 cp "$log_dir/server.log" "$log_dir/server-phase-idle.log"
 "$root/scripts/harness/stop-server.sh" | tee -a "$log_dir/phase-check.log"
 
@@ -197,6 +208,7 @@ drop_rendezvous="$log_dir/phase-drop-rendezvous"
 rm -rf "$drop_rendezvous"
 rm -f "$log_dir"/client-phase-drop-*.log
 mkdir -p "$drop_rendezvous"
+export ANTRAX_HARNESS_CLOCK_SCALE="$clock_scale"
 "$root/scripts/harness/start-server.sh" | tee -a "$log_dir/phase-check.log"
 wait_for_server
 
@@ -310,6 +322,10 @@ if ! grep -q "MATCH_END" "$log_dir/server.log"; then
 fi
 if ! grep -q "RETURN_LOBBY" "$log_dir/server.log"; then
   echo "Server log is missing RETURN_LOBBY" | tee -a "$log_dir/phase-check.log" >&2
+  exit 1
+fi
+if [[ "$clock_scale" != "1" ]] && ! grep -q "HARNESS_CLOCK phaseScale=$clock_scale idleScale=1" "$log_dir/server.log"; then
+  echo "Phase server did not use the harness clock" | tee -a "$log_dir/phase-check.log" >&2
   exit 1
 fi
 cp "$log_dir/server.log" "$log_dir/server-phase-clock.log"

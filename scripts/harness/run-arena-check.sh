@@ -9,6 +9,10 @@ root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 log_dir="${ANTRAX_LOG_DIR:-$root/logs/harness}"
 mkdir -p "$log_dir"
 
+# Test-only clock speedup for scenarios that wait through match phases.
+clock_scale="${ANTRAX_HARNESS_TEST_SCALE:-10}"
+unset ANTRAX_HARNESS_CLOCK_SCALE ANTRAX_HARNESS_IDLE_SCALE
+
 {
   echo "Antrax arena check"
   echo "started_utc=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
@@ -154,6 +158,11 @@ if ! grep -q "CLIENT_SEMI_FIXED_CAMERA" "$log_dir/client-arena-camera.log" || ! 
   exit 1
 fi
 
+if ! grep -q "CLIENT_CAMERA_STABLE" "$log_dir/client-arena-camera.log"; then
+  echo "Camera client did not prove a stable camera for a still cursor" | tee -a "$log_dir/arena-check.log" >&2
+  exit 1
+fi
+
 play_rendezvous="$log_dir/arena-play-rendezvous"
 rm -rf "$play_rendezvous"
 rm -f "$log_dir"/client-arena-play-*.log
@@ -192,6 +201,18 @@ if ! grep -q "CLIENT_ARENA_CONTROL_REJECTED" "$log_dir/client-arena-play-a.log";
   echo "Play client A did not prove that a client cannot set position or player id" | tee -a "$log_dir/arena-check.log" >&2
   exit 1
 fi
+if ! grep -q "CLIENT_SCREEN_MOVE key=W" "$log_dir/client-arena-play-a.log" || ! grep -q "CLIENT_SCREEN_MOVE key=W" "$log_dir/client-arena-play-b.log"; then
+  echo "Play clients did not prove that W moves up the screen" | tee -a "$log_dir/arena-check.log" >&2
+  exit 1
+fi
+if ! grep -q "CLIENT_COVER_BLOCK" "$log_dir/client-arena-play-a.log"; then
+  echo "Play client A did not prove cover collision" | tee -a "$log_dir/arena-check.log" >&2
+  exit 1
+fi
+if grep -q "HARNESS_CLOCK" "$log_dir/server.log"; then
+  echo "The default server unexpectedly used the harness clock" | tee -a "$log_dir/arena-check.log" >&2
+  exit 1
+fi
 if ! grep -q "CLIENT_WALL_BLOCK" "$log_dir/client-arena-play-a.log"; then
   echo "Play client A did not prove outer-wall collision" | tee -a "$log_dir/arena-check.log" >&2
   exit 1
@@ -211,6 +232,7 @@ late_rendezvous="$log_dir/arena-late-rendezvous"
 rm -rf "$late_rendezvous"
 rm -f "$log_dir"/client-arena-late-*.log
 mkdir -p "$late_rendezvous"
+export ANTRAX_HARNESS_CLOCK_SCALE="$clock_scale"
 "$root/scripts/harness/start-server.sh" | tee -a "$log_dir/arena-check.log"
 wait_for_server
 
@@ -309,6 +331,11 @@ require_ok drop-a "$status_drop_a" "$log_dir/client-arena-drop-a.log"
 require_ok drop-b "$status_drop_b" "$log_dir/client-arena-drop-b.log"
 if ! grep -q "CLIENT_SHORT_HANDED" "$log_dir/client-arena-drop-b.log"; then
   echo "Remaining arena client did not stay in the short-handed match" | tee -a "$log_dir/arena-check.log" >&2
+  exit 1
+fi
+
+if [[ "$clock_scale" != "1" ]] && ! grep -q "HARNESS_CLOCK phaseScale=$clock_scale idleScale=1" "$log_dir/server.log"; then
+  echo "Arena server did not use the harness clock" | tee -a "$log_dir/arena-check.log" >&2
   exit 1
 fi
 

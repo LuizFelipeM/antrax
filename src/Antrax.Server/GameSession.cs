@@ -26,6 +26,13 @@ public sealed class GameSession
     private readonly ArenaSimulation _arena = new();
     private DateTime? _lastArenaTick;
 
+    public GameSession(ServerClock? clock = null)
+    {
+        Clock = clock ?? ServerClock.RealTime;
+    }
+
+    public ServerClock Clock { get; }
+
     public int Count
     {
         get
@@ -393,7 +400,7 @@ public sealed class GameSession
 
         PlacePlayingPlayersLocked();
         _phase = MatchPhases.MatchStart;
-        _phaseEndsAt = DateTime.UtcNow.AddSeconds(ProtocolDefaults.MatchStartSeconds);
+        _phaseEndsAt = Clock.PhaseNow().AddSeconds(ProtocolDefaults.MatchStartSeconds);
         _roundsPlayed = 0;
         _conquerTeamWins = 0;
         _protectTeamWins = 0;
@@ -453,7 +460,7 @@ public sealed class GameSession
         }
 
         _phase = MatchPhases.Intermission;
-        _phaseEndsAt = DateTime.UtcNow.AddSeconds(ProtocolDefaults.IntermissionSeconds);
+        _phaseEndsAt = Clock.PhaseNow().AddSeconds(ProtocolDefaults.IntermissionSeconds);
     }
 
     private void SwapSidesLocked()

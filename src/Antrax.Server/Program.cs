@@ -14,13 +14,19 @@ Console.CancelKeyPress += (_, args) =>
     cts.Cancel();
 };
 
+var clock = ServerClock.FromEnvironment();
+if (clock.IsScaled)
+{
+    Console.WriteLine($"HARNESS_CLOCK phaseScale={clock.PhaseScale} idleScale={clock.IdleScale}");
+}
+
 var listener = new TcpListener(bindAddress, port);
 listener.Start();
 Console.WriteLine($"SERVER_READY host={bindAddress} port={port}");
 Console.Out.Flush();
 
 var nextPlayerId = 0;
-var session = new GameSession();
+var session = new GameSession(clock);
 _ = Task.Run(() => RunPhaseClockAsync(session, cts.Token), cts.Token);
 _ = Task.Run(() => RunArenaClockAsync(session, cts.Token), cts.Token);
 try
@@ -71,7 +77,7 @@ static async Task RunPhaseClockAsync(GameSession session, CancellationToken canc
     {
         while (!cancellationToken.IsCancellationRequested)
         {
-            var now = DateTime.UtcNow;
+            var now = session.Clock.PhaseNow();
             session.Advance(now);
             var snapshot = session.PhaseSnapshot();
             if (snapshot.Phase != lastPhase || snapshot.Round != lastRound)
@@ -139,7 +145,7 @@ static async Task HandleClientAsync(TcpClient client, int playerId, GameSession 
     {
         while (!cancellationToken.IsCancellationRequested)
         {
-            var idleLeft = TimeSpan.FromSeconds(ProtocolDefaults.IdleTimeoutSeconds) - (DateTime.UtcNow - lastActivity);
+            var idleLeft = session.Clock.IdleTimeout(ProtocolDefaults.IdleTimeoutSeconds) - (DateTime.UtcNow - lastActivity);
             if (idleLeft <= TimeSpan.Zero)
             {
                 Console.WriteLine($"IDLE_TIMEOUT playerId={playerId}");
@@ -363,7 +369,7 @@ static async Task HandleClientAsync(TcpClient client, int playerId, GameSession 
                         break;
                     }
 
-                    var remaining = session.RemainingSeconds(DateTime.UtcNow);
+                    var remaining = session.RemainingSeconds(session.Clock.PhaseNow());
                     await channel.SendAsync(
                         new ProtocolMessage
                         {
