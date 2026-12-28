@@ -23,4 +23,4 @@ When opening a pull request, or when updating an existing pull request descripti
 Do not open or update the pull request while the latest review is `REVIEW_FAIL`.
 Do not open or update the pull request with a description that omits the last review run results.
 Do not treat an author self-review as the last review run.
-CI still runs analysis and every harness check. The skip rule is for the local code-review gates only.
+CI classifies the pull request or push from the changed files only. It skips the harness for a documentation-only diff, or documentation plus `scripts/docs/export-wiki.sh` as the only code change. It skips analysis only when the diff changes no code file. Any other code change runs analysis and every harness check. Conventional Commits still run.
