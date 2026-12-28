@@ -119,36 +119,14 @@ internal sealed class ArenaSimulation
                 continue;
             }
 
-            var dx = 0d;
-            var dy = 0d;
-            if (body.W)
-            {
-                dy += 1;
-            }
-
-            if (body.S)
-            {
-                dy -= 1;
-            }
-
-            if (body.A)
-            {
-                dx -= 1;
-            }
-
-            if (body.D)
-            {
-                dx += 1;
-            }
-
+            var (dx, dy) = ArenaMap.ScreenRelativeMove(body.W, body.A, body.S, body.D);
             if (dx == 0 && dy == 0)
             {
                 continue;
             }
 
-            var length = Math.Sqrt((dx * dx) + (dy * dy));
-            var nextX = body.X + ((dx / length) * step);
-            var nextY = body.Y + ((dy / length) * step);
+            var nextX = body.X + (dx * step);
+            var nextY = body.Y + (dy * step);
             var resolved = ArenaMap.ResolveMove(body.X, body.Y, nextX, nextY);
             body.X = resolved.X;
             body.Y = resolved.Y;

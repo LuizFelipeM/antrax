@@ -30,6 +30,34 @@ public static class ArenaMap
         (8, -6),
     ];
 
+    /// <summary>
+    /// Maps screen-relative WASD intent onto the map under the fixed camera yaw.
+    /// W points up the screen, D points right, S down, and A left.
+    /// Returns a unit vector, or zero when no direction is held.
+    /// </summary>
+    public static (double X, double Y) ScreenRelativeMove(bool w, bool a, bool s, bool d)
+    {
+        var up = (w ? 1 : 0) - (s ? 1 : 0);
+        var right = (d ? 1 : 0) - (a ? 1 : 0);
+        if (up == 0 && right == 0)
+        {
+            return (0, 0);
+        }
+
+        var yaw = CameraYawDegrees * Math.PI / 180;
+        var sin = Math.Sin(yaw);
+        var cos = Math.Cos(yaw);
+        var x = Snap(-sin * up + cos * right);
+        var y = Snap(-cos * up - sin * right);
+        var length = Math.Sqrt((x * x) + (y * y));
+        return (x / length, y / length);
+    }
+
+    private static double Snap(double value)
+    {
+        return Math.Abs(value) < 1e-12 ? 0 : value;
+    }
+
     public static double SpawnXForSide(string side)
     {
         return side == LobbySides.Protect ? ProtectSpawnX : ConquerSpawnX;
