@@ -49,6 +49,16 @@ public partial class HarnessClient : Node
                 await HarnessCombatClient.RunAsync(this);
                 GD.Print("HARNESS_COMBAT_OK");
             }
+            else if (string.Equals(mode, "bomb", StringComparison.OrdinalIgnoreCase))
+            {
+                await HarnessBombClient.RunAsync(this, timerOnly: false);
+                GD.Print("HARNESS_BOMB_OK");
+            }
+            else if (string.Equals(mode, "bomb-timer", StringComparison.OrdinalIgnoreCase))
+            {
+                await HarnessBombClient.RunAsync(this, timerOnly: true);
+                GD.Print("HARNESS_BOMB_OK");
+            }
             else
             {
                 await RunRoundTripAsync();

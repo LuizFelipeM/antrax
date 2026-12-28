@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run every harness check once. The combat check chains each earlier check,
+# Run every harness check once. The bomb check chains each earlier check,
 # so this suite calls it once and then requires every check's success line.
 set -euo pipefail
 
@@ -15,13 +15,14 @@ checks=(
   "phase-check.log:HARNESS_PHASE_CHECK_OK"
   "arena-check.log:HARNESS_ARENA_CHECK_OK"
   "combat-check.log:HARNESS_COMBAT_CHECK_OK"
+  "bomb-check.log:HARNESS_BOMB_CHECK_OK"
 )
 
 for check in "${checks[@]}"; do
   rm -f "$log_dir/${check%%:*}"
 done
 
-"$root/scripts/harness/run-combat-check.sh"
+"$root/scripts/harness/run-bomb-check.sh"
 
 for check in "${checks[@]}"; do
   file="${check%%:*}"
