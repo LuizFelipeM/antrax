@@ -20,7 +20,7 @@ CI and the code-review harness gate run every check once:
 ./scripts/harness/run-all-checks.sh
 ```
 
-That command runs `./scripts/harness/run-combat-check.sh` once. Each check in the chain runs the check before it, so the one-client, two-player, six-client, lobby, phase, arena, and combat checks each run one time. The command then requires every check's success line and prints `HARNESS_ALL_CHECKS_OK`.
+That command runs `./scripts/harness/run-bomb-check.sh` once. Each check in the chain runs the check before it, so the one-client, two-player, six-client, lobby, phase, arena, combat, and bomb checks each run one time. The command then requires every check's success line and prints `HARNESS_ALL_CHECKS_OK`.
 
 ## One command
 
@@ -171,7 +171,7 @@ The earlier commands remain:
 ./scripts/harness/run-lobby-check.sh
 ```
 
-See [Match and round phases](match-and-round-phases.md) for the phase rules this check proves. The phase check proves the timer end. The bomb is not built yet.
+See [Match and round phases](match-and-round-phases.md) for the phase rules this check proves. The phase check proves the timer end. The bomb is built.
 
 ## Arena check
 
@@ -203,9 +203,7 @@ The earlier commands remain:
 ./scripts/harness/run-phase-check.sh
 ```
 
-See [Isometric arena](isometric-arena.md) for the arena rules this check proves. The camera proof runs the Godot client headless and checks yaw 45 degrees, 30 degrees down, height 18 meters, character follow, mouse follow up to the edge-visibility limit for the whole body, and a still cursor that settles short of the edge. The bomb is not built yet.
-
-The round-objective check is specified in [Round objective](round-objective.md) and belongs to a later implementation step. That later check must keep this six-client roster check green, along with the one-client, two-player, lobby, phase, arena, and combat checks. That objective spec records the settled bomb plant: conquer plants in 3.2 seconds, the bomb stays secure for 40 seconds after a successful plant, and protect defuses in 10 seconds. It does not name a new harness command yet. Pickup distance, throw controls, throw distance, and exact site positions stay open.
+See [Isometric arena](isometric-arena.md) for the arena rules this check proves. The camera proof runs the Godot client headless and checks yaw 45 degrees, 30 degrees down, height 18 meters, character follow, mouse follow up to the edge-visibility limit for the whole body, and a still cursor that settles short of the edge. The bomb is built.
 
 ## Combat check
 
@@ -227,16 +225,38 @@ That command:
 
 A passing run prints `HARNESS_COMBAT_CHECK_OK` and exits `0`. See [Combat, input, and death](combat-input-death.md) for the rules this check proves.
 
+## Bomb check
+
+From the repo root:
+
+```bash
+./scripts/harness/run-bomb-check.sh
+```
+
+That command:
+
+1. Runs `./scripts/harness/run-combat-check.sh` and requires `HARNESS_COMBAT_CHECK_OK`
+2. Starts one dedicated server and one headless Godot client that opens four connections for a 2v2 match
+3. Requires the server to reject unjoined and client-set bomb state
+4. Proves the bomb spawn, the C and G inputs, pickup, throw range, handoff, the thrower's re-pickup lock, and cover stopping a throw
+5. Proves plant and defuse interrupts, that damage does not interrupt, and a defuse win
+6. Proves a drop on carrier death, a plant on site B, and elimination after a plant
+7. Proves a drop on carrier disconnect and an interrupted defuse on defuser disconnect
+8. Starts a second server with a 1v1 match and proves that a planted round outlasts the 180-second timer, that the secure wins for conquer, and that an unfinished plant loses to the timer
+9. Stops the server
+
+A passing run prints `HARNESS_BOMB_CHECK_OK` and exits `0`. See [Round objective](round-objective.md) for the rules this check proves.
+
 ## Test-only clock
 
-The phase, arena, and combat checks speed up the server clock in scenarios that wait through match phases or the idle timeout. Game timings stay the same in game seconds: match start is still 30, a live round 180, intermission 30, and the idle timeout 120.
+The phase, arena, combat, and bomb checks speed up the server clock in scenarios that wait through match phases or the idle timeout. Game timings stay the same in game seconds: match start is still 30, a live round 180, intermission 30, and the idle timeout 120.
 
 | Variable | Effect | Harness default |
 | --- | --- | --- |
-| `ANTRAX_HARNESS_CLOCK_SCALE` | Speeds up the match phase clock | 10 |
+| `ANTRAX_HARNESS_CLOCK_SCALE` | Speeds up the match phase clock and the plant, defuse, and secure timers | 10 |
 | `ANTRAX_HARNESS_IDLE_SCALE` | Speeds up the idle timeout | 20 |
 
-Only a Debug server build honors these variables. Without them the server runs in real time, and a Release build ignores them. A scaled server prints `HARNESS_CLOCK`. Arena movement and combat always run in real time, and the arena movement scenario uses the default real-time clock. The combat check uses a phase scale of 4, overridable with `ANTRAX_HARNESS_COMBAT_SCALE`.
+Only a Debug server build honors these variables. Without them the server runs in real time, and a Release build ignores them. A scaled server prints `HARNESS_CLOCK`. Arena movement and combat always run in real time, and the arena movement scenario uses the default real-time clock. The combat check uses a phase scale of 4, overridable with `ANTRAX_HARNESS_COMBAT_SCALE`. The bomb check uses 4 for its main match and 10 for its timer match, overridable with `ANTRAX_HARNESS_BOMB_SCALE` and `ANTRAX_HARNESS_BOMB_TIMER_SCALE`. The bomb throw runs in real time.
 
 Override the defaults with `ANTRAX_HARNESS_TEST_SCALE` and `ANTRAX_HARNESS_TEST_IDLE_SCALE`. Set both to `1` to run in real time.
 
@@ -296,6 +316,7 @@ Harness logs go to `logs/harness/`:
 | `logs/harness/phase-check.log` | Full `run-phase-check.sh` output |
 | `logs/harness/arena-check.log` | Full `run-arena-check.sh` output |
 | `logs/harness/combat-check.log` | Full `run-combat-check.sh` output |
+| `logs/harness/bomb-check.log` | Full `run-bomb-check.sh` output |
 | `logs/harness/server.log` | Dedicated server stdout/stderr |
 | `logs/harness/client.log` | Headless Godot client stdout/stderr for the one-client check |
 | `logs/harness/client-a.log` | Headless Godot client A for the two-player session check |
@@ -337,6 +358,8 @@ Harness logs go to `logs/harness/`:
 | `logs/harness/client-arena-drop-b.log` | Headless Godot arena client that stays after a live-round disconnect |
 | `logs/harness/client-combat.log` | Headless Godot combat client |
 | `logs/harness/server-combat.log` | Server log from the combat check |
+| `logs/harness/client-bomb.log`, `logs/harness/client-bomb-timer.log` | Headless Godot bomb clients |
+| `logs/harness/server-bomb.log`, `logs/harness/server-bomb-timer.log` | Server logs from the bomb check |
 | `logs/harness/server.pid` | Background server pid, if the server is running |
 
 `logs/` is gitignored.
@@ -351,7 +374,7 @@ Harness logs go to `logs/harness/`:
 | `GODOT` | unset | Optional path to the Godot .NET binary |
 | `ANTRAX_TOOLS_DIR` | `~/.local` | Where `ensure-tools.sh` installs Godot |
 | `ANTRAX_CLIENT_NAME` | `harness-client` | Join name. The session check sets `harness-client-a` and `harness-client-b`. The roster check sets `harness-client-1` through `harness-client-6`. The lobby check sets names such as `harness-lobby-a` |
-| `ANTRAX_HARNESS_MODE` | unset | Set to `session` for the two-player path, `roster` for the six-client path, `lobby` for the lobby path, `phase` for the phase path, `arena` for the arena path, or `combat` for the combat path |
+| `ANTRAX_HARNESS_MODE` | unset | Set to `session` for the two-player path, `roster` for the six-client path, `lobby` for the lobby path, `phase` for the phase path, `arena` for the arena path, `combat` for the combat path, or `bomb` and `bomb-timer` for the bomb paths |
 | `ANTRAX_HARNESS_ROLE` | unset | `a` or `b` when `ANTRAX_HARNESS_MODE=session`; `1` through `6` when `ANTRAX_HARNESS_MODE=roster`; lobby roles such as `start-a`, `odd-1`, `odd5-1`, `quad-1`, `hex-1`, `cap-7`, `hold-a`, `late-1`, `late-7`, `dropstart-b`, or `drop-b` when `ANTRAX_HARNESS_MODE=lobby`; phase roles such as `clock-a`, `clock-b`, `late-1`, `name-a`, `name-b`, `id-a`, `idle-a`, `drop-a`, or `drop-b` when `ANTRAX_HARNESS_MODE=phase`; arena roles such as `play-a`, `play-b`, `camera`, `late-hold-a`, `late-hold-b`, `late-1`, `swap-a`, `swap-b`, `drop-a`, or `drop-b` when `ANTRAX_HARNESS_MODE=arena` |
 | `ANTRAX_RENDEZVOUS_DIR` | unset | Directory the session, roster, or lobby clients use to wait for each other |
 
@@ -448,6 +471,16 @@ The combat check also fails if:
 - A dead player can act, or elimination does not end the round
 - The next round does not reset health and cooldowns
 
+The bomb check also fails if:
+
+- The combat check does not print `HARNESS_COMBAT_CHECK_OK`
+- A client can set bomb state or act before joining
+- The bomb spawns in the wrong place, or the wrong player picks it up
+- A throw ignores its range or cover
+- A plant or defuse survives an interrupt, or damage interrupts one
+- A dead or disconnected carrier keeps the bomb
+- A round ends with the wrong winner or cause
+
 ## Manual loop
 
 ```bash
@@ -458,4 +491,4 @@ The combat check also fails if:
 ./scripts/harness/stop-server.sh
 ```
 
-Prefer `./scripts/harness/run-check.sh` for the one-client path, `./scripts/harness/run-session-check.sh` when proving the two-player session, `./scripts/harness/run-roster-check.sh` when proving the six-client roster, `./scripts/harness/run-lobby-check.sh` when proving the lobby, `./scripts/harness/run-phase-check.sh` when proving match and round phases, `./scripts/harness/run-arena-check.sh` when proving the isometric arena, `./scripts/harness/run-combat-check.sh` when proving combat, and `./scripts/harness/run-all-checks.sh` to run every check once.
+Prefer `./scripts/harness/run-check.sh` for the one-client path, `./scripts/harness/run-session-check.sh` when proving the two-player session, `./scripts/harness/run-roster-check.sh` when proving the six-client roster, `./scripts/harness/run-lobby-check.sh` when proving the lobby, `./scripts/harness/run-phase-check.sh` when proving match and round phases, `./scripts/harness/run-arena-check.sh` when proving the isometric arena, `./scripts/harness/run-combat-check.sh` when proving combat, `./scripts/harness/run-bomb-check.sh` when proving the bomb, and `./scripts/harness/run-all-checks.sh` to run every check once.

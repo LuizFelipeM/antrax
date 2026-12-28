@@ -8,7 +8,7 @@ Before any harness run, install a .NET 10 SDK. A `dotnet` runtime alone is not e
 
 ## Purpose
 
-Combat runs during live rounds on the shared [Isometric arena](isometric-arena.md). The [Lobby](lobby.md) and [Match and round phases](match-and-round-phases.md) decide who plays and when a round is live. The bomb plant stays specified in [Round objective](round-objective.md) and is not built yet.
+Combat runs during live rounds on the shared [Isometric arena](isometric-arena.md). The [Lobby](lobby.md) and [Match and round phases](match-and-round-phases.md) decide who plays and when a round is live. The bomb plant is recorded in [Round objective](round-objective.md).
 
 ## Controls
 
@@ -19,6 +19,7 @@ Combat runs during live rounds on the shared [Isometric arena](isometric-arena.m
 | LMB | Basic attack. Hold to repeat when the cooldown is ready. |
 | RMB, Q, E, R, F | Reserved skill inputs with no effect in this slice |
 | 1, 2, 3 | Pick Brakk, Vexa, or Oryn during match start |
+| C, G | Plant or defuse, and throw the bomb. See [Round objective](round-objective.md) |
 
 The control roles stay portable to a gamepad. Gamepad button names are not chosen yet.
 
@@ -80,6 +81,7 @@ A clean 1v1 kill takes 2.4 to 5 seconds from the first landed hit to the last.
 - A side emptied by disconnects loses by elimination. A side that still has a living player continues short-handed.
 - If both sides are eliminated on the same tick, protect wins.
 - If round-end events happen together, objective wins, then elimination, then timer.
+- An accepted attack or a death interrupts that player's plant or defuse. Taking damage does not. A carrier who dies drops the bomb. See [Round objective](round-objective.md).
 
 ## Protocol
 
@@ -123,7 +125,7 @@ The arena client draws a health bar and character name above each player, colore
 
 - Skill effects beyond the basic attack
 - Gamepad button names
-- How combat interacts with the bomb plant
+- Crowd-control effects
 - Final art
 
 ## Related pages

@@ -41,7 +41,7 @@ This slice does not cover:
 
 - Lobby slots, side assignment, or ready-up
 - A match start, rounds, timer, score, or return to lobby
-- Combat, movement, camera, spawns, or the bomb objective. Combat, input, and death are recorded in [Combat, input, and death](combat-input-death.md)
+- Combat, movement, camera, spawns, or the bomb objective. Combat, input, and death are recorded in [Combat, input, and death](combat-input-death.md), and the bomb in [Round objective](round-objective.md)
 - In-game bots
 - Matchmaking, accounts, hosting, or public servers
 - A session sized for up to 3v3, which is recorded in [Session up to 3v3](session-up-to-3v3.md)
