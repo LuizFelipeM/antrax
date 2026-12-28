@@ -25,6 +25,8 @@ Default endpoint: `127.0.0.1:17777`
 
 Override with `ANTRAX_HOST` and `ANTRAX_PORT`.
 
+Portable Windows and Linux client packages, and the Ubuntu server package, are recorded in [Packages](packages.md). Players of those client packages do not install the .NET SDK or Godot. The packaged server targets Ubuntu. Alpine is out of the current packaging step.
+
 ## Protocol
 
 Messages are one JSON object per line.
@@ -93,4 +95,4 @@ A later Godot dedicated-server export can sit beside this, but it is not require
 - .NET SDK 10, required by Godot 4.8
 - Target framework `net10.0`
 
-See [Tests](tests.md) for the default checks and [Harness](harness.md) for the explicit full-harness commands.
+See [Tests](tests.md) for the default checks, [Harness](harness.md) for the explicit full-harness commands, and [Packages](packages.md) for the portable downloads.

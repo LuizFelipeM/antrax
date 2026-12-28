@@ -1,0 +1,66 @@
+name: packages
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build-and-check-linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build packages
+        run: |
+          chmod +x scripts/packages/*.sh scripts/harness/*.sh scripts/install-git-hooks.sh
+          ./scripts/packages/build-packages.sh
+      - name: Check the exported Linux client
+        run: |
+          rm -rf dist/check-linux dist/check-server
+          mkdir -p dist/check-linux dist/check-server
+          tar -xzf dist/Antrax-linux-x64.tar.gz -C dist/check-linux
+          tar -xzf dist/Antrax-server-linux-x64.tar.gz -C dist/check-server
+          ANTRAX_EXPORTED_CLIENT="$PWD/dist/check-linux/Antrax.x86_64" \
+            ANTRAX_PACKAGED_SERVER="$PWD/dist/check-server/Antrax.Server" \
+            ./scripts/packages/run-exported-client-check.sh
+      - name: Upload packages
+        uses: actions/upload-artifact@v4
+        with:
+          name: antrax-packages
+          path: |
+            dist/Antrax-windows-x64.zip
+            dist/Antrax-linux-x64.tar.gz
+            dist/Antrax-server-linux-x64.tar.gz
+      - name: Upload package logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: package-logs
+          path: logs/packages/
+
+  check-windows-client:
+    needs: build-and-check-linux
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - name: Download packages
+        uses: actions/download-artifact@v4
+        with:
+          name: antrax-packages
+          path: dist
+      - name: Extract the Windows client
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist/check-windows | Out-Null
+          Expand-Archive -LiteralPath dist/Antrax-windows-x64.zip -DestinationPath dist/check-windows -Force
+          if (-not (Test-Path dist/check-windows/Antrax.exe)) {
+            throw "Windows client archive is missing Antrax.exe"
+          }
+      - name: Check the exported Windows client
+        shell: bash
+        run: |
+          set -euo pipefail
+          chmod +x scripts/packages/*.sh scripts/harness/*.sh
+          ANTRAX_EXPORTED_CLIENT="$PWD/dist/check-windows/Antrax.exe" \
+            ./scripts/packages/run-exported-client-check.sh

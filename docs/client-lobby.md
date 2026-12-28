@@ -25,16 +25,16 @@ This slice does not cover:
 
 - The in-match display, such as score, timers, results, and window size
 - The update rate, smoothing, idle detection, and server logging during a match
-- Building the downloadable packages or creating the online server, which are later steps
+- Creating the online server, which is a later step
 - Matchmaking, accounts, or in-game bots
 
 ## Launch
 
-Players use Windows and Linux. A later packaging step will ship portable client downloads for both systems with the .NET runtime bundled, published as public GitHub pre-releases, so players do not install the .NET SDK or Godot.
+Players use Windows and Linux. Portable client downloads for both systems bundle the .NET runtime, so players do not install the .NET SDK or Godot. See [Packages](packages.md). Public GitHub pre-releases wait for a later approved step.
 
 The first solo test runs a local server and several client windows on one machine. The first playtest with friends runs online against a small paid cloud server in São Paulo.
 
-The windowed client always opens on the join screen. A later packaging step will also show the commit a packaged build came from.
+The windowed client always opens on the join screen. The join screen shows the commit the build came from.
 
 ## Join screen
 
@@ -42,7 +42,7 @@ The windowed client always opens on the join screen. A later packaging step will
 | --- | --- |
 | Fields | Display name, server address, port, and join code |
 | Prefill | `ANTRAX_CLIENT_NAME`, `ANTRAX_HOST`, `ANTRAX_PORT`, and `ANTRAX_JOIN_CODE` when set. Otherwise a random `player-` name, `127.0.0.1`, `17777`, and an empty join code |
-| Packaged default address | A packaged build may carry a playtest server address and port. Each of the two is used when its own `ANTRAX_HOST` or `ANTRAX_PORT` is unset |
+| Packaged default address | Packaged builds keep `127.0.0.1` and `17777` unless `ANTRAX_HOST` or `ANTRAX_PORT` override them. A later approved release may put a playtest server address into the build |
 | Invalid launch port | The screen shows the invalid value and asks for a valid one |
 | Display name | Trim surrounding spaces and require 1 to 16 characters. The server still decides whether the name is free |
 | Server address | An IP address or a host name |
@@ -182,7 +182,7 @@ The check is chained into `./scripts/harness/run-all-checks.sh`. Run that suite 
 ## Open details
 
 - Gamepad button for `lobby_ready`
-- The packaging workflow and the online server setup, which are later steps
+- The online server setup, which is a later step
 
 ## Related pages
 
@@ -192,3 +192,4 @@ The check is chained into `./scripts/harness/run-all-checks.sh`. Run that suite 
 - [Combat, input, and death](combat-input-death.md)
 - [Architecture](architecture.md)
 - [Harness](harness.md)
+- [Packages](packages.md)

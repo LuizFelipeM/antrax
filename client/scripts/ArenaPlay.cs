@@ -502,6 +502,11 @@ public partial class ArenaPlay : Node3D
             CustomMinimumSize = new Vector2(480, 0),
         };
         panel.AddChild(new Label { Text = "Join" });
+        panel.AddChild(new Label
+        {
+            Text = BuildInfo.JoinScreenLabel,
+            HorizontalAlignment = HorizontalAlignment.Center,
+        });
         _nameField = AddField(panel, "Display name", secret: false);
         _hostField = AddField(panel, "Server address", secret: false);
         _portField = AddField(panel, "Port", secret: false);

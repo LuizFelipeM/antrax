@@ -71,4 +71,5 @@ That command still runs every Godot harness check once and prints `HARNESS_ALL_C
 
 - [Code review](code-review.md)
 - [Harness](harness.md)
+- [Packages](packages.md)
 - [Architecture](architecture.md)
