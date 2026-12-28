@@ -272,6 +272,7 @@ Crystal claim is no longer the settled objective. Bomb sites are recorded in [Ro
 
 ## Related pages
 
+- [Match HUD](match-hud.md)
 - [Combat, input, and death](combat-input-death.md)
 - [Match and round phases](match-and-round-phases.md)
 - [Round objective](round-objective.md)

@@ -2,7 +2,7 @@
 
 [Back to index](index.md)
 
-This page is how an agent runs static analysis and the pre-PR review loop. It does not replace the harness.
+This page is how an agent runs static analysis and the pre-PR review loop. It does not replace the harness. On an implementation task the review runs analysis and every harness check. On a specification task the review skips the harness suite, and skips analysis only when the diff changes no code.
 
 Before running analysis or the harness, install a .NET 10 SDK. A `dotnet` runtime alone is not enough, because `global.json` requires SDK 10.0.100. Godot .NET is required to run the client.
 
@@ -38,19 +38,31 @@ No paid analysis service is used. The tools come with the .NET 10 SDK.
 
 The author of the change must not score their own work. The skill is the source of the rubric and the pass bar. The agent must follow the skill. The rule tells every agent to withhold the pull request until the bar is met, and to put the last review run into the pull request description.
 
+## Task kind
+
+The reviewer classifies the task from the task prompt and `git diff <base>...HEAD` before running analysis or the harness.
+
+A specification task is a docs or spec change whose prompt asks to write or update a specification, design, or documentation, and whose diff contains no gameplay, protocol, server, client, or harness code. If the diff includes implementation code, or changes any code file, treat the task as an implementation task and run the full suite.
+
+An implementation task keeps the current analysis and harness gates.
+
+CI in `.github/workflows/harness.yml` still runs analysis and every harness check on every push and pull request. The skip rule is for the local code-review gates only.
+
 ## Gates
 
 Analysis, harness, docs, scope, and commits are pass or fail. They are not scored from 1 to 5. A green gate does not earn a code score of 5.
 
 | Gate | Pass means |
 | --- | --- |
-| `analysis` | `./scripts/analysis/run-analysis.sh` prints `ANALYSIS_OK` |
-| `harness` | `./scripts/harness/run-all-checks.sh` runs the one-client, two-player, six-client, lobby, phase, arena, combat, and bomb harness checks once each and prints `HARNESS_ALL_CHECKS_OK` |
+| `analysis` | On an implementation task, or whenever the diff changes a code file, `./scripts/analysis/run-analysis.sh` prints `ANALYSIS_OK`. On a specification task whose diff changes no code file, analysis is skipped and the gate is `PASS` with `skipped: specification task, diff changes no code` |
+| `harness` | On an implementation task, `./scripts/harness/run-all-checks.sh` runs the one-client, two-player, six-client, lobby, phase, arena, combat, and bomb harness checks once each and prints `HARNESS_ALL_CHECKS_OK`. On a specification task, the harness suite and the individual harness checks are skipped and the gate is `PASS` with `skipped: specification task` |
 | `docs` | Wiki-ready docs match the change, including the .NET 10 SDK prerequisite |
 | `scope` | The change stays inside the requested task |
 | `commits` | Conventional Commits hold, and the hook still rejects a bad message |
 
 A failed gate is a critical finding.
+
+Skip analysis only when the task is a specification task and the diff changes no code file. Static analysis builds the code. If the spec diff changes no code, analysis of unchanged code is wasteful. If any code file changes, run analysis. A specification task still requires the docs, scope, and commits inspection, the rubric, and the pass bar.
 
 ## Diff rule
 
@@ -62,7 +74,7 @@ If the diff has no code for a criterion, the evidence must say `no code in this 
 
 A change may go to a pull request only when:
 
-- Every gate is `PASS`
+- Every gate is `PASS`. A skipped analysis or harness gate counts as `PASS` only when the task-kind skip rule allows that skip
 - There are no critical findings
 - Every code criterion scores at least 4 out of 5
 - Every score has the required citation

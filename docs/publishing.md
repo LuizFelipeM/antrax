@@ -60,6 +60,7 @@ nav:
   - Isometric arena: isometric-arena.md
   - Round objective: round-objective.md
   - Combat, input, and death: combat-input-death.md
+  - Match HUD: match-hud.md
   - Harness: harness.md
   - Commit guardrails: commits.md
   - Code review: code-review.md
