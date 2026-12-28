@@ -873,11 +873,12 @@ public partial class ArenaPlay : Node3D
             _phaseMessage = await QueryHudAsync(MessageTypes.Phase);
             _timerMessage = await QueryHudAsync(MessageTypes.Timer);
             var firstSides = await QueryHudAsync(MessageTypes.Sides);
-            _scoreMessage = await QueryHudAsync(MessageTypes.Score);
+            var score = await QueryHudAsync(MessageTypes.Score);
             var secondSides = await QueryHudAsync(MessageTypes.Sides);
-            if (firstSides is not null && _scoreMessage is not null && secondSides is not null)
+            if (firstSides is not null && score is not null && secondSides is not null
+                && _hud.ReadSidesScore(firstSides, score, secondSides, _playerId))
             {
-                _hud.ReadSidesScore(firstSides, _scoreMessage, secondSides, _playerId);
+                _scoreMessage = score;
                 _sidesMessage = secondSides;
             }
 

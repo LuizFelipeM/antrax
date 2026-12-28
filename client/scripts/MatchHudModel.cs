@@ -185,7 +185,8 @@ internal sealed class MatchHudModel
         var self = Self(arena, playerId) ?? Self(sides, playerId);
         if (sides is not null && score is not null)
         {
-            ReadSidesScore(sides, score, sides, playerId);
+            var side = Self(sides, playerId)?.Side ?? self?.Side;
+            ApplyScore(side, score.ConquerScore ?? 0, score.ProtectScore ?? 0);
         }
         else if (self?.Side is not null && score is not null)
         {
