@@ -34,6 +34,6 @@ That command runs every Godot harness check once and prints `HARNESS_ALL_CHECKS_
 
 Before opening or updating a pull request, have the `code-review` agent run the review loop in [docs/code-review.md](docs/code-review.md) and put the last review run results in the pull request description.
 
-Portable Windows and Linux client packages, and the Ubuntu server package, are documented in [docs/packages.md](docs/packages.md).
+Portable Windows and Linux client packages, and the Ubuntu server package, are documented in [docs/packages.md](docs/packages.md). Local and online server starts use the Ubuntu-based Docker image in [docs/docker.md](docs/docker.md).
 
-Details: [docs/tests.md](docs/tests.md), [docs/harness.md](docs/harness.md), [docs/packages.md](docs/packages.md), [docs/code-review.md](docs/code-review.md), and [docs/commits.md](docs/commits.md).
+Details: [docs/tests.md](docs/tests.md), [docs/harness.md](docs/harness.md), [docs/packages.md](docs/packages.md), [docs/docker.md](docs/docker.md), [docs/code-review.md](docs/code-review.md), and [docs/commits.md](docs/commits.md).

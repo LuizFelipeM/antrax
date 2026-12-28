@@ -1,0 +1,87 @@
+# Server Docker image
+
+[Back to index](index.md)
+
+This page records the Ubuntu-based Docker image used to start the Antrax server locally and online. Client downloads stay the Windows and Linux packages in [Packages](packages.md). This step does not containerize the client.
+
+Before building the image, install Docker. The image build uses a .NET 10 SDK inside Docker, so the host does not need that SDK just to build or run the container. Analysis and the default tests still need a host .NET 10 SDK. A `dotnet` runtime alone is not enough, because `global.json` requires SDK 10.0.100.
+
+## Image
+
+| Detail | Rule |
+| --- | --- |
+| Base | Ubuntu 24.04 |
+| Contents | The self-contained `linux-x64` `Antrax.Server` |
+| Client | Not included. Players keep using the Windows and Linux client packages |
+| Alpine | Out of this step |
+| Windows server | Out of this step |
+| Local tag | `antrax-server` |
+| Join code | Passed in at start with `ANTRAX_JOIN_CODE`. Never baked into the image |
+| Listen address | `0.0.0.0:17777` inside the container |
+| Host port | `17777`, the existing default |
+
+The container binds beyond loopback so the published host port can reach the server. A server bound that way refuses to start without a join code of at least 8 characters. See [Client lobby](client-lobby.md).
+
+This step does not choose a registry or a published image name. Do not push the image to a registry unless the user later approves that. Do not publish a GitHub release for this image unless the user later approves that.
+
+## Build
+
+From the repo root:
+
+```bash
+docker build -t antrax-server .
+```
+
+The build publishes the Ubuntu server with the same `linux-x64` self-contained settings as the packaged server. The join code is not a build argument.
+
+## Start
+
+Pass the join code at start. The local start command maps host port `17777` to container port `17777`:
+
+```bash
+ANTRAX_JOIN_CODE='replace-with-your-code' ./scripts/docker/start-server.sh
+```
+
+That command builds `antrax-server` if the local image is missing, then runs it in the foreground. Stop it with Ctrl+C.
+
+Players join `127.0.0.1` on a local machine, or the host address for an online start, with port `17777` and the same join code. Client downloads stay the Windows and Linux packages.
+
+The equivalent Docker commands are:
+
+```bash
+docker build -t antrax-server .
+docker run --rm --name antrax-server \
+  -e ANTRAX_JOIN_CODE='replace-with-your-code' \
+  -p 17777:17777 \
+  antrax-server
+```
+
+A missing or short join code refuses the start. The start command does not print the join code.
+
+## Check
+
+The image check builds the image, proves it is Ubuntu and not Alpine, proves the join code is not in the image, proves a start without a code is refused, starts the image with a throwaway code, and proves a matching join is accepted while a missing or wrong code is refused:
+
+```bash
+./scripts/docker/run-image-check.sh
+```
+
+A passing run prints `DOCKER_SERVER_CHECK_OK`. Ordinary checks stay [Tests](tests.md) plus analysis. Do not run this image check, or the full harness, unless someone asks, or unless this Docker step needs that extra proof.
+
+## Out of this step
+
+- A client container
+- An Alpine image
+- A Windows server
+- Publishing a GitHub release or pre-release
+- Pushing the image to a registry
+- Choosing a registry or a published image name
+- Mapping a host port other than `17777`
+- Creating the São Paulo online server
+
+## Related pages
+
+- [Packages](packages.md)
+- [Client lobby](client-lobby.md)
+- [Architecture](architecture.md)
+- [Tests](tests.md)

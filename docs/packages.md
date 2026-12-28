@@ -2,7 +2,7 @@
 
 [Back to index](index.md)
 
-This page records how to build and run the portable Antrax downloads. Players on Windows and Linux install neither the .NET 10 SDK nor Godot 4.8 .NET. The host runs a self-contained server on Ubuntu. Alpine is out of this step.
+This page records how to build and run the portable Antrax downloads. Players on Windows and Linux install neither the .NET 10 SDK nor Godot 4.8 .NET. Local and online server starts use the Ubuntu-based Docker image in [Server Docker image](docker.md). The host can also run the self-contained Ubuntu server package. Alpine is out of this step.
 
 Before building packages, install a .NET 10 SDK. A `dotnet` runtime alone is not enough, because `global.json` requires SDK 10.0.100. Godot .NET is required to export the client.
 
@@ -70,9 +70,16 @@ A passing run prints `EXPORTED_CLIENT_CHECK_OK`. Ordinary checks stay [Tests](te
 
 ## Run a local game
 
-1. Extract `Antrax-server-linux-x64.tar.gz` and run `./Antrax.Server`.
+1. Start the Ubuntu server image with a join code, as in [Server Docker image](docker.md):
+
+   ```bash
+   ANTRAX_JOIN_CODE='replace-with-your-code' ./scripts/docker/start-server.sh
+   ```
+
 2. Extract the client archive for this machine and open the client two or more times.
-3. Join each window with a different name and `127.0.0.1`. A local server needs no join code unless one is set.
+3. Join each window with a different name, `127.0.0.1`, port `17777`, and the same join code.
+
+The packaged server archive remains available. Extract `Antrax-server-linux-x64.tar.gz` and run `./Antrax.Server` when Docker is not used. That loopback start needs no join code unless one is set.
 
 ## Out of this step
 
@@ -81,10 +88,12 @@ A passing run prints `EXPORTED_CLIENT_CHECK_OK`. Ordinary checks stay [Tests](te
 - Publishing a GitHub release or pre-release
 - Putting a playtest server address or a join code into a build
 - Creating the São Paulo online server
+- The Docker image itself, which is recorded in [Server Docker image](docker.md)
 
 ## Related pages
 
 - [Client lobby](client-lobby.md)
+- [Server Docker image](docker.md)
 - [Architecture](architecture.md)
 - [Tests](tests.md)
 - [Harness](harness.md)
