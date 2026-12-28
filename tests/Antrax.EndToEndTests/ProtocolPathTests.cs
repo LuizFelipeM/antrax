@@ -1,0 +1,371 @@
+using System.Diagnostics;
+using System.Globalization;
+using System.Net;
+using System.Net.Sockets;
+using Antrax.Protocol;
+
+namespace Antrax.EndToEndTests;
+
+public sealed class ProtocolPathTests
+{
+    [Fact]
+    public async Task ShortClientAndServerPathOverTheProtocol()
+    {
+        await using var server = await TestServer.StartAsync();
+        await using var ada = await ProtocolClient.JoinAsync(server.Port, "ada");
+        await using var beau = await ProtocolClient.JoinAsync(server.Port, "beau");
+
+        Assert.NotEqual(ada.PlayerId, beau.PlayerId);
+
+        var pong = await ada.RequestAsync(new ProtocolMessage { Type = MessageTypes.Ping, Id = "e2e-ping" });
+        Assert.Equal(MessageTypes.Pong, pong.Type);
+        Assert.Equal("e2e-ping", pong.Id);
+
+        var session = await ada.RequestAsync(new ProtocolMessage { Type = MessageTypes.Session });
+        Assert.Equal(MessageTypes.SessionState, session.Type);
+        Assert.Equal(2, session.Players?.Count);
+
+        var refused = await ada.RequestAsync(new ProtocolMessage
+        {
+            Type = MessageTypes.Move,
+            X = 1,
+            Y = 2,
+            W = true,
+        });
+        Assert.Equal(MessageTypes.Error, refused.Type);
+        Assert.Equal("client cannot set position", refused.Error);
+
+        var lobby = await ada.RequestAsync(new ProtocolMessage { Type = MessageTypes.Lobby });
+        Assert.Equal(LobbyPhases.Lobby, lobby.Phase);
+        Assert.All(lobby.Players!, player => Assert.Null(player.Side));
+
+        await ada.RequestAsync(new ProtocolMessage { Type = MessageTypes.Ready });
+        var started = await beau.RequestAsync(new ProtocolMessage { Type = MessageTypes.Ready });
+        Assert.Equal(LobbyPhases.Started, started.Phase);
+
+        var phase = await WaitForPhaseAsync(ada, MatchPhases.MatchStart);
+        Assert.Equal(MatchPhases.MatchStart, phase.Phase);
+        Assert.False(phase.CanFight);
+
+        var sides = await ada.RequestAsync(new ProtocolMessage { Type = MessageTypes.Sides });
+        Assert.Contains(sides.Players!, player => player.Side == LobbySides.Conquer);
+        Assert.Contains(sides.Players!, player => player.Side == LobbySides.Protect);
+
+        await WaitForPhaseAsync(ada, MatchPhases.RoundLive, TimeSpan.FromSeconds(8));
+        var arena = await ada.RequestAsync(new ProtocolMessage { Type = MessageTypes.Arena });
+        Assert.Equal(MatchPhases.RoundLive, arena.Phase);
+        Assert.All(arena.Players!, player => Assert.True(player.OnMap));
+
+        Assert.Equal(MessageTypes.Arena, (await ada.RequestAsync(new ProtocolMessage
+        {
+            Type = MessageTypes.Move,
+            W = true,
+        })).Type);
+
+        var bomb = await ada.RequestAsync(new ProtocolMessage { Type = MessageTypes.Bomb });
+        Assert.Equal(BombStates.Floor, bomb.BombState);
+        Assert.Equal(BombRules.SpawnX, bomb.X);
+
+        var score = await ada.RequestAsync(new ProtocolMessage { Type = MessageTypes.Score });
+        Assert.Equal(0, score.ConquerScore);
+        Assert.Equal(0, score.ProtectScore);
+    }
+
+    [Fact]
+    public async Task DuplicateNameSeventhJoinAndJoinCodeAreRefused()
+    {
+        await using var open = await TestServer.StartAsync();
+        await using var first = await ProtocolClient.JoinAsync(open.Port, "ada");
+        var duplicate = await ProtocolClient.TryJoinAsync(open.Port, "ada");
+        Assert.Equal("name already in use", duplicate.Error);
+
+        var extras = new List<ProtocolClient>();
+        try
+        {
+            for (var i = 2; i <= 6; i++)
+            {
+                extras.Add(await ProtocolClient.JoinAsync(open.Port, $"p{i}"));
+            }
+
+            var seventh = await ProtocolClient.TryJoinAsync(open.Port, "p7");
+            Assert.Equal("lobby is full", seventh.Error);
+        }
+        finally
+        {
+            foreach (var client in extras)
+            {
+                await client.DisposeAsync();
+            }
+        }
+
+        await using var locked = await TestServer.StartAsync(joinCode: "abcdefgh");
+        var missing = await ProtocolClient.TryJoinAsync(locked.Port, "ada");
+        Assert.Equal("invalid join code", missing.Error);
+        var wrong = await ProtocolClient.TryJoinAsync(locked.Port, "ada", "wrongcode");
+        Assert.Equal("invalid join code", wrong.Error);
+        await using var accepted = await ProtocolClient.JoinAsync(locked.Port, "ada", "abcdefgh");
+        Assert.True(accepted.PlayerId > 0);
+    }
+
+    [Fact]
+    public async Task PlayerIdsAreNotReusedAndALostConnectionLeavesTheOtherPlayer()
+    {
+        await using var server = await TestServer.StartAsync();
+        var ada = await ProtocolClient.JoinAsync(server.Port, "ada");
+        var firstId = ada.PlayerId;
+        await ada.DisposeAsync();
+
+        await using var beau = await ProtocolClient.JoinAsync(server.Port, "beau");
+        await using var cam = await ProtocolClient.JoinAsync(server.Port, "cam");
+        Assert.NotEqual(firstId, cam.PlayerId);
+        var session = await beau.RequestAsync(new ProtocolMessage { Type = MessageTypes.Session });
+        Assert.Equal(2, session.Players?.Count);
+        Assert.DoesNotContain(session.Players!, player => player.PlayerId == firstId);
+    }
+
+    [Fact]
+    public async Task IdleClientIsDisconnectedAfterTheTimeout()
+    {
+        await using var server = await TestServer.StartAsync(idleScale: 60);
+        await using var ada = await ProtocolClient.JoinAsync(server.Port, "ada");
+        await Task.Delay(TimeSpan.FromSeconds(3));
+        await Assert.ThrowsAnyAsync<Exception>(() => ada.RequestAsync(new ProtocolMessage { Type = MessageTypes.Ping, Id = "idle" }));
+    }
+
+    private static async Task<ProtocolMessage> WaitForPhaseAsync(ProtocolClient client, string phase, TimeSpan? timeout = null)
+    {
+        var limit = DateTime.UtcNow + (timeout ?? TimeSpan.FromSeconds(3));
+        ProtocolMessage last = new();
+        while (DateTime.UtcNow < limit)
+        {
+            last = await client.RequestAsync(new ProtocolMessage { Type = MessageTypes.Phase });
+            if (last.Phase == phase)
+            {
+                return last;
+            }
+
+            await Task.Delay(50);
+        }
+
+        Assert.Fail($"phase stayed {last.Phase} instead of {phase}");
+        return last;
+    }
+}
+
+internal sealed class TestServer : IAsyncDisposable
+{
+    private readonly Process _process;
+
+    private TestServer(Process process, int port)
+    {
+        _process = process;
+        Port = port;
+    }
+
+    public int Port { get; }
+
+    public static async Task<TestServer> StartAsync(string? joinCode = null, int idleScale = 1)
+    {
+        var port = FreePort();
+        var dll = ServerDllPath();
+        var start = new ProcessStartInfo
+        {
+            FileName = "dotnet",
+            ArgumentList = { "exec", dll },
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            UseShellExecute = false,
+        };
+        start.Environment["ANTRAX_HOST"] = "127.0.0.1";
+        start.Environment["ANTRAX_PORT"] = port.ToString(CultureInfo.InvariantCulture);
+        start.Environment["ANTRAX_HARNESS_CLOCK_SCALE"] = "20";
+        start.Environment["ANTRAX_HARNESS_IDLE_SCALE"] = idleScale.ToString(CultureInfo.InvariantCulture);
+        start.Environment.Remove("ANTRAX_JOIN_CODE");
+        if (joinCode is not null)
+        {
+            start.Environment["ANTRAX_JOIN_CODE"] = joinCode;
+        }
+
+        var process = Process.Start(start) ?? throw new InvalidOperationException("server process did not start");
+        var ready = await WaitForReadyAsync(process);
+        if (!ready)
+        {
+            var error = await process.StandardError.ReadToEndAsync();
+            process.Kill(entireProcessTree: true);
+            throw new InvalidOperationException($"server did not print SERVER_READY: {error}");
+        }
+
+        return new TestServer(process, port);
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        try
+        {
+            if (!_process.HasExited)
+            {
+                _process.Kill(entireProcessTree: true);
+                await _process.WaitForExitAsync();
+            }
+        }
+        catch (InvalidOperationException)
+        {
+        }
+
+        _process.Dispose();
+    }
+
+    private static async Task<bool> WaitForReadyAsync(Process process)
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+        while (!timeout.IsCancellationRequested)
+        {
+            var line = await process.StandardOutput.ReadLineAsync(timeout.Token);
+            if (line is null)
+            {
+                return false;
+            }
+
+            if (line.Contains("SERVER_READY", StringComparison.Ordinal))
+            {
+                _ = DrainAsync(process);
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static async Task DrainAsync(Process process)
+    {
+        try
+        {
+            while (await process.StandardOutput.ReadLineAsync() is not null)
+            {
+            }
+        }
+        catch (Exception)
+        {
+        }
+    }
+
+    private static int FreePort()
+    {
+        var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        var port = ((IPEndPoint)listener.LocalEndpoint).Port;
+        listener.Stop();
+        return port;
+    }
+
+    private static string ServerDllPath()
+    {
+        var configured = Environment.GetEnvironmentVariable("ANTRAX_SERVER_DLL");
+        if (!string.IsNullOrWhiteSpace(configured) && File.Exists(configured))
+        {
+            return configured;
+        }
+
+        var root = FindRoot();
+        var built = Path.Combine(root, "src", "Antrax.Server", "bin", "Debug", "net10.0", "Antrax.Server.dll");
+        if (File.Exists(built))
+        {
+            return built;
+        }
+
+        throw new FileNotFoundException("Build the server before the end-to-end tests.", built);
+    }
+
+    private static string FindRoot()
+    {
+        var directory = new DirectoryInfo(AppContext.BaseDirectory);
+        while (directory is not null)
+        {
+            if (File.Exists(Path.Combine(directory.FullName, "Antrax.slnx")))
+            {
+                return directory.FullName;
+            }
+
+            directory = directory.Parent;
+        }
+
+        throw new DirectoryNotFoundException("Could not find Antrax.slnx from the test output.");
+    }
+}
+
+internal sealed class ProtocolClient : IAsyncDisposable
+{
+    private readonly LineChannel _channel;
+
+    private ProtocolClient(LineChannel channel, int playerId)
+    {
+        _channel = channel;
+        PlayerId = playerId;
+    }
+
+    public int PlayerId { get; }
+
+    public string? Error { get; private init; }
+
+    public static async Task<ProtocolClient> JoinAsync(int port, string name, string? joinCode = null)
+    {
+        var attempt = await ConnectAndJoinAsync(port, name, joinCode);
+        if (attempt.Client is null)
+        {
+            throw new InvalidOperationException($"join failed: {attempt.Error}");
+        }
+
+        return attempt.Client;
+    }
+
+    public static async Task<(string? Error, int PlayerId)> TryJoinAsync(int port, string name, string? joinCode = null)
+    {
+        var attempt = await ConnectAndJoinAsync(port, name, joinCode);
+        if (attempt.Client is not null)
+        {
+            await attempt.Client.DisposeAsync();
+            return (null, attempt.Client.PlayerId);
+        }
+
+        return (attempt.Error, 0);
+    }
+
+    public Task<ProtocolMessage> RequestAsync(ProtocolMessage message)
+    {
+        return RequestCoreAsync(message);
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        _channel.Dispose();
+        await Task.CompletedTask;
+    }
+
+    private async Task<ProtocolMessage> RequestCoreAsync(ProtocolMessage message)
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+        await _channel.SendAsync(message, timeout.Token);
+        return await _channel.ReceiveAsync(timeout.Token);
+    }
+
+    private static async Task<(ProtocolClient? Client, string? Error)> ConnectAndJoinAsync(int port, string name, string? joinCode)
+    {
+        var channel = await LineChannel.ConnectAsync("127.0.0.1", port, CancellationToken.None);
+        var join = new ProtocolMessage { Type = MessageTypes.Join, Name = name, JoinCode = joinCode };
+        await channel.SendAsync(join, CancellationToken.None);
+        var reply = await channel.ReceiveAsync(CancellationToken.None);
+        if (reply.Type == MessageTypes.Error)
+        {
+            channel.Dispose();
+            return (null, reply.Error);
+        }
+
+        if (reply.Type != MessageTypes.JoinAck || reply.PlayerId is null)
+        {
+            channel.Dispose();
+            return (null, reply.Error ?? reply.Type);
+        }
+
+        return (new ProtocolClient(channel, reply.PlayerId.Value), null);
+    }
+}

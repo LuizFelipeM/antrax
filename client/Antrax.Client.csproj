@@ -9,4 +9,7 @@
   <ItemGroup>
     <ProjectReference Include="..\src\Antrax.Protocol\Antrax.Protocol.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Antrax.UnitTests" />
+  </ItemGroup>
 </Project>

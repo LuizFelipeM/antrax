@@ -24,6 +24,25 @@ public sealed class ServerClock
 
     public static ServerClock RealTime { get; } = new(1, 1);
 
+    /// <summary>
+    /// Builds a clock for unit tests. Production and the dedicated server still use
+    /// <see cref="RealTime"/> or <see cref="FromEnvironment"/>.
+    /// </summary>
+    internal static ServerClock ForTests(int phaseScale = 1, int idleScale = 1)
+    {
+        if (phaseScale < 1 || phaseScale > MaxScale)
+        {
+            throw new ArgumentOutOfRangeException(nameof(phaseScale));
+        }
+
+        if (idleScale < 1 || idleScale > MaxScale)
+        {
+            throw new ArgumentOutOfRangeException(nameof(idleScale));
+        }
+
+        return new ServerClock(phaseScale, idleScale);
+    }
+
     public int PhaseScale { get; }
 
     public int IdleScale { get; }
