@@ -179,6 +179,8 @@ If a team then has 3 round wins, the server enters match end. Otherwise the serv
 
 During round end, players may move and change ready, and may not fight.
 
+[Match HUD](match-hud.md) specifies a 5-second round end and a 10-second match end. Those durations are not built yet.
+
 ## Timer
 
 Match start lasts 30 seconds. Intermission lasts 30 seconds. A live round lasts 180 seconds.
@@ -366,6 +368,7 @@ A seventh concurrent join is refused. That rule is settled.
 
 ## Related pages
 
+- [Match HUD](match-hud.md)
 - [Round objective](round-objective.md)
 - [Combat, input, and death](combat-input-death.md)
 - [Isometric arena](isometric-arena.md)
