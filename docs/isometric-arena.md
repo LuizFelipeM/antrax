@@ -4,7 +4,7 @@
 
 This page records the isometric arena slice for Antrax. The shared map, role spawns, WASD movement, mouse aim, and the required isometric camera are built.
 
-The isometric camera is required before the first playable match. There is no placeholder camera. Each player's camera is semi-fixed. It follows that player's character, and it also moves toward the mouse direction, up to a maximum distance where the player's character is still visible on one edge of the camera. This is exactly how Battlerite does it. Players share one map. Spawns are fixed per role. After the side swap, spawns follow the new role. Movement is screen-relative WASD, so W moves up the screen. Aim is the mouse. Controls are Battlerite-style and gamepad-portable. LMB is the basic attack. RMB, Q, E, R, and F are reserved skill inputs. Combat, input, and death are specified in [Combat, input, and death](combat-input-death.md). Character names, health values, damage values, and skill effects stay open. Character speeds stay open. This slice uses one temporary shared speed of 6 meters per second. The server stays authoritative. Clients send intent.
+The isometric camera is required before the first playable match. There is no placeholder camera. Each player's camera is semi-fixed. It follows that player's character, and it also moves toward the mouse direction, up to a maximum distance where the player's character is still visible on one edge of the camera. This is exactly how Battlerite does it. Players share one map. Spawns are fixed per role. After the side swap, spawns follow the new role. Movement is screen-relative WASD, so W moves up the screen. Aim is the mouse. Controls are Battlerite-style and gamepad-portable. LMB is the basic attack. RMB, Q, E, R, and F are reserved skill inputs. Combat, input, and death are recorded in [Combat, input, and death](combat-input-death.md). Skill effects stay open. Each character moves at its own speed. The server stays authoritative. Clients send intent.
 
 Before any harness run of this slice, install a .NET 10 SDK. A `dotnet` runtime alone is not enough, because `global.json` requires SDK 10.0.100. Godot .NET is required to run the client.
 
@@ -14,7 +14,7 @@ The lobby puts joined players on a 3v3 lobby, has the server assign conquer or p
 
 The phase machine takes over after that lobby start: match start, live rounds, round end, intermission, side swap, late join, match end, and return to lobby. See [Match and round phases](match-and-round-phases.md).
 
-This slice adds the shared arena those live rounds use: the required isometric camera, the semi-fixed camera that follows the player's character and moves toward the mouse direction, one shared map, role spawns, WASD movement, mouse aim, and the reserved skill input map. Combat, input, and death are specified in [Combat, input, and death](combat-input-death.md). Character names, health values, damage values, and skill effects stay open. The bomb plant is specified in [Round objective](round-objective.md). Crystal claim is no longer the settled objective.
+This slice adds the shared arena those live rounds use: the required isometric camera, the semi-fixed camera that follows the player's character and moves toward the mouse direction, one shared map, role spawns, WASD movement, mouse aim, and the reserved skill input map. Combat, input, and death are recorded in [Combat, input, and death](combat-input-death.md). Skill effects stay open. The bomb plant is specified in [Round objective](round-objective.md). Crystal claim is no longer the settled objective.
 
 ## Starting point
 
@@ -24,7 +24,7 @@ Read this against the live lobby, the six-client session, and the recorded match
 - Dedicated C# server in `src/Antrax.Server/`
 - Shared C# protocol in `src/Antrax.Protocol/` (TCP newline JSON)
 - Default endpoint `127.0.0.1:17777`, overridable with `ANTRAX_HOST` and `ANTRAX_PORT`
-- Messages: `join`, `join_ack`, `ping`, `pong`, `session`, `session_state`, `ready`, `unready`, `lobby`, `lobby_state`, `phase`, `timer`, `sides`, `score`, `move`, `aim`, `arena`, `error`
+- Messages: `join`, `join_ack`, `ping`, `pong`, `session`, `session_state`, `ready`, `unready`, `lobby`, `lobby_state`, `phase`, `timer`, `sides`, `score`, `move`, `aim`, `arena`, `character`, `attack`, `skill`, `combat`, `error`
 - `join_ack` returns a server-assigned `playerId`
 - One dedicated server process is one session of currently joined players
 - After join, those players are in the lobby until a match starts
@@ -43,8 +43,9 @@ Read this against the live lobby, the six-client session, and the recorded match
 - Lobby check: `./scripts/harness/run-lobby-check.sh`
 - Phase check: `./scripts/harness/run-phase-check.sh`
 - Arena check: `./scripts/harness/run-arena-check.sh`
+- Combat check: `./scripts/harness/run-combat-check.sh`
 
-The live loop includes the lobby, match and round phases, and this arena. The bomb plant is specified and not built. Combat, input, and death are specified and not built.
+The live loop includes the lobby, match and round phases, this arena, and combat. The bomb plant is specified and not built. Combat, input, and death are built.
 
 ## Scope
 
@@ -63,7 +64,7 @@ This slice covers:
 
 This slice does not cover:
 
-- Implementing combat. Combat, input, and death are specified in [Combat, input, and death](combat-input-death.md)
+- Implementing combat. Combat, input, and death are recorded in [Combat, input, and death](combat-input-death.md)
 - Character names, health values, damage values, or skill effects
 - Per-character speeds
 - The bomb plant, which is specified in [Round objective](round-objective.md)
@@ -81,7 +82,7 @@ The dedicated C# server stays authoritative. Clients send intent.
 
 The server owns who is in the match, side assignment, which role a player currently holds, where a player may spawn for that role, player positions, and whether a player may play.
 
-A client does not set another player's position, choose a spawn, assign a side, or declare that a late joiner may play during the current round. The client sends movement intent from WASD and aim intent from the mouse. The reserved skill inputs stay on the client input map. Combat is not applied in this slice. The server applies movement and aim under the current phase and role rules.
+A client does not set another player's position, choose a spawn, assign a side, or declare that a late joiner may play during the current round. The client sends movement intent from WASD and aim intent from the mouse. The reserved skill inputs stay on the client input map. Combat is applied by the rules in [Combat, input, and death](combat-input-death.md). The server applies movement and aim under the current phase and role rules.
 
 ## Isometric camera
 
@@ -139,7 +140,7 @@ Movement is WASD.
 
 Aim is the mouse.
 
-This slice uses one temporary shared speed of 6 meters per second. Character speeds stay open. This page does not set per-character speeds, health, damage, or character names.
+Each character moves at its own speed, recorded in [Combat, input, and death](combat-input-death.md).
 
 WASD movement is screen-relative under the 45 degree camera: W moves up the screen, S moves down, A moves left, and D moves right.
 
@@ -162,7 +163,7 @@ Controls are Battlerite-style and gamepad-portable.
 
 LMB is the basic attack. RMB, Q, E, R, and F are skill inputs.
 
-Combat, input, and death are specified in [Combat, input, and death](combat-input-death.md). The first kit is one basic attack. The other skill slots are the input map, not a full kit yet. This slice records those reserved inputs. It does not apply combat.
+Combat, input, and death are recorded in [Combat, input, and death](combat-input-death.md). The first kit is one basic attack. The other skill slots are the input map, not a full kit yet. The combat slice applies the basic attack.
 
 Gamepad-portable means the same control roles must be portable to a gamepad. This page does not name gamepad buttons.
 
@@ -252,7 +253,7 @@ The headless harness proves all of the following, with no editor and no human at
 7. Players in that live round share one map.
 8. Playing players spawn on the spawn side for the current role. After the side swap, they spawn for the new role.
 9. Movement intent is screen-relative WASD, and W moves the character upward on screen. Aim intent is the mouse. The server stays authoritative. Clients send intent. Outer walls and cover blocks stop movement.
-10. LMB is the basic-attack input. RMB, Q, E, R, and F are skill inputs. This step does not invent health values, damage values, skill effects, or character names. Combat, input, and death are specified in [Combat, input, and death](combat-input-death.md).
+10. LMB is the basic-attack input. RMB, Q, E, R, and F are skill inputs. Combat, input, and death are recorded in [Combat, input, and death](combat-input-death.md).
 11. A late join fills the smaller side, or either open side on a tie, and cannot play until the next round. A 1v1 start plus one late join is 2v1, and that 2v1 is correct.
 12. A disconnect after match start removes that player. The match continues short-handed. Remaining players keep their sides.
 13. Conventional Commits stay enforced, and the harness docs describe the new check. The .NET 10 SDK prerequisite stays visible.
@@ -263,13 +264,12 @@ The camera proof runs the Godot client headless and checks the classic isometric
 
 These stay open. This slice does not treat them as settled rules:
 
-- Character names, health values, basic-attack damage values, and skill effects, which stay open on [Combat, input, and death](combat-input-death.md)
-- Speed values for each character, which stay open on [Combat, input, and death](combat-input-death.md)
+- Skill effects, which stay open on [Combat, input, and death](combat-input-death.md)
 - Gamepad button names
 - Pickup distance, throw controls, throw distance, and exact bomb-site positions, which stay open on [Round objective](round-objective.md)
 - Final map art
 
-The temporary shared speed of 6 meters per second is not a per-character speed. Crystal claim is no longer the settled objective. Bomb sites are not placed as settled rules.
+Crystal claim is no longer the settled objective. Bomb sites are not placed as settled rules.
 
 ## Related pages
 

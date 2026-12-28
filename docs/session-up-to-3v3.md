@@ -51,7 +51,7 @@ This slice does not cover:
 - Lobby slots, server side assignment, or ready-up
 - Rejecting a join because the current player count is odd
 - A match start, rounds, timer, score, or return to lobby
-- Combat, movement, camera, spawns, or the bomb objective. Combat, input, and death are specified in [Combat, input, and death](combat-input-death.md)
+- Combat, movement, camera, spawns, or the bomb objective. Combat, input, and death are recorded in [Combat, input, and death](combat-input-death.md)
 - In-game bots
 - Matchmaking, accounts, hosting, or public servers
 - Changing the server off C# or the client off the current Godot C# project
@@ -194,7 +194,7 @@ The headless harness proves all of the following, with no editor and no human at
 8. The session view lists only joined clients. No bot player is added to fill empty slots toward 3v3.
 9. Conventional Commits stay enforced, and the harness docs describe the new check. The .NET 10 SDK prerequisite stays visible.
 
-A passing two-client run plus a passing six-client run is the proof that this session slice is done. Lobby rules are recorded in [Lobby](lobby.md). Match and round phases are recorded in [Match and round phases](match-and-round-phases.md). Combat, input, and death are specified in [Combat, input, and death](combat-input-death.md).
+A passing two-client run plus a passing six-client run is the proof that this session slice is done. Lobby rules are recorded in [Lobby](lobby.md). Match and round phases are recorded in [Match and round phases](match-and-round-phases.md). Combat, input, and death are recorded in [Combat, input, and death](combat-input-death.md).
 
 Run that proof with:
 
@@ -212,7 +212,7 @@ These are unstated. Do not treat them as settled rules in this slice:
 - Whether display names must be unique
 - An idle or heartbeat timeout
 
-The seventh-join case is settled in [Lobby](lobby.md): a seventh concurrent join is refused. This session slice still only requires holding up to six clients. An odd player count may join and stays in the lobby. Lobby slot, side assignment, ready-up, even-side start, and lobby disconnect rules are recorded in [Lobby](lobby.md). Match and round phases are recorded in [Match and round phases](match-and-round-phases.md). Combat, input, and death are specified in [Combat, input, and death](combat-input-death.md).
+The seventh-join case is settled in [Lobby](lobby.md): a seventh concurrent join is refused. This session slice still only requires holding up to six clients. An odd player count may join and stays in the lobby. Lobby slot, side assignment, ready-up, even-side start, and lobby disconnect rules are recorded in [Lobby](lobby.md). Match and round phases are recorded in [Match and round phases](match-and-round-phases.md). Combat, input, and death are recorded in [Combat, input, and death](combat-input-death.md).
 
 ## Related pages
 

@@ -49,10 +49,16 @@ Before running the harness, install a .NET 10 SDK. A `dotnet` runtime alone is n
 `run-arena-check.sh` keeps those checks green, then proves the shared map, role spawns, screen-relative WASD and mouse intent, wall and cover collision, the isometric semi-fixed camera, late-join wait on the map, spawn change after the swap, and short-handed continue after a post-start disconnect.
 
 ```bash
+./scripts/harness/run-combat-check.sh
+```
+
+`run-combat-check.sh` keeps those checks green, then proves character picks, each basic attack, cover blocking, friendly fire off, death, and elimination.
+
+```bash
 ./scripts/harness/run-all-checks.sh
 ```
 
-`run-all-checks.sh` runs every check above once. CI and the code-review harness gate use this command. The phase and arena checks use a test-only clock speedup that production never uses.
+`run-all-checks.sh` runs every check above once. CI and the code-review harness gate use this command. The phase, arena, and combat checks use a test-only clock speedup that production never uses.
 
 Before opening or updating a pull request, have the `code-review` agent run the review loop in [docs/code-review.md](docs/code-review.md) and put the last review run results in the pull request description.
 

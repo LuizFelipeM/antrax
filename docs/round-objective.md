@@ -16,7 +16,7 @@ The phase machine takes over after that lobby start: match start, live rounds, r
 
 The arena page records the shared map, role spawns, WASD movement, mouse aim, and the required isometric camera those live rounds use. See [Isometric arena](isometric-arena.md). That arena is implemented.
 
-This spec records how a live round is won on that map: conquer plants a bomb to gather the crystals, and protect stops that plant. Combat, input, and death are specified in [Combat, input, and death](combat-input-death.md). Character names, health values, damage values, speed values, and skill effects stay open. This page does not invent those numbers.
+This spec records how a live round is won on that map: conquer plants a bomb to gather the crystals, and protect stops that plant. Combat, input, and death are recorded in [Combat, input, and death](combat-input-death.md). Skill effects stay open. This page does not invent those numbers.
 
 ## Starting point on master
 
@@ -26,7 +26,7 @@ Read this against the live lobby, the six-client session, the recorded match pha
 - Dedicated C# server in `src/Antrax.Server/`
 - Shared C# protocol in `src/Antrax.Protocol/` (TCP newline JSON)
 - Default endpoint `127.0.0.1:17777`, overridable with `ANTRAX_HOST` and `ANTRAX_PORT`
-- Current messages: `join`, `join_ack`, `ping`, `pong`, `session`, `session_state`, `ready`, `unready`, `lobby`, `lobby_state`, `phase`, `timer`, `sides`, `score`, `move`, `aim`, `arena`, `error`
+- Current messages: `join`, `join_ack`, `ping`, `pong`, `session`, `session_state`, `ready`, `unready`, `lobby`, `lobby_state`, `phase`, `timer`, `sides`, `score`, `move`, `aim`, `arena`, `character`, `attack`, `skill`, `combat`, `error`
 - `join_ack` returns a server-assigned `playerId`
 - One dedicated server process is one session of currently joined players
 - After join, those players are in the lobby until a match starts
@@ -40,14 +40,16 @@ Read this against the live lobby, the six-client session, the recorded match pha
 - Lobby is recorded in [Lobby](lobby.md). It is built
 - Match and round phases are recorded in [Match and round phases](match-and-round-phases.md). They are implemented
 - Isometric arena is recorded in [Isometric arena](isometric-arena.md). It is implemented
+- Combat is recorded in [Combat, input, and death](combat-input-death.md). It is implemented
 - One-client check: `./scripts/harness/run-check.sh`
 - Two-player session check: `./scripts/harness/run-session-check.sh`
 - Six-client roster check: `./scripts/harness/run-roster-check.sh`
 - Lobby check: `./scripts/harness/run-lobby-check.sh`
 - Phase check: `./scripts/harness/run-phase-check.sh`
 - Arena check: `./scripts/harness/run-arena-check.sh`
+- Combat check: `./scripts/harness/run-combat-check.sh`
 
-Until this slice is implemented, the live loop is the lobby, match and round phases, and the isometric arena. Connectivity, lobby start, those phases, and the arena are built. Combat, input, and death, and this objective are specified. They are not built yet. Combat, input, and death are specified in [Combat, input, and death](combat-input-death.md). The first phase proof ends a round on the timer only.
+Until this slice is implemented, the live loop is the lobby, match and round phases, the isometric arena, and combat. Rounds end on elimination or the timer. Combat is recorded in [Combat, input, and death](combat-input-death.md). This objective is specified and not built yet.
 
 ## Scope
 
@@ -78,7 +80,7 @@ This slice does not cover:
 
 - Implementing the bomb in this docs change
 - Pickup distance, throw controls, throw distance, or exact site positions
-- Implementing combat. Combat, input, and death are specified in [Combat, input, and death](combat-input-death.md)
+- Implementing combat. Combat, input, and death are recorded in [Combat, input, and death](combat-input-death.md)
 - Character names, health values, damage values, speed values, or skill effects
 - Implementing match and round phases. Those phases are recorded in [Match and round phases](match-and-round-phases.md)
 - Changing the isometric arena. Camera, movement, and role spawns are recorded in [Isometric arena](isometric-arena.md)
@@ -201,7 +203,7 @@ If the bomb is planted, the round continues until the 40-second secure finishes,
 
 If round-end events happen together, objective wins, then elimination, then timer.
 
-How health reaches death stays open until the per-character health and damage numbers are set. Combat death is specified in [Combat, input, and death](combat-input-death.md). This page records that full elimination still ends a round.
+A player dies when health reaches 0. Combat death is recorded in [Combat, input, and death](combat-input-death.md). This page records that full elimination still ends a round.
 
 ## Relation to the lobby
 
@@ -217,7 +219,7 @@ This page does not change those lobby rules.
 
 The phase machine remains the match clock and the phase list. See [Match and round phases](match-and-round-phases.md).
 
-That phase page records lobby, match start, round live, round end, intermission, match end, and return to lobby. Those phases are built. A live round lasts 180 seconds. A round ends on the bomb objective, on full elimination, or on the timer. Dead players stay dead until the round ends. The match is first to 3 round wins. After match end, players return to the lobby. The first phase proof ends a round on the timer only. The bomb is not built yet.
+That phase page records lobby, match start, round live, round end, intermission, match end, and return to lobby. Those phases are built. A live round lasts 180 seconds. A round ends on the bomb objective, on full elimination, or on the timer. Dead players stay dead until the round ends. The match is first to 3 round wins. After match end, players return to the lobby. The phase check proves the timer end. The bomb is not built yet.
 
 A live round is one contest on the shared map. Conquer tries to plant the bomb to gather the crystals. Protect tries to stop that plant.
 
@@ -291,11 +293,13 @@ That check still means: even-side start, smaller-side late join, 2v1 after a 1v1
 
 `./scripts/harness/run-phase-check.sh` must still succeed after this slice is implemented.
 
-That check still means: match start, the 180-second timer, protect win if that timer expires before a successful plant is secured, intermission, side swap, first to 3, return to lobby, late-join wait, unique names, unused player ids, idle timeout, and short-handed continue after a live-round disconnect. A passing run prints `HARNESS_PHASE_CHECK_OK`. The first phase proof still ends a round on the timer only until this objective is implemented.
+That check still means: match start, the 180-second timer, protect win if that timer expires before a successful plant is secured, intermission, side swap, first to 3, return to lobby, late-join wait, unique names, unused player ids, idle timeout, and short-handed continue after a live-round disconnect. A passing run prints `HARNESS_PHASE_CHECK_OK`. The phase check proves the timer end.
 
 `./scripts/harness/run-arena-check.sh` must still succeed after this slice is implemented.
 
 That check still means: the shared map, role spawns, WASD and mouse intent, the isometric semi-fixed camera, late-join wait on the map, spawn change after the swap, and short-handed continue after a post-start disconnect. A passing run prints `HARNESS_ARENA_CHECK_OK`.
+
+`./scripts/harness/run-combat-check.sh` must still succeed after this slice is implemented. A passing run prints `HARNESS_COMBAT_CHECK_OK`.
 
 The implementation step may update harness scripts so those paths still prove the same rules. It must also extend the harness so the bomb-plant objective can be proved. Pickup distance, throw controls, throw distance, and exact site positions are not required for that first objective proof as invented numbers, because those details stay open. The proof may use a later documented method for walking close and for planting at a site only after those open values are settled, or it may prove the server rules without inventing those distances as settled game numbers.
 
@@ -310,7 +314,7 @@ The implementation step for this spec must prove all of the following with a hea
 3. The existing six-client roster check still passes: six clients join one dedicated server, receive six different `playerId` values, stay connected, read the same session view, and one disconnect leaves the other five able to ping/pong. `HARNESS_ROSTER_CHECK_OK`.
 4. The existing lobby check still passes: even-side start, smaller-side late join, 2v1 after a 1v1 start plus one late join, and short-handed disconnect after match start. `HARNESS_LOBBY_CHECK_OK`.
 5. The existing phase check still passes: match start, the 180-second timer, protect win if that timer expires before a successful plant is secured, intermission, side swap, first to 3, return to lobby, late-join wait, unique names, unused player ids, idle timeout, and short-handed continue after a live-round disconnect. `HARNESS_PHASE_CHECK_OK`.
-6. The existing arena check still passes: the shared map, role spawns, WASD and mouse intent, the isometric semi-fixed camera, late-join wait on the map, spawn change after the swap, and short-handed continue after a post-start disconnect. `HARNESS_ARENA_CHECK_OK`.
+6. The existing arena check still passes: the shared map, role spawns, WASD and mouse intent, the isometric semi-fixed camera, late-join wait on the map, spawn change after the swap, and short-handed continue after a post-start disconnect. `HARNESS_ARENA_CHECK_OK`. The combat check also still passes with `HARNESS_COMBAT_CHECK_OK`.
 7. Conquer plants a bomb to gather the crystals. Protect stops that. Crystal claim is not the objective.
 8. The bomb is a game object. The server spawns it on the floor. A conquer player picks it up by walking close, and can throw it for another player to carry.
 9. Only the carrier may plant. Plant takes 3.2 seconds. An interrupted plant resets to zero.
@@ -336,7 +340,7 @@ These are unstated. Do not treat them as settled rules in this slice:
 - Exact site positions
 - Bomb spawn coordinates on the floor
 - New protocol message names for pickup, throw, plant, defuse, and bomb state
-- Character names, health values, basic-attack damage values, speed values, and skill effects, which stay open on [Combat, input, and death](combat-input-death.md)
+- Skill effects, which stay open on [Combat, input, and death](combat-input-death.md)
 - What besides the settled interrupt-reset rule counts as interrupting a plant or a defuse
 
 Pickup distance, throw controls, throw distance, and exact site positions are open on purpose. A later implementation must not invent those values as settled rules. They do not change the bomb-plant objective, the 3.2-second plant, the 40-second secure, the 10-second defuse, the reset-to-zero rules, the two bomb sites, the 180-second round, the planted-round continuation, full elimination still ending a round, or the simultaneous-event order on this page.

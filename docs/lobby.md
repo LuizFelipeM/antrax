@@ -10,7 +10,7 @@ Before any harness run of this slice, install a .NET 10 SDK. A `dotnet` runtime 
 
 The merged session holds up to six joined clients on one dedicated server, with unique player ids and a shared session view. Empty slots stay empty. See [Session up to 3v3](session-up-to-3v3.md).
 
-This slice adds the lobby on that session: side slots, server assignment of conquer or protect at match start, even-side start with at least 2 players, ready-up, clear ready, odd-count stay, seventh-join refusal, lobby disconnect removal, a late join after match start that fills the smaller side, and a disconnect after match start that leaves the match short-handed. Match and round phases are recorded in [Match and round phases](match-and-round-phases.md). The isometric arena is recorded in [Isometric arena](isometric-arena.md). The bomb plant is specified in [Round objective](round-objective.md). Combat, input, and death are specified in [Combat, input, and death](combat-input-death.md). That combat slice is not built. The late-join play restriction is enforced by the phase machine: a late join cannot play until the next round.
+This slice adds the lobby on that session: side slots, server assignment of conquer or protect at match start, even-side start with at least 2 players, ready-up, clear ready, odd-count stay, seventh-join refusal, lobby disconnect removal, a late join after match start that fills the smaller side, and a disconnect after match start that leaves the match short-handed. Match and round phases are recorded in [Match and round phases](match-and-round-phases.md). The isometric arena is recorded in [Isometric arena](isometric-arena.md). The bomb plant is specified in [Round objective](round-objective.md). Combat, input, and death are recorded in [Combat, input, and death](combat-input-death.md). That combat slice is built. The late-join play restriction is enforced by the phase machine: a late join cannot play until the next round.
 
 ## Current lobby
 
@@ -20,7 +20,7 @@ See [Architecture](architecture.md), [Harness](harness.md), and [Session up to 3
 - Dedicated C# server in `src/Antrax.Server/`
 - Shared C# protocol in `src/Antrax.Protocol/` (TCP newline JSON)
 - Default endpoint `127.0.0.1:17777`, overridable with `ANTRAX_HOST` and `ANTRAX_PORT`
-- Messages: `join`, `join_ack`, `ping`, `pong`, `session`, `session_state`, `ready`, `unready`, `lobby`, `lobby_state`, `phase`, `timer`, `sides`, `score`, `move`, `aim`, `arena`, `error`
+- Messages: `join`, `join_ack`, `ping`, `pong`, `session`, `session_state`, `ready`, `unready`, `lobby`, `lobby_state`, `phase`, `timer`, `sides`, `score`, `move`, `aim`, `arena`, `character`, `attack`, `skill`, `combat`, `error`
 - `join_ack` returns a server-assigned `playerId`
 - One dedicated server process is one session of currently joined players
 - After join, those players are in the lobby until a match starts
@@ -76,7 +76,7 @@ This slice does not cover:
 - Match and round phases, which are recorded in [Match and round phases](match-and-round-phases.md)
 - Round timer, score, side swap, or return to lobby after a match
 - The isometric arena, which is recorded in [Isometric arena](isometric-arena.md)
-- Implementing combat. Combat, input, and death are specified in [Combat, input, and death](combat-input-death.md)
+- Implementing combat. Combat, input, and death are recorded in [Combat, input, and death](combat-input-death.md)
 - The bomb objective, which is specified in [Round objective](round-objective.md)
 - In-game bots
 - Matchmaking, accounts, hosting, or public servers
@@ -189,7 +189,7 @@ This rule applies in the lobby, before a match starts.
 
 A player who disconnects after match start is removed. The match continues short-handed. Remaining players keep their sides. The server does not reassign sides on that disconnect.
 
-This is the settled choice. The same short-handed continue applies during a live round. See [Match and round phases](match-and-round-phases.md).
+This is the settled choice. The same short-handed continue applies during a live round, and a side emptied by disconnects loses that round by elimination. See [Match and round phases](match-and-round-phases.md).
 
 ## Protocol for this slice
 
@@ -250,7 +250,7 @@ The headless harness proves all of the following, with no editor and no human at
 14. A disconnect after match start removes that player. The match continues short-handed, and the remaining player keeps the assigned side.
 15. Conventional Commits stay enforced, and the harness docs describe the new check. The .NET 10 SDK prerequisite stays visible.
 
-A passing even-side ready-up run, a late join after match start that fills the smaller side, a seventh-join refusal, a short-handed disconnect after match start, and a lobby disconnect that leaves the remaining players in the lobby, is the proof that this lobby slice is done. Match and round phases are recorded in [Match and round phases](match-and-round-phases.md). Combat, input, and death are specified in [Combat, input, and death](combat-input-death.md). Combat is not built in this slice. The late-join play restriction is enforced by the phase machine.
+A passing even-side ready-up run, a late join after match start that fills the smaller side, a seventh-join refusal, a short-handed disconnect after match start, and a lobby disconnect that leaves the remaining players in the lobby, is the proof that this lobby slice is done. Match and round phases are recorded in [Match and round phases](match-and-round-phases.md). Combat, input, and death are recorded in [Combat, input, and death](combat-input-death.md). Combat is not built in this slice. The late-join play restriction is enforced by the phase machine.
 
 Run that proof with:
 
@@ -262,7 +262,7 @@ A passing run prints `HARNESS_LOBBY_CHECK_OK`. The one-client check still prints
 
 ## Open details
 
-Combat, health, and damage stay for later slices. Character names, health values, basic-attack damage values, speed values, and skill effects stay open on [Combat, input, and death](combat-input-death.md). Pickup distance, throw controls, throw distance, and exact bomb-site positions stay open on [Round objective](round-objective.md).
+Combat is recorded in [Combat, input, and death](combat-input-death.md). Skill effects stay open there. Pickup distance, throw controls, throw distance, and exact bomb-site positions stay open on [Round objective](round-objective.md).
 
 Player ids are not reused after a disconnect. Display names must be unique. Idle timeout is 2 minutes.
 
