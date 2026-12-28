@@ -21,7 +21,7 @@ Start here, then follow the page that matches the job.
 | [Match HUD](match-hud.md) | Specified score, timer, round and match results, team identification, refused-action feedback, the waiting view, and window size |
 | [Harness](harness.md) | How an agent builds, starts the server, runs the one-client, two-player, six-client, lobby, phase, arena, combat, bomb, match, and client-lobby checks, and finds logs |
 | [Commit guardrails](commits.md) | Conventional Commits rule, hook install, and rejected examples |
-| [Code review](code-review.md) | Static analysis, specification-task skip for harness and analysis, the matching CI skip from changed files, code rubric scored from the diff, pass bar, code-review agent loop, and required review results in the pull request description |
+| [Code review](code-review.md) | Static analysis, harness skip unless the diff touches server, client, harness scripts, or the project files those checks build, specification-task analysis skip, the matching CI skip from changed files, code rubric scored from the diff, pass bar, code-review agent loop, and required review results in the pull request description |
 | [Publishing](publishing.md) | How to deploy these pages as a wiki later |
 
 ## Fast path for agents
