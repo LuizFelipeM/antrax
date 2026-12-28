@@ -4,7 +4,7 @@
 
 This page records the isometric arena slice for Antrax. The shared map, role spawns, WASD movement, mouse aim, and the required isometric camera are built.
 
-The isometric camera is required before the first playable match. There is no placeholder camera. Each player's camera is semi-fixed. It follows that player's character, and it also moves toward the mouse direction, up to a maximum distance where the player's character is still visible on one edge of the camera. This is exactly how Battlerite does it. Players share one map. Spawns are fixed per role. After the side swap, spawns follow the new role. Movement is WASD. Aim is the mouse. Controls are Battlerite-style and gamepad-portable. LMB is the basic attack. RMB, Q, E, R, and F are reserved skill inputs. Combat, input, and death are specified in [Combat, input, and death](combat-input-death.md). Character names, health values, damage values, and skill effects stay open. Character speeds stay open. This slice uses one temporary shared speed of 6 meters per second. The server stays authoritative. Clients send intent.
+The isometric camera is required before the first playable match. There is no placeholder camera. Each player's camera is semi-fixed. It follows that player's character, and it also moves toward the mouse direction, up to a maximum distance where the player's character is still visible on one edge of the camera. This is exactly how Battlerite does it. Players share one map. Spawns are fixed per role. After the side swap, spawns follow the new role. Movement is screen-relative WASD, so W moves up the screen. Aim is the mouse. Controls are Battlerite-style and gamepad-portable. LMB is the basic attack. RMB, Q, E, R, and F are reserved skill inputs. Combat, input, and death are specified in [Combat, input, and death](combat-input-death.md). Character names, health values, damage values, and skill effects stay open. Character speeds stay open. This slice uses one temporary shared speed of 6 meters per second. The server stays authoritative. Clients send intent.
 
 Before any harness run of this slice, install a .NET 10 SDK. A `dotnet` runtime alone is not enough, because `global.json` requires SDK 10.0.100. Godot .NET is required to run the client.
 
@@ -55,7 +55,7 @@ This slice covers:
 - One shared map
 - Spawns fixed per role
 - After the side swap, spawns that follow the new role
-- WASD movement
+- Screen-relative WASD movement
 - Mouse aim
 - Battlerite-style, gamepad-portable controls, with LMB as the basic attack and RMB, Q, E, R, and F as reserved skill inputs
 - Server authority, with clients sending intent
@@ -94,6 +94,12 @@ The camera is classic isometric: 45 degrees yaw, 30 degrees down, height 18 mete
 Each player's camera is semi-fixed. It follows that player's character, and it also moves toward the mouse direction, up to a maximum distance where the player's character is still visible on one edge of the camera. This is exactly how Battlerite does it.
 
 That maximum distance is the character remaining visible on one edge. This page does not invent a numeric max distance.
+
+The camera offset depends only on where the cursor sits on screen relative to the character-centered view. A cursor at the center keeps the character centered. As the cursor moves toward a screen edge, the offset grows in proportion, and a cursor on a screen edge reaches the maximum. A still cursor therefore gives a stable camera.
+
+At the maximum, the whole character body stays on screen, including the head and sides of the body.
+
+Aim uses the ground point that is actually under the cursor in the current camera view.
 
 A windowed client with no harness mode opens this arena view. Headless harness modes keep the existing check path.
 
@@ -135,7 +141,9 @@ Aim is the mouse.
 
 This slice uses one temporary shared speed of 6 meters per second. Character speeds stay open. This page does not set per-character speeds, health, damage, or character names.
 
-WASD intent uses the map axes: W is +y, S is -y, A is -x, and D is +x.
+WASD movement is screen-relative under the 45 degree camera: W moves up the screen, S moves down, A moves left, and D moves right.
+
+The client still sends only which WASD keys are held. The server turns that intent into a map direction using the fixed camera yaw, so movement stays server authoritative.
 
 ## Controls
 
@@ -143,7 +151,7 @@ Controls are Battlerite-style and gamepad-portable.
 
 | Input | Role on this page |
 | --- | --- |
-| WASD | Movement |
+| WASD | Screen-relative movement |
 | Mouse | Aim |
 | LMB | Basic attack |
 | RMB | Skill input |
@@ -240,16 +248,16 @@ The headless harness proves all of the following, with no editor and no human at
 3. The existing six-client roster check still passes: six clients join one dedicated server, receive six different `playerId` values, stay connected, read the same session view, and one disconnect leaves the other five able to ping/pong. `HARNESS_ROSTER_CHECK_OK`.
 4. The existing lobby check still passes: even-side start, smaller-side late join, 2v1 after a 1v1 start plus one late join, and short-handed disconnect after match start. `HARNESS_LOBBY_CHECK_OK`.
 5. The existing phase check still passes.
-6. A live round uses the isometric camera. A placeholder camera is not the first playable match camera. Each player's camera is semi-fixed: it follows that player's character, and it also moves toward the mouse direction, up to a maximum distance where the player's character is still visible on one edge of the camera. This is exactly how Battlerite does it.
+6. A live round uses the isometric camera. A placeholder camera is not the first playable match camera. Each player's camera is semi-fixed: it follows that player's character, and it also moves toward the mouse direction, up to a maximum distance where the player's character is still visible on one edge of the camera. This is exactly how Battlerite does it. A slightly off-center cursor held for many frames settles the camera short of the edge, and the whole body stays visible at the maximum.
 7. Players in that live round share one map.
 8. Playing players spawn on the spawn side for the current role. After the side swap, they spawn for the new role.
-9. Movement intent is WASD. Aim intent is the mouse. The server stays authoritative. Clients send intent.
+9. Movement intent is screen-relative WASD, and W moves the character upward on screen. Aim intent is the mouse. The server stays authoritative. Clients send intent. Outer walls and cover blocks stop movement.
 10. LMB is the basic-attack input. RMB, Q, E, R, and F are skill inputs. This step does not invent health values, damage values, skill effects, or character names. Combat, input, and death are specified in [Combat, input, and death](combat-input-death.md).
 11. A late join fills the smaller side, or either open side on a tie, and cannot play until the next round. A 1v1 start plus one late join is 2v1, and that 2v1 is correct.
 12. A disconnect after match start removes that player. The match continues short-handed. Remaining players keep their sides.
 13. Conventional Commits stay enforced, and the harness docs describe the new check. The .NET 10 SDK prerequisite stays visible.
 
-The camera proof runs the Godot client headless and checks the classic isometric pose and the semi-fixed follow. That is the documented camera method for this slice.
+The camera proof runs the Godot client headless and checks the classic isometric pose, the semi-fixed follow, and a stable camera for a still cursor. That is the documented camera method for this slice.
 
 ## Open details
 

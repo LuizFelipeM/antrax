@@ -107,7 +107,7 @@ LMB is the basic attack. RMB, Q, E, R, and F are the skill inputs.
 
 Gamepad-portable means the same control roles must be portable to a gamepad. This page does not name gamepad buttons.
 
-WASD movement and mouse aim are also specified on [Isometric arena](isometric-arena.md). This page records the combat use of that same input map.
+Screen-relative WASD movement and mouse aim are also specified on [Isometric arena](isometric-arena.md). W moves up the screen. This page records the combat use of that same input map.
 
 ## First kit
 

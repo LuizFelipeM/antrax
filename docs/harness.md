@@ -12,6 +12,16 @@ Before running the harness, install a .NET 10 SDK. A `dotnet` runtime alone is n
 
 Static analysis for the C# projects is a separate command: `./scripts/analysis/run-analysis.sh`. See [Code review](code-review.md).
 
+## All checks
+
+CI and the code-review harness gate run every check once:
+
+```bash
+./scripts/harness/run-all-checks.sh
+```
+
+That command runs `./scripts/harness/run-arena-check.sh` once. Each check in the chain runs the check before it, so the one-client, two-player, six-client, lobby, phase, and arena checks each run one time. The command then requires every check's success line and prints `HARNESS_ALL_CHECKS_OK`.
+
 ## One command
 
 From the repo root:
@@ -73,8 +83,8 @@ From the repo root:
 
 That command:
 
-1. Runs `./scripts/harness/run-check.sh` and requires `HARNESS_CHECK_OK`
-2. Runs `./scripts/harness/run-session-check.sh` and requires `HARNESS_SESSION_CHECK_OK`
+1. Runs `./scripts/harness/run-session-check.sh`, which runs the one-client check
+2. Requires `HARNESS_CHECK_OK` and `HARNESS_SESSION_CHECK_OK`
 3. Starts one dedicated server
 4. Launches six headless Godot clients at once, named `harness-client-1` through `harness-client-6`
 5. Requires all six `join_ack` messages to carry different `playerId` values
@@ -104,9 +114,9 @@ From the repo root:
 
 That command:
 
-1. Runs `./scripts/harness/run-check.sh` and requires `HARNESS_CHECK_OK`
-2. Runs `./scripts/harness/run-session-check.sh` and requires `HARNESS_SESSION_CHECK_OK`
-3. Runs `./scripts/harness/run-roster-check.sh` and requires `HARNESS_ROSTER_CHECK_OK`
+1. Runs `./scripts/harness/run-roster-check.sh`, which runs the earlier checks
+2. Requires `HARNESS_CHECK_OK` and `HARNESS_SESSION_CHECK_OK`
+3. Requires `HARNESS_ROSTER_CHECK_OK`
 4. Starts one dedicated server
 5. Launches two headless Godot clients, proves sides stay unassigned, rejects a client-chosen side, proves ready-up and clear ready, then requires an even-side 1v1 start with server-assigned conquer and protect
 6. Starts a new server, joins three clients, has them all ready, and requires them to stay in the lobby
@@ -174,8 +184,8 @@ From the repo root:
 That command:
 
 1. Runs `./scripts/harness/run-phase-check.sh` and requires `HARNESS_PHASE_CHECK_OK`
-2. Runs a headless Godot client that proves the classic isometric camera and the semi-fixed follow
-3. Starts one dedicated server, starts a 1v1 match, and requires both players to spawn on the shared map for the current role, move with WASD, aim with the mouse, stay inside the outer walls, and reject a client-set position
+2. Runs a headless Godot client that proves the classic isometric camera, the semi-fixed follow, and a stable camera while a slightly off-center cursor is held
+3. Starts one dedicated server, starts a 1v1 match, and requires both players to spawn on the shared map for the current role, move with screen-relative WASD so W moves up the screen, aim with the mouse, stop at cover and at the outer walls, and reject a client-set position
 4. Starts a new server, starts a 1v1 match, late-joins a third client, requires that late join to stay off the map until the next round, then requires that player to spawn on the next round
 5. Starts a new server, runs a 1v1 match through 2 rounds, and requires both players to spawn for the new role after the side swap
 6. Starts a new server, starts a 1v1 match, disconnects one player, and requires the remaining player to stay on the map with the same side
@@ -193,11 +203,24 @@ The earlier commands remain:
 ./scripts/harness/run-phase-check.sh
 ```
 
-See [Isometric arena](isometric-arena.md) for the arena rules this check proves. The camera proof runs the Godot client headless and checks yaw 45 degrees, 30 degrees down, height 18 meters, character follow, and mouse follow up to the edge-visibility limit. Combat, death, and the bomb are not built yet.
+See [Isometric arena](isometric-arena.md) for the arena rules this check proves. The camera proof runs the Godot client headless and checks yaw 45 degrees, 30 degrees down, height 18 meters, character follow, mouse follow up to the edge-visibility limit for the whole body, and a still cursor that settles short of the edge. Combat, death, and the bomb are not built yet.
 
 The round-objective check is specified in [Round objective](round-objective.md) and belongs to a later implementation step. That later check must keep this six-client roster check green, along with the one-client, two-player, lobby, phase, and arena checks. That objective spec records the settled bomb plant: conquer plants in 3.2 seconds, the bomb stays secure for 40 seconds after a successful plant, and protect defuses in 10 seconds. It does not name a new harness command yet. Pickup distance, throw controls, throw distance, and exact site positions stay open.
 
 The combat, input, and death check is specified in [Combat, input, and death](combat-input-death.md) and belongs to a later implementation step. That later check must keep this six-client roster check green, along with the one-client, two-player, lobby, phase, arena, and objective checks. That combat spec records Battlerite-style gamepad-portable controls, the first kit of one basic attack, 3 characters, per-character health, damage, speed, and skills, friendly fire off, stay-dead until the round ends, full elimination, movement and ready changes outside a live round, and no fighting outside a live round. Character names and the per-character numbers stay open. That combat spec does not name a new harness command yet.
+
+## Test-only clock
+
+The phase check and the arena check speed up the server clock in scenarios that wait through match phases or the idle timeout. Game timings stay the same in game seconds: match start is still 30, a live round 180, intermission 30, and the idle timeout 120.
+
+| Variable | Effect | Harness default |
+| --- | --- | --- |
+| `ANTRAX_HARNESS_CLOCK_SCALE` | Speeds up the match phase clock | 10 |
+| `ANTRAX_HARNESS_IDLE_SCALE` | Speeds up the idle timeout | 20 |
+
+Only a Debug server build honors these variables. Without them the server runs in real time, and a Release build ignores them. A scaled server prints `HARNESS_CLOCK`. Arena movement always runs in real time, and the arena movement scenario uses the default real-time clock.
+
+Override the defaults with `ANTRAX_HARNESS_TEST_SCALE` and `ANTRAX_HARNESS_TEST_IDLE_SCALE`. Set both to `1` to run in real time.
 
 ## Install tools only
 
@@ -284,7 +307,7 @@ Harness logs go to `logs/harness/`:
 | `logs/harness/client-phase-clock-b.log` | Headless Godot phase client B for the full match clock |
 | `logs/harness/client-phase-late-1.log` | Headless Godot client that joins during a live round and waits until the next round |
 | `logs/harness/client-arena-camera.log` | Headless Godot client that proves the isometric semi-fixed camera |
-| `logs/harness/client-arena-play-a.log` | Headless Godot arena client A for spawn, WASD, aim, and walls |
+| `logs/harness/client-arena-play-a.log` | Headless Godot arena client A for spawn, WASD, aim, cover, and walls |
 | `logs/harness/client-arena-play-b.log` | Headless Godot arena client B for spawn, WASD, and aim |
 | `logs/harness/client-arena-late-hold-a.log` | Headless Godot arena client A that stays after a 1v1 start for the late-join map check |
 | `logs/harness/client-arena-late-hold-b.log` | Headless Godot arena client B that stays after a 1v1 start for the late-join map check |
@@ -385,9 +408,11 @@ The arena check also fails if:
 - The phase check does not print `HARNESS_PHASE_CHECK_OK`
 - The camera is not classic isometric, or a placeholder camera is used
 - The semi-fixed camera does not follow the character and move toward the mouse
+- A still cursor drifts the camera, or the character body leaves the screen at the maximum
 - Playing players do not spawn on the current role side
 - WASD intent or mouse aim is ignored, or a client can set position
-- A player crosses an outer wall
+- W does not move the character up the screen
+- A player crosses an outer wall or a cover block
 - A late join plays on the map during the current round
 - Spawns do not follow the new role after the side swap
 - A post-start disconnect drops the remaining player, reassigns that player's side, or ends the match
@@ -402,4 +427,4 @@ The arena check also fails if:
 ./scripts/harness/stop-server.sh
 ```
 
-Prefer `./scripts/harness/run-check.sh` for the one-client path, `./scripts/harness/run-session-check.sh` when proving the two-player session, `./scripts/harness/run-roster-check.sh` when proving the six-client roster, `./scripts/harness/run-lobby-check.sh` when proving the lobby, `./scripts/harness/run-phase-check.sh` when proving match and round phases, and `./scripts/harness/run-arena-check.sh` when proving the isometric arena.
+Prefer `./scripts/harness/run-check.sh` for the one-client path, `./scripts/harness/run-session-check.sh` when proving the two-player session, `./scripts/harness/run-roster-check.sh` when proving the six-client roster, `./scripts/harness/run-lobby-check.sh` when proving the lobby, `./scripts/harness/run-phase-check.sh` when proving match and round phases, `./scripts/harness/run-arena-check.sh` when proving the isometric arena, and `./scripts/harness/run-all-checks.sh` to run every check once.

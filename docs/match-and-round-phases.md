@@ -346,6 +346,8 @@ Run that proof with:
 
 A passing run prints `HARNESS_PHASE_CHECK_OK`. The earlier checks still print their own success lines.
 
+That check uses a test-only clock speedup. The game timings on this page stay the same in game seconds, and production runs in real time. See [Harness](harness.md).
+
 A passing phase run that shows lobby start, a timed live round, protect win if the timer expires before a successful plant is secured, short-handed continue after a live-round disconnect with no side reassignment, swap after 2 rounds, first to 3, late join waiting until the next round, unique names, unused player ids, idle timeout, and return to lobby is the proof that this phase slice is done. The bomb object, plant, and defuse stay for the later objective implementation. Combat, input, and death stay for the later combat implementation. Character names, health, damage, speed, and skill effects stay for later steps. The first phase proof ends a round on the timer only. Objective and elimination ends stay for later steps. The planted-round continuation and the simultaneous-event order stay recorded on this page.
 
 ## Open details
