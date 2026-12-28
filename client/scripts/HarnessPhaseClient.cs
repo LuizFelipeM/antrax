@@ -432,7 +432,14 @@ internal static class HarnessPhaseClient
             throw new InvalidOperationException($"Match ended after a post-start disconnect; phase={phase.Phase}");
         }
 
-        GD.Print($"CLIENT_SHORT_HANDED count={remaining.Players!.Count} phase={phase.Phase} side={remainingSide}");
+        await channel.SendAsync(new ProtocolMessage { Type = MessageTypes.Combat }, timeout.Token);
+        var combat = await channel.ReceiveAsync(timeout.Token);
+        if (combat.RoundEndCause != RoundEndOrder.Elimination || combat.Side != side)
+        {
+            throw new InvalidOperationException($"An emptied side did not lose by elimination: cause={combat.RoundEndCause} winner={combat.Side}");
+        }
+
+        GD.Print($"CLIENT_SHORT_HANDED count={remaining.Players!.Count} phase={phase.Phase} side={remainingSide} cause={combat.RoundEndCause}");
         await PingAsync(channel, "harness-drop-b", timeout.Token);
         GD.Print($"CLIENT_PONG id=harness-drop-b playerId={playerId}");
     }

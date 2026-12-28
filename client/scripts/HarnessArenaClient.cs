@@ -6,7 +6,7 @@ namespace Antrax.Client;
 internal static class HarnessArenaClient
 {
     // The server caps one movement tick at 0.25 seconds.
-    private const double MaxStopGap = ArenaMap.TemporaryMoveSpeedMetersPerSecond * 0.25;
+    private static double MaxStopGap(SessionPlayer self) => Characters.SpeedFor(self.Character) * 0.25;
 
     public static async Task RunAsync(Node host)
     {
@@ -430,7 +430,14 @@ internal static class HarnessArenaClient
             throw new InvalidOperationException("Disconnected player stayed on the map");
         }
 
-        GD.Print($"CLIENT_SHORT_HANDED count={arena.Players.Count} phase={phase.Phase} side={remainingSide}");
+        await channel.SendAsync(new ProtocolMessage { Type = MessageTypes.Combat }, timeout.Token);
+        var combat = await channel.ReceiveAsync(timeout.Token);
+        if (combat.RoundEndCause != RoundEndOrder.Elimination || combat.Side != side)
+        {
+            throw new InvalidOperationException($"An emptied side did not lose by elimination: cause={combat.RoundEndCause} winner={combat.Side}");
+        }
+
+        GD.Print($"CLIENT_SHORT_HANDED count={arena.Players.Count} phase={phase.Phase} side={remainingSide} cause={combat.RoundEndCause}");
     }
 
     private static async Task<(Vector2 PerX, Vector2 PerY)> CaptureViewAsync(Node host)
@@ -497,7 +504,7 @@ internal static class HarnessArenaClient
         var keys = KeysToward(towardCover, 0);
         var stopped = await PushUntilStoppedAsync(channel, playerId, keys, cancellationToken);
         var gap = (face - stopped.X!.Value) * towardCover;
-        if (gap < 0 || gap > MaxStopGap)
+        if (gap < 0 || gap > MaxStopGap(stopped))
         {
             throw new InvalidOperationException($"Cover at x={cover.X} y={cover.Y} did not block the player at x={stopped.X} y={stopped.Y}");
         }
@@ -520,7 +527,7 @@ internal static class HarnessArenaClient
             throw new InvalidOperationException($"Player crossed the outer wall at x={self.X}");
         }
 
-        if (Math.Abs(self.X ?? 0) < ArenaMap.HalfWidthMeters - MaxStopGap)
+        if (Math.Abs(self.X ?? 0) < ArenaMap.HalfWidthMeters - MaxStopGap(self))
         {
             throw new InvalidOperationException($"Player did not reach the outer wall, x={self.X}");
         }
@@ -583,7 +590,7 @@ internal static class HarnessArenaClient
             var sign = Math.Sign(remaining);
             var keys = alongX ? KeysToward(sign, 0) : KeysToward(0, sign);
             await SendMoveAsync(channel, keys.W, keys.A, keys.S, keys.D, cancellationToken);
-            var ms = Math.Clamp(Math.Abs(remaining) / ArenaMap.TemporaryMoveSpeedMetersPerSecond * 1000 * 0.8, 20, 400);
+            var ms = Math.Clamp(Math.Abs(remaining) / Characters.SpeedFor(self.Character) * 1000 * 0.8, 20, 400);
             await Task.Delay((int)ms, cancellationToken);
             await StopAsync(channel, cancellationToken);
             self = await ReadSelfAsync(channel, playerId, cancellationToken);
