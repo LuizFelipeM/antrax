@@ -59,6 +59,8 @@ The end-to-end server uses the Debug clock speedup so match start stays short. P
 
 ## Full harness
 
+The Ubuntu server image check in [Server Docker image](docker.md) is also outside the default tests. Run `./scripts/docker/run-image-check.sh` when that image needs to be proved.
+
 Run the full harness only when someone explicitly asks:
 
 ```bash
@@ -72,4 +74,5 @@ That command still runs every Godot harness check once and prints `HARNESS_ALL_C
 - [Code review](code-review.md)
 - [Harness](harness.md)
 - [Packages](packages.md)
+- [Server Docker image](docker.md)
 - [Architecture](architecture.md)

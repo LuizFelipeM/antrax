@@ -57,6 +57,7 @@ nav:
   - Lobby: lobby.md
   - Client lobby: client-lobby.md
   - Packages: packages.md
+  - Server Docker image: docker.md
   - Match and round phases: match-and-round-phases.md
   - Isometric arena: isometric-arena.md
   - Round objective: round-objective.md

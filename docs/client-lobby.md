@@ -32,7 +32,7 @@ This slice does not cover:
 
 Players use Windows and Linux. Portable client downloads for both systems bundle the .NET runtime, so players do not install the .NET SDK or Godot. See [Packages](packages.md). Public GitHub pre-releases wait for a later approved step.
 
-The first solo test runs a local server and several client windows on one machine. The first playtest with friends runs online against a small paid cloud server in São Paulo.
+The first solo test runs a local server and several client windows on one machine. Local and online server starts use the Ubuntu-based Docker image in [Server Docker image](docker.md). The first playtest with friends runs online against a small paid cloud server in São Paulo. Creating that cloud server is a later step.
 
 The windowed client always opens on the join screen. The join screen shows the commit the build came from.
 
@@ -193,3 +193,4 @@ The check is chained into `./scripts/harness/run-all-checks.sh`. Run that suite 
 - [Architecture](architecture.md)
 - [Harness](harness.md)
 - [Packages](packages.md)
+- [Server Docker image](docker.md)
