@@ -2,9 +2,9 @@
 
 [Back to index](index.md)
 
-This page is how an agent runs static analysis and the pre-PR review loop. It does not replace the harness. The review runs the harness only when the diff touches `src/`, `client/`, `scripts/harness/`, `Antrax.slnx`, `Directory.Build.props`, or `global.json`. On a specification task the review skips analysis only when the diff changes no code.
+This page is how an agent runs static analysis and the pre-PR review loop. The default review gate is analysis plus the unit and end-to-end tests. The review does not run the full harness unless the task explicitly asks for it. On a specification task the review skips analysis only when the diff changes no code.
 
-Before running analysis or the harness, install a .NET 10 SDK. A `dotnet` runtime alone is not enough, because `global.json` requires SDK 10.0.100. Godot .NET is required to run the client.
+Before running analysis or the tests, install a .NET 10 SDK. A `dotnet` runtime alone is not enough, because `global.json` requires SDK 10.0.100. Godot .NET is required to build the client. The default tests do not start Godot.
 
 ## Static analysis
 
@@ -24,7 +24,7 @@ That command:
 
 A passing run prints `ANALYSIS_OK` and exits `0`. Logs go to `logs/analysis/analysis.log`.
 
-The analyzer settings also live in `Directory.Build.props`, so a normal `dotnet build` of the client, server, or protocol uses the same recommended analyzers. `.editorconfig` is the format source for `dotnet format`.
+The analyzer settings also live in `Directory.Build.props`, so a normal `dotnet build` of the client, server, protocol, or tests uses the same recommended analyzers. `.editorconfig` is the format source for `dotnet format`.
 
 No paid analysis service is used. The tools come with the .NET 10 SDK.
 
@@ -42,44 +42,47 @@ The author of the change must not score their own work. The skill is the source 
 
 The reviewer classifies the task from the task prompt and `git diff <base>...HEAD` before running analysis.
 
-A specification task is a docs or spec change whose prompt asks to write or update a specification, design, or documentation, and whose diff contains no gameplay, protocol, server, client, or harness code. If the diff includes implementation code, or changes any code file, treat the task as an implementation task.
+A specification task is a docs or spec change whose prompt asks to write or update a specification, design, or documentation, and whose diff contains no gameplay, protocol, server, client, test, or harness code. If the diff includes implementation code, or changes any code file, treat the task as an implementation task.
 
 An implementation task keeps the current analysis gate.
 
-## Harness scope
+## Test scope
 
-The reviewer runs the harness only when the diff touches server code, client code, harness scripts, or the project files those checks build:
+The reviewer runs `./scripts/tests/run-tests.sh` when the diff touches server code, client code, test code, or the project files those checks build:
 
 - `src/`
 - `client/`
-- `scripts/harness/`
+- `tests/`
+- `scripts/tests/`
 - `Antrax.slnx`
 - `Directory.Build.props`
 - `global.json`
 
-`src/` holds the server and protocol sources and project files. `client/` holds the Godot client, `client/Antrax.Client.csproj`, and `client/Antrax.Client.sln`. Analysis builds `Antrax.slnx`. The harness builds the three `.csproj` files. `Directory.Build.props` and `global.json` are the shared build files those checks use.
+`src/` holds the server and protocol sources and project files. `client/` holds the Godot client, `client/Antrax.Client.csproj`, and `client/Antrax.Client.sln`. Analysis builds `Antrax.slnx`. `Directory.Build.props` and `global.json` are the shared build files those checks use.
 
-Everything else skips the harness, including workflow files, the CI classifier, review rules, and documentation. If harness-scope classification fails, the review runs the harness.
+Everything else skips the tests, including workflow files, the CI classifier, review rules, review skills, the review agent, harness scripts, and documentation. If test-scope classification fails, the review runs the tests.
 
-The local analysis skip stays a specification-task rule. The harness skip does not use that task kind.
+The local analysis skip stays a specification-task rule. The tests skip does not use that task kind.
 
-CI in `.github/workflows/harness.yml` classifies each pull request and push from the changed files only. It has no task prompt. CI runs the harness only when the diff touches a path in the list above. Every other change skips the harness, including workflow files, review rules, and documentation. A classifier failure still runs the harness. CI skips analysis only when the diff changes no code file. The Conventional Commits job still runs.
+CI in `.github/workflows/harness.yml` classifies each pull request and push from the changed files only. It has no task prompt. CI runs the unit and end-to-end tests only when the diff touches a path in the list above. Every other change skips the tests, including workflow files, review rules, and documentation. A classifier failure still runs the tests. CI never runs the full harness. CI skips analysis only when the diff changes no code file. The Conventional Commits job still runs.
+
+Run `./scripts/harness/run-all-checks.sh` only when someone explicitly asks.
 
 ## Gates
 
-Analysis, harness, docs, scope, and commits are pass or fail. They are not scored from 1 to 5. A green gate does not earn a code score of 5.
+Analysis, tests, docs, scope, and commits are pass or fail. They are not scored from 1 to 5. A green gate does not earn a code score of 5.
 
 | Gate | Pass means |
 | --- | --- |
 | `analysis` | On an implementation task, or whenever the diff changes a code file, `./scripts/analysis/run-analysis.sh` prints `ANALYSIS_OK`. On a specification task whose diff changes no code file, analysis is skipped and the gate is `PASS` with `skipped: specification task, diff changes no code` |
-| `harness` | When the diff touches `src/`, `client/`, `scripts/harness/`, `Antrax.slnx`, `Directory.Build.props`, or `global.json`, or when harness-scope classification fails, `./scripts/harness/run-all-checks.sh` runs the one-client, two-player, six-client, lobby, phase, arena, combat, bomb, match, client-lobby, and match-HUD harness checks once each and prints `HARNESS_ALL_CHECKS_OK`. When the diff touches none of those paths, the harness suite and the individual harness checks are skipped and the gate is `PASS` with `skipped: diff touches no harness path` |
+| `tests` | When the diff touches `src/`, `client/`, `tests/`, `scripts/tests/`, `Antrax.slnx`, `Directory.Build.props`, or `global.json`, or when test-scope classification fails, `./scripts/tests/run-tests.sh` prints `UNIT_TESTS_OK`, `E2E_TESTS_OK`, and `TESTS_OK`. When the diff touches none of those paths, the tests are skipped and the gate is `PASS` with `skipped: diff touches no test path` |
 | `docs` | Wiki-ready docs match the change, including the .NET 10 SDK prerequisite |
 | `scope` | The change stays inside the requested task |
 | `commits` | Conventional Commits hold, and the hook still rejects a bad message |
 
 A failed gate is a critical finding.
 
-Skip analysis only when the task is a specification task and the diff changes no code file. Static analysis builds the code. If the spec diff changes no code, analysis of unchanged code is wasteful. If any code file changes, run analysis. Skip the harness only when the diff touches none of the harness paths above, and harness-scope classification did not fail. A skipped harness still requires the docs, scope, and commits inspection, the rubric, and the pass bar.
+Skip analysis only when the task is a specification task and the diff changes no code file. Static analysis builds the code. If the spec diff changes no code, analysis of unchanged code is wasteful. If any code file changes, run analysis. Skip the tests only when the diff touches none of the test paths above, and test-scope classification did not fail. A skipped tests gate still requires the docs, scope, and commits inspection, the rubric, and the pass bar.
 
 ## Diff rule
 
@@ -91,7 +94,7 @@ If the diff has no code for a criterion, the evidence must say `no code in this 
 
 A change may go to a pull request only when:
 
-- Every gate is `PASS`. A skipped analysis or harness gate counts as `PASS` only when the skip rule allows that skip
+- Every gate is `PASS`. A skipped analysis or tests gate counts as `PASS` only when the skip rule allows that skip
 - There are no critical findings
 - Every code criterion scores at least 4 out of 5
 - Every score has the required citation
@@ -126,6 +129,7 @@ Do not merge from this loop.
 
 ## Related pages
 
+- [Tests](tests.md)
 - [Harness](harness.md)
 - [Commit guardrails](commits.md)
 - [Architecture](architecture.md)

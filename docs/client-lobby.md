@@ -177,7 +177,7 @@ The lobby logic lives in `ClientLobbySession`, which both the windowed client an
 7. A full lobby, a taken name, an unreachable server, and a lost connection each return to the join screen with the right message.
 8. A retry after a failure joins again.
 
-The check is chained into `./scripts/harness/run-all-checks.sh`. A passing run prints `HARNESS_CLIENT_LOBBY_CHECK_OK`. The existing checks keep passing because their servers listen on loopback without a join code. Those checks clear any inherited `ANTRAX_JOIN_CODE`. See [Harness](harness.md).
+The check is chained into `./scripts/harness/run-all-checks.sh`. Run that suite only when someone explicitly asks for the full harness. A passing run prints `HARNESS_CLIENT_LOBBY_CHECK_OK`. Ordinary checks use [Tests](tests.md). The existing checks keep passing because their servers listen on loopback without a join code. Those checks clear any inherited `ANTRAX_JOIN_CODE`. See [Harness](harness.md).
 
 ## Open details
 

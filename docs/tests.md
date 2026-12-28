@@ -1,0 +1,74 @@
+# Tests
+
+[Back to index](index.md)
+
+Ordinary checks run static analysis plus the unit and end-to-end tests. The full harness stays in the repo and runs only when someone explicitly asks for it.
+
+## Prerequisites
+
+Before running the tests, install a .NET 10 SDK. A `dotnet` runtime alone is not enough, because `global.json` requires SDK 10.0.100. The unit tests compile the Godot client, so Godot .NET must be present to build. The tests do not start Godot.
+
+`./scripts/harness/ensure-tools.sh` can install missing tools on this Linux path.
+
+## Default command
+
+From the repo root:
+
+```bash
+./scripts/tests/run-tests.sh
+```
+
+That command:
+
+1. Installs the Conventional Commits hook
+2. Installs the .NET 10 SDK and Godot 4.8 .NET if they are missing
+3. Builds `Antrax.slnx`
+4. Runs the unit tests in `tests/Antrax.UnitTests`
+5. Runs the end-to-end tests in `tests/Antrax.EndToEndTests`
+6. Prints `UNIT_TESTS_OK`, `E2E_TESTS_OK`, and `TESTS_OK`
+
+A passing run exits `0`. Logs go to `logs/tests/tests.log`.
+
+CI and the code-review tests gate use this command when the diff touches `src/`, `client/`, `tests/`, `scripts/tests/`, `Antrax.slnx`, `Directory.Build.props`, or `global.json`. Every other change skips the tests, including workflow files, review rules, harness scripts, and documentation. A classifier failure still runs the tests. CI skips analysis only when the diff changes no code file. Conventional Commits still run. CI and ordinary review do not run `./scripts/harness/run-all-checks.sh`.
+
+## Unit tests
+
+The unit tests cover server and client rules without starting Godot and without a TCP server.
+
+| Area | What the tests prove |
+| --- | --- |
+| Session and roster | Two players share a session, a disconnect removes only that player, six players fill the roster, a seventh join is refused, and names stay unique |
+| Lobby | Sides stay unassigned until start, ready can be cleared, odd counts stay in the lobby, even counts start, a late join fills a side and waits, and disconnects stay short-handed or in the lobby |
+| Phases | Match start leads into a live round, protect wins on timer expiry, sides swap after 2 rounds, first to 3 returns to the lobby, and round end lasts 5 seconds |
+| Arena | Role spawns, screen-relative WASD, walls, cover, late-join wait, and spawns after the swap |
+| Combat | Character picks, fallback assignment, friendly fire off, cover blocking a shot, elimination, and the next-round health reset |
+| Bomb | Floor spawn, conquer pickup, plant interrupt, secure, defuse, and a drop on carrier death |
+| Match | A timer match can reach first to 3 and return to a cleared lobby |
+| Client lobby | Join-screen validation and lobby status lines |
+| Match HUD | Score mapping, the swap-safe score read, round results, team colors, refused-action feedback, and spectating a living teammate |
+
+Protocol helpers for the map, characters, bomb sites, cover, and round-end order are also covered.
+
+## End-to-end tests
+
+The end-to-end tests start the dedicated server and speak the newline JSON protocol. They do not start Godot.
+
+They cover a short path: join, ping/pong, session view, a refused client-set position, ready-up, match start, the first live round, a move, bomb state, and score. They also cover a duplicate name, a seventh join, a join code, unused player ids after a disconnect, and the idle timeout.
+
+The end-to-end server uses the Debug clock speedup so match start stays short. Production still runs in real time.
+
+## Full harness
+
+Run the full harness only when someone explicitly asks:
+
+```bash
+./scripts/harness/run-all-checks.sh
+```
+
+That command still runs every Godot harness check once and prints `HARNESS_ALL_CHECKS_OK`. See [Harness](harness.md).
+
+## Related pages
+
+- [Code review](code-review.md)
+- [Harness](harness.md)
+- [Architecture](architecture.md)

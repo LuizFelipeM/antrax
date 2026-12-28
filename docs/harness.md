@@ -2,7 +2,7 @@
 
 [Back to index](index.md)
 
-The harness lets an agent build, run, and test the client-server loop with no editor and no human at the machine.
+The harness lets an agent build, run, and test the client-server loop with no editor and no human at the machine. Ordinary CI and review use the [unit and end-to-end tests](tests.md). Run the full harness only when someone explicitly asks.
 
 ## Prerequisites
 
@@ -14,7 +14,7 @@ Static analysis for the C# projects is a separate command: `./scripts/analysis/r
 
 ## All checks
 
-The code-review harness gate and CI run every check once only when the diff touches `src/`, `client/`, `scripts/harness/`, `Antrax.slnx`, `Directory.Build.props`, or `global.json`. `src/` is the server and protocol, including `src/Antrax.Server/Antrax.Server.csproj` and `src/Antrax.Protocol/Antrax.Protocol.csproj`. `client/` is the Godot client, including `client/Antrax.Client.csproj` and `client/Antrax.Client.sln`. Analysis builds `Antrax.slnx`. The harness builds those three project files. `Directory.Build.props` and `global.json` are the shared build files those checks use. Every other change skips this suite, including workflow files, review rules, and documentation. A classifier failure still runs the harness. CI still skips analysis only when the diff changes no code file. Conventional Commits still run. When CI or the review does run the harness, it uses:
+CI and ordinary review do not run this suite. Run it only when someone explicitly asks for the full harness:
 
 ```bash
 ./scripts/harness/run-all-checks.sh
@@ -602,4 +602,4 @@ The match HUD check also fails if:
 ./scripts/harness/stop-server.sh
 ```
 
-Prefer `./scripts/harness/run-check.sh` for the one-client path, `./scripts/harness/run-session-check.sh` when proving the two-player session, `./scripts/harness/run-roster-check.sh` when proving the six-client roster, `./scripts/harness/run-lobby-check.sh` when proving the lobby, `./scripts/harness/run-phase-check.sh` when proving match and round phases, `./scripts/harness/run-arena-check.sh` when proving the isometric arena, `./scripts/harness/run-combat-check.sh` when proving combat, `./scripts/harness/run-bomb-check.sh` when proving the bomb, `./scripts/harness/run-match-check.sh` when proving a full match, `./scripts/harness/run-client-lobby-check.sh` when proving the client lobby, `./scripts/harness/run-match-hud-check.sh` when proving the match HUD, and `./scripts/harness/run-all-checks.sh` to run every check once.
+Prefer `./scripts/tests/run-tests.sh` for ordinary checks. Use `./scripts/harness/run-check.sh` for the one-client path, `./scripts/harness/run-session-check.sh` when proving the two-player session, `./scripts/harness/run-roster-check.sh` when proving the six-client roster, `./scripts/harness/run-lobby-check.sh` when proving the lobby, `./scripts/harness/run-phase-check.sh` when proving match and round phases, `./scripts/harness/run-arena-check.sh` when proving the isometric arena, `./scripts/harness/run-combat-check.sh` when proving combat, `./scripts/harness/run-bomb-check.sh` when proving the bomb, `./scripts/harness/run-match-check.sh` when proving a full match, `./scripts/harness/run-client-lobby-check.sh` when proving the client lobby, `./scripts/harness/run-match-hud-check.sh` when proving the match HUD, and `./scripts/harness/run-all-checks.sh` to run every check once when someone explicitly asks.
