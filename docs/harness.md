@@ -283,7 +283,7 @@ That command:
 
 1. Runs `./scripts/harness/run-match-check.sh` and requires `HARNESS_MATCH_CHECK_OK`
 2. Requires a loopback server to refuse a join code shorter than 8 characters, and a server bound beyond loopback to refuse to start without a join code
-3. Starts one loopback server without a join code and drives `ClientLobbySession` through join-screen validation, an unreachable server, the lobby roster and status lines, ready and unready, a full lobby, a taken name, and retry
+3. Starts one loopback server without a join code and drives `ClientLobbySession` through join-screen validation, an unreachable server, the lobby roster and status lines, ready and unready, overlapping lobby refresh and ready, a full lobby, a taken name, and retry
 4. Starts a scaled server and proves the switch from the lobby to the arena, a late join going straight to the arena, and the return to the lobby
 5. Stops the server under a joined client and requires the lost-connection message, then retries
 6. Starts a loopback server with a throwaway join code and proves a missing or wrong code is refused, the right code is accepted, and `joinCode` is refused on any other message

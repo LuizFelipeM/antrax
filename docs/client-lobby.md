@@ -170,7 +170,7 @@ The lobby logic lives in `ClientLobbySession`, which both the windowed client an
 
 1. Joining from the join screen values, and rejecting an empty or too-long name and an invalid port.
 2. The roster, ready flags, and each status line.
-3. Ready and unready, with one message per press.
+3. Ready and unready, with one message per press. A lobby refresh and a ready change may start together and still leave the client in the lobby.
 4. The switch from the lobby to the arena, a late join going straight to the arena, and the return to the lobby.
 5. A server with a join code accepts the right code and refuses a missing or wrong code.
 6. A server bound beyond loopback refuses to start without a join code.

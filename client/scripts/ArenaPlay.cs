@@ -138,6 +138,7 @@ public partial class ArenaPlay : Node3D
                 }
                 else if (_session.Screen == ClientScreen.Arena)
                 {
+                    _playerId = _session.PlayerId;
                     await RunArenaTickAsync();
                     SyncOverlay();
                 }

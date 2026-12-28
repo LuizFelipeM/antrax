@@ -88,6 +88,25 @@ internal static class HarnessClientLobby
         Require(first.Lobby!.Status == "Need one more player for even teams", $"Odd status was '{first.Lobby.Status}'");
         GD.Print($"CLIENT_LOBBY_ODD status={first.Lobby.Status}");
 
+        var overlapRefresh = first.RefreshLobbyAsync();
+        var overlapReady = first.ToggleReadyAsync();
+        await Task.WhenAll(overlapRefresh, overlapReady);
+        Require(first.Screen == ClientScreen.Lobby, "Overlapping lobby refresh and ready dropped the client");
+        await WaitForLobbyAsync(first, view => view.LocalReady);
+        await first.ToggleReadyAsync();
+        await WaitForLobbyAsync(first, view => !view.LocalReady);
+        GD.Print("CLIENT_LOBBY_OVERLAP");
+
+        using var fourth = Session("lobby-d", host, port.ToString(CultureInfo.InvariantCulture), "");
+        using var fifth = Session("lobby-e", host, port.ToString(CultureInfo.InvariantCulture), "");
+        await fourth.JoinAsync();
+        await fifth.JoinAsync();
+        await WaitForLobbyAsync(first, view => view.Rows.Count == 5);
+        Require(first.Lobby!.Status == "Need one more player for even teams", $"Five-player status was '{first.Lobby.Status}'");
+        GD.Print($"CLIENT_LOBBY_FIVE status={first.Lobby.Status}");
+
+        fifth.Leave();
+        fourth.Leave();
         third.Leave();
         second.Leave();
         first.Leave();

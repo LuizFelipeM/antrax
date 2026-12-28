@@ -122,11 +122,13 @@ require_marker "$main_log" "CLIENT_LOBBY_ROSTER"
 require_marker "$main_log" "CLIENT_LOBBY_READY once=1"
 require_marker "$main_log" "CLIENT_LOBBY_UNREADY"
 require_marker "$main_log" "CLIENT_LOBBY_ODD"
+require_marker "$main_log" "CLIENT_LOBBY_OVERLAP"
+require_marker "$main_log" "CLIENT_LOBBY_FIVE"
 require_marker "$main_log" "CLIENT_LOBBY_FULL"
 require_marker "$main_log" "CLIENT_LOBBY_RETRY"
 ready_count="$(grep -c "LOBBY_READY " "$log_dir/server.log" || true)"
-if [[ "$ready_count" -ne 2 ]]; then
-  fail "Ready toggle sent ${ready_count} ready changes; expected ready then unready"
+if [[ "$ready_count" -ne 4 ]]; then
+  fail "Ready toggle sent ${ready_count} ready changes; expected two ready and two unready changes"
 fi
 cp "$log_dir/server.log" "$log_dir/server-client-lobby-main.log"
 "$root/scripts/harness/stop-server.sh" | tee -a "$log"

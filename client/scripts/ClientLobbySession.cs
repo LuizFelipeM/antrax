@@ -58,6 +58,7 @@ internal sealed class ClientLobbySession : IDisposable
     public const int NameMaxLength = 16;
     public const int LobbyRefreshMilliseconds = 250;
 
+    private readonly SemaphoreSlim _io = new(1, 1);
     private LineChannel? _channel;
     private bool _disposed;
     private bool _readyPending;
@@ -177,10 +178,10 @@ internal sealed class ClientLobbySession : IDisposable
         JoinCode = joinCode;
         InvalidLaunchPort = null;
         Screen = ClientScreen.Connecting;
-        CloseChannel();
-
+        await _io.WaitAsync();
         try
         {
+            CloseChannel();
             using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(RequestTimeoutSeconds));
             _channel = await LineChannel.ConnectAsync(host, port, timeout.Token);
             var join = new ProtocolMessage
@@ -209,12 +210,18 @@ internal sealed class ClientLobbySession : IDisposable
 
             PlayerId = reply.PlayerId.Value;
             Screen = ClientScreen.Lobby;
-            await RefreshLobbyAsync();
         }
         catch (Exception)
         {
             FailUnreachable(host, port);
+            return;
         }
+        finally
+        {
+            _io.Release();
+        }
+
+        await RefreshLobbyAsync();
     }
 
     public async Task RefreshLobbyAsync()
@@ -267,14 +274,22 @@ internal sealed class ClientLobbySession : IDisposable
     public async Task<ProtocolMessage> RequestAsync(ProtocolMessage message)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
-        if (_channel is null)
+        await _io.WaitAsync();
+        try
         {
-            throw new IOException("Connection closed before a protocol message arrived.");
-        }
+            if (_channel is null)
+            {
+                throw new IOException("Connection closed before a protocol message arrived.");
+            }
 
-        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(RequestTimeoutSeconds));
-        await _channel.SendAsync(message, timeout.Token);
-        return await _channel.ReceiveAsync(timeout.Token);
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(RequestTimeoutSeconds));
+            await _channel.SendAsync(message, timeout.Token);
+            return await _channel.ReceiveAsync(timeout.Token);
+        }
+        finally
+        {
+            _io.Release();
+        }
     }
 
     public void NoteArena(ProtocolMessage message)
@@ -319,6 +334,7 @@ internal sealed class ClientLobbySession : IDisposable
 
         _disposed = true;
         CloseChannel();
+        _io.Dispose();
     }
 
     public static string StatusFor(IReadOnlyList<SessionPlayer> players)
