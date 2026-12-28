@@ -548,6 +548,45 @@ static async Task HandleClientAsync(TcpClient client, int playerId, GameSession 
 
                     break;
 
+                case MessageTypes.Bomb:
+                case MessageTypes.BombThrow:
+                case MessageTypes.BombPlant:
+                case MessageTypes.BombDefuse:
+                    if (!joined)
+                    {
+                        await SendJoinRequiredAsync(channel, message.Type, cancellationToken).ConfigureAwait(false);
+                        break;
+                    }
+
+                    if (TryRejectArenaMutation(message, allowMove: false, allowAim: false, out var bombReject))
+                    {
+                        await SendErrorAsync(channel, bombReject, cancellationToken).ConfigureAwait(false);
+                        break;
+                    }
+
+                    var bombAccepted = message.Type switch
+                    {
+                        MessageTypes.BombThrow => session.TryThrowBomb(playerId, out bombReject),
+                        MessageTypes.BombPlant => session.TryHoldBomb(playerId, BombActions.Plant, message.Held, out bombReject),
+                        MessageTypes.BombDefuse => session.TryHoldBomb(playerId, BombActions.Defuse, message.Held, out bombReject),
+                        _ => true,
+                    };
+                    if (!bombAccepted)
+                    {
+                        await SendErrorAsync(channel, bombReject, cancellationToken).ConfigureAwait(false);
+                        break;
+                    }
+
+                    var bomb = session.BombSnapshot();
+                    await channel.SendAsync(bomb, cancellationToken).ConfigureAwait(false);
+                    if (message.Type != MessageTypes.Bomb)
+                    {
+                        Console.WriteLine($"BOMB_INTENT playerId={playerId} type={message.Type} held={message.Held?.ToString() ?? "-"} state={bomb.BombState} action={bomb.BombAction}");
+                        Console.Out.Flush();
+                    }
+
+                    break;
+
                 default:
                     await SendErrorAsync(channel, $"unknown type '{message.Type}'", cancellationToken).ConfigureAwait(false);
                     break;
@@ -730,6 +769,24 @@ static bool TryRejectArenaMutation(ProtocolMessage message, bool allowMove, bool
         || message.RoundEndCause is not null)
     {
         error = "client cannot set combat state";
+        return true;
+    }
+
+    if (message.BombState is not null
+        || message.CarrierId is not null
+        || message.SiteId is not null
+        || message.BombAction is not null
+        || message.ActorId is not null
+        || message.ProgressMs is not null
+        || message.SecureMs is not null)
+    {
+        error = "client cannot set bomb state";
+        return true;
+    }
+
+    if (message.Held is not null && message.Type is not (MessageTypes.BombPlant or MessageTypes.BombDefuse))
+    {
+        error = "client cannot send a bomb hold on this message";
         return true;
     }
 

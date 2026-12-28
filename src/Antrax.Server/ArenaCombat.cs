@@ -91,6 +91,7 @@ internal sealed partial class ArenaSimulation
         UpdateFacing(body);
         body.ReadyAt = utcNow.AddSeconds(body.Character.CooldownSeconds);
         body.AttackCount++;
+        InterruptBombAction(playerId);
         AdvanceClock(utcNow);
         _pendingAttacks.Add(new PendingAttack(playerId, body.Side, body.Character, body.X, body.Y, body.FacingX, body.FacingY));
         error = "";
@@ -146,6 +147,11 @@ internal sealed partial class ArenaSimulation
                 target.A = false;
                 target.S = false;
                 target.D = false;
+                InterruptBombAction(targetId);
+                if (_carrierId == targetId)
+                {
+                    DropBomb();
+                }
             }
         }
     }

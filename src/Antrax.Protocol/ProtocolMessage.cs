@@ -108,4 +108,28 @@ public sealed class ProtocolMessage
 
     [JsonPropertyName("roundEndCause")]
     public string? RoundEndCause { get; set; }
+
+    [JsonPropertyName("held")]
+    public bool? Held { get; set; }
+
+    [JsonPropertyName("bombState")]
+    public string? BombState { get; set; }
+
+    [JsonPropertyName("carrierId")]
+    public int? CarrierId { get; set; }
+
+    [JsonPropertyName("siteId")]
+    public string? SiteId { get; set; }
+
+    [JsonPropertyName("bombAction")]
+    public string? BombAction { get; set; }
+
+    [JsonPropertyName("actorId")]
+    public int? ActorId { get; set; }
+
+    [JsonPropertyName("progressMs")]
+    public int? ProgressMs { get; set; }
+
+    [JsonPropertyName("secureMs")]
+    public int? SecureMs { get; set; }
 }

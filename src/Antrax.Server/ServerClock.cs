@@ -3,7 +3,7 @@ using System.Diagnostics;
 namespace Antrax.Server;
 
 /// <summary>
-/// Clock for match phases and the idle timeout.
+/// Clock for match phases, the bomb plant, defuse, and secure timers, and the idle timeout.
 /// Production runs in real time. Only a Debug build started by the harness
 /// may speed these clocks up; arena movement always stays in real time.
 /// </summary>
