@@ -66,13 +66,31 @@ fi
 
 chmod +x "$client" 2>/dev/null || true
 
+run_exported_client() {
+  "$client" --headless >"$log_dir/exported-client.log" 2>&1
+}
+
 set +e
-if command -v timeout >/dev/null 2>&1; then
+if command -v timeout >/dev/null 2>&1 && timeout --version >/dev/null 2>&1; then
   timeout 60 "$client" --headless >"$log_dir/exported-client.log" 2>&1
   status=$?
 else
-  "$client" --headless >"$log_dir/exported-client.log" 2>&1
-  status=$?
+  run_exported_client &
+  client_pid=$!
+  status=1
+  for _ in $(seq 1 60); do
+    if ! kill -0 "$client_pid" 2>/dev/null; then
+      wait "$client_pid"
+      status=$?
+      break
+    fi
+    sleep 1
+  done
+  if kill -0 "$client_pid" 2>/dev/null; then
+    kill "$client_pid" 2>/dev/null || true
+    wait "$client_pid" 2>/dev/null || true
+    status=124
+  fi
 fi
 set -e
 

@@ -49,13 +49,18 @@ jobs:
         with:
           name: antrax-packages
           path: dist
+      - name: Extract the Windows client
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist/check-windows | Out-Null
+          Expand-Archive -LiteralPath dist/Antrax-windows-x64.zip -DestinationPath dist/check-windows -Force
+          if (-not (Test-Path dist/check-windows/Antrax.exe)) {
+            throw "Windows client archive is missing Antrax.exe"
+          }
       - name: Check the exported Windows client
         shell: bash
         run: |
           set -euo pipefail
           chmod +x scripts/packages/*.sh scripts/harness/*.sh
-          rm -rf dist/check-windows
-          mkdir -p dist/check-windows
-          tar -xf dist/Antrax-windows-x64.zip -C dist/check-windows
           ANTRAX_EXPORTED_CLIENT="$PWD/dist/check-windows/Antrax.exe" \
             ./scripts/packages/run-exported-client-check.sh
