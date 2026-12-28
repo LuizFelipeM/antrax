@@ -6,18 +6,21 @@ namespace Antrax.Server;
 /// Server-owned shared map. Clients send WASD and mouse intent.
 /// Positions, spawns, and who may stand on the map stay on the server.
 /// </summary>
-internal sealed class ArenaSimulation
+internal sealed partial class ArenaSimulation
 {
     private readonly Dictionary<int, ArenaBody> _bodies = [];
 
     public void Clear()
     {
         _bodies.Clear();
+        ClearAttacks();
     }
 
     public void Remove(int playerId)
     {
         _bodies.Remove(playerId);
+        _projectiles.RemoveAll(projectile => projectile.OwnerId == playerId);
+        _pendingAttacks.RemoveAll(attack => attack.OwnerId == playerId);
     }
 
     public void MarkWaiting(int playerId)
@@ -44,6 +47,9 @@ internal sealed class ArenaSimulation
             {
                 var body = GetOrAdd(ids[slot]);
                 body.OnMap = true;
+                body.Side = side;
+                body.FacingX = side == LobbySides.Protect ? -1 : 1;
+                body.FacingY = 0;
                 body.X = ArenaMap.SpawnXForSide(side);
                 body.Y = ArenaMap.SlotY[Math.Min(slot, ArenaMap.SlotY.Length - 1)];
                 body.AimX = body.X;
@@ -70,6 +76,12 @@ internal sealed class ArenaSimulation
             return false;
         }
 
+        if (phase == MatchPhases.RoundLive && !body.Alive)
+        {
+            error = "cannot move while dead";
+            return false;
+        }
+
         body.W = w;
         body.A = a;
         body.S = s;
@@ -92,6 +104,12 @@ internal sealed class ArenaSimulation
             return false;
         }
 
+        if (phase == MatchPhases.RoundLive && !body.Alive)
+        {
+            error = "cannot aim while dead";
+            return false;
+        }
+
         if (!double.IsFinite(aimX) || !double.IsFinite(aimY))
         {
             error = "aim must be a finite mouse point";
@@ -100,6 +118,7 @@ internal sealed class ArenaSimulation
 
         body.AimX = aimX;
         body.AimY = aimY;
+        UpdateFacing(body);
         error = "";
         return true;
     }
@@ -111,13 +130,14 @@ internal sealed class ArenaSimulation
             return;
         }
 
-        var step = ArenaMap.TemporaryMoveSpeedMetersPerSecond * deltaSeconds;
         foreach (var body in _bodies.Values)
         {
-            if (!body.OnMap)
+            if (!body.OnMap || (phase == MatchPhases.RoundLive && !body.Alive))
             {
                 continue;
             }
+
+            var step = Characters.SpeedFor(body.Character?.Id) * deltaSeconds;
 
             var (dx, dy) = ArenaMap.ScreenRelativeMove(body.W, body.A, body.S, body.D);
             if (dx == 0 && dy == 0)
@@ -149,6 +169,12 @@ internal sealed class ArenaSimulation
                     Y = body.OnMap ? body.Y : null,
                     AimX = body.OnMap ? body.AimX : null,
                     AimY = body.OnMap ? body.AimY : null,
+                    Character = body.Character?.Id,
+                    Health = body.OnMap && body.Character is not null ? body.Health : null,
+                    MaxHealth = body.OnMap ? body.Character?.Health : null,
+                    Alive = body.OnMap ? body.Alive : null,
+                    Cooldown = body.OnMap && body.Character is not null ? CooldownLeft(body) : null,
+                    AttackCount = body.OnMap && body.Character is not null ? body.AttackCount : null,
                 };
             })
             .OrderBy(player => player.PlayerId)
@@ -186,5 +212,21 @@ internal sealed class ArenaSimulation
         public bool S { get; set; }
 
         public bool D { get; set; }
+
+        public string Side { get; set; } = "";
+
+        public Character? Character { get; set; }
+
+        public int Health { get; set; }
+
+        public bool Alive { get; set; } = true;
+
+        public DateTime ReadyAt { get; set; }
+
+        public int AttackCount { get; set; }
+
+        public double FacingX { get; set; } = 1;
+
+        public double FacingY { get; set; }
     }
 }

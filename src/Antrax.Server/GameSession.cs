@@ -86,6 +86,7 @@ public sealed class GameSession
                 player.Team = TeamForCurrentSideLocked(side);
                 player.CanPlay = false;
                 _arena.MarkWaiting(playerId);
+                _arena.SetCharacter(playerId, FreeCharacterLocked(player.Team));
             }
 
             _players[playerId] = player;
@@ -112,6 +113,7 @@ public sealed class GameSession
 
             if (MatchPhases.IsMatchInProgress(_phase))
             {
+                EndRoundIfEliminatedLocked();
                 return false;
             }
 
@@ -173,6 +175,81 @@ public sealed class GameSession
             }
 
             _arena.Tick(delta, _phase);
+            if (_phase == MatchPhases.RoundLive)
+            {
+                _arena.TickCombat(Math.Max(0, delta), utcNow);
+                EndRoundIfEliminatedLocked();
+            }
+        }
+    }
+
+    public bool TryPickCharacter(int playerId, string? characterId, out string error)
+    {
+        lock (_gate)
+        {
+            if (!_players.TryGetValue(playerId, out var player))
+            {
+                error = "join required before character";
+                return false;
+            }
+
+            var character = Characters.Find(characterId);
+            if (character is null)
+            {
+                error = "unknown character";
+                return false;
+            }
+
+            if (_phase != MatchPhases.MatchStart || _arena.CharacterOf(playerId) is not null)
+            {
+                error = "cannot change character now";
+                return false;
+            }
+
+            if (TeamCharactersLocked(player.Team).Contains(character))
+            {
+                error = "character already taken";
+                return false;
+            }
+
+            _arena.SetCharacter(playerId, character);
+            error = "";
+            return true;
+        }
+    }
+
+    public bool TryAttack(int playerId, double? aimX, double? aimY, out string error)
+    {
+        lock (_gate)
+        {
+            if (!_players.ContainsKey(playerId))
+            {
+                error = "join required before attack";
+                return false;
+            }
+
+            return _arena.TryAttack(playerId, aimX, aimY, _phase, DateTime.UtcNow, out error);
+        }
+    }
+
+    public bool TrySkill(int playerId, string? slot, out string error)
+    {
+        lock (_gate)
+        {
+            if (!_players.ContainsKey(playerId))
+            {
+                error = "join required before skill";
+                return false;
+            }
+
+            if (slot is null || !Characters.SkillSlots.Contains(slot))
+            {
+                error = "unknown skill slot";
+                return false;
+            }
+
+            error = "";
+            return true;
         }
     }
 
@@ -209,11 +286,20 @@ public sealed class GameSession
         lock (_gate)
         {
             var names = _players.ToDictionary(pair => pair.Key, pair => pair.Value.Name);
+            var players = _arena.Snapshot(names);
+            foreach (var entry in players)
+            {
+                entry.Side = _players.TryGetValue(entry.PlayerId, out var owner) ? owner.Side : null;
+            }
+
             return new ArenaSnapshot
             {
                 Phase = _phase,
                 CanFight = MatchPhases.AllowsFighting(_phase),
-                Players = _arena.Snapshot(names),
+                Players = players,
+                Projectiles = _arena.ProjectileSnapshot(),
+                LastRoundWinner = _lastRoundWinner,
+                LastRoundEndCause = _lastRoundEndCause,
             };
         }
     }
@@ -357,11 +443,13 @@ public sealed class GameSession
                 }
 
                 var timerWinner = LobbySides.Protect;
+                var eliminationWinner = EliminationWinnerLocked();
                 var winner = RoundEndOrder.Resolve(
                     objectiveWinner: null,
-                    eliminationWinner: null,
+                    eliminationWinner,
                     timerWinner);
-                AwardRoundLocked(winner ?? LobbySides.Protect, RoundEndOrder.Timer);
+                var cause = eliminationWinner is null ? RoundEndOrder.Timer : RoundEndOrder.Elimination;
+                AwardRoundLocked(winner ?? LobbySides.Protect, cause);
                 return;
             }
 
@@ -418,10 +506,60 @@ public sealed class GameSession
             player.CanPlay = true;
         }
 
+        foreach (var (playerId, player) in _players.OrderBy(pair => pair.Key))
+        {
+            if (_arena.CharacterOf(playerId) is null)
+            {
+                _arena.SetCharacter(playerId, FreeCharacterLocked(player.Team));
+            }
+        }
+
         PlacePlayingPlayersLocked();
+        _arena.StartRound(DateTime.UtcNow);
         _bombPlanted = false;
         _phase = MatchPhases.RoundLive;
         _phaseEndsAt = utcNow.AddSeconds(ProtocolDefaults.RoundSeconds);
+        EndRoundIfEliminatedLocked();
+    }
+
+    private void EndRoundIfEliminatedLocked()
+    {
+        if (_phase != MatchPhases.RoundLive)
+        {
+            return;
+        }
+
+        var eliminationWinner = EliminationWinnerLocked();
+        var winner = RoundEndOrder.Resolve(objectiveWinner: null, eliminationWinner, timerWinner: null);
+        if (winner is not null)
+        {
+            AwardRoundLocked(winner, RoundEndOrder.Elimination);
+        }
+    }
+
+    private string? EliminationWinnerLocked()
+    {
+        if (!_arena.AnyAlive(LobbySides.Conquer))
+        {
+            return LobbySides.Protect;
+        }
+
+        return _arena.AnyAlive(LobbySides.Protect) ? null : LobbySides.Conquer;
+    }
+
+    private HashSet<Character> TeamCharactersLocked(string? team)
+    {
+        return _players
+            .Where(pair => pair.Value.Team == team)
+            .Select(pair => _arena.CharacterOf(pair.Key))
+            .OfType<Character>()
+            .ToHashSet();
+    }
+
+    private Character FreeCharacterLocked(string? team)
+    {
+        var taken = TeamCharactersLocked(team);
+        return Characters.FallbackOrder.First(character => !taken.Contains(character));
     }
 
     private void AwardRoundLocked(string winnerSide, string cause)
@@ -440,6 +578,7 @@ public sealed class GameSession
         _roundsPlayed++;
         _lastRoundWinner = winnerSide;
         _lastRoundEndCause = cause;
+        _arena.ClearAttacks();
         _phase = MatchPhases.RoundEnd;
         _phaseEndsAt = null;
         foreach (var player in _players.Values)
@@ -645,4 +784,10 @@ public sealed class ArenaSnapshot
     public required bool CanFight { get; init; }
 
     public required List<SessionPlayer> Players { get; init; }
+
+    public required List<ProjectileState> Projectiles { get; init; }
+
+    public string? LastRoundWinner { get; init; }
+
+    public string? LastRoundEndCause { get; init; }
 }

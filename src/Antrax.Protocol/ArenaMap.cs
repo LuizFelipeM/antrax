@@ -1,8 +1,7 @@
 namespace Antrax.Protocol;
 
 /// <summary>
-/// Accepted first-arena values. Character speeds stay open.
-/// The shared move speed is temporary until those character speeds are set.
+/// Accepted first-arena values. Movement speed comes from <see cref="Characters"/>.
 /// Bomb-site positions stay open and are not placed here.
 /// </summary>
 public static class ArenaMap
@@ -15,7 +14,6 @@ public static class ArenaMap
     public const double ProtectSpawnX = 16;
     public const double CoverSizeMeters = 2;
     public const double CoverHalfSizeMeters = CoverSizeMeters / 2;
-    public const double TemporaryMoveSpeedMetersPerSecond = 6;
     public const double CameraYawDegrees = 45;
     public const double CameraPitchDownDegrees = 30;
     public const double CameraHeightMeters = 18;
