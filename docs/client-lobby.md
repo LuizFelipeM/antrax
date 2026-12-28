@@ -145,7 +145,7 @@ After a failure the client closes the connection, clears the previous match from
 | The arena state reports `lobby` | Stops the arena loop, clears queued input and leftover bodies, sends `lobby`, and shows the lobby view |
 | Return to lobby | Players stay connected with the same name and `playerId`. Everyone shows "Not ready" |
 
-The lobby leaves room above its panel for a one-line result from the last match. The in-match display owns that line.
+The lobby leaves room above its panel for a one-line result from the last match. The [Match HUD](match-hud.md) owns that line.
 
 ## Protocol
 

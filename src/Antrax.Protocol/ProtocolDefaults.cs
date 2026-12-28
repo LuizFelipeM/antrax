@@ -32,6 +32,16 @@ public static class ProtocolDefaults
     public const int IntermissionSeconds = 30;
 
     /// <summary>
+    /// Round end lasts 5 seconds so players can read the result.
+    /// </summary>
+    public const int RoundEndSeconds = 5;
+
+    /// <summary>
+    /// Match end lasts 10 seconds so players can read the final result.
+    /// </summary>
+    public const int MatchEndSeconds = 10;
+
+    /// <summary>
     /// A connection that sends no protocol message for 2 minutes is idle.
     /// </summary>
     public const int IdleTimeoutSeconds = 120;

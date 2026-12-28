@@ -15,6 +15,12 @@ public partial class CombatView : Node3D
     private readonly Dictionary<int, MeshInstance3D> _projectiles = [];
     private readonly List<(MeshInstance3D Mesh, double Left)> _swings = [];
     private ProgressBar? _cooldown;
+    private readonly Dictionary<int, MeshInstance3D> _arrows = [];
+    private readonly Dictionary<int, Label3D> _names = [];
+    private readonly Dictionary<int, Label3D> _characters = [];
+    private MatchHudModel? _hud;
+
+    public bool ShowScreenChrome { get; set; } = true;
 
     public int ProjectileCount => _projectiles.Count;
 
@@ -124,14 +130,17 @@ public partial class CombatView : Node3D
             var character = Characters.Find(player.Character);
             if (player.PlayerId == playerId && _cooldown is not null)
             {
-                _cooldown.Visible = character is not null && state.Phase == MatchPhases.RoundLive && player.Alive == true;
+                _cooldown.Visible = ShowScreenChrome && character is not null && state.Phase == MatchPhases.RoundLive && player.Alive == true;
                 if (character is not null)
                 {
                     _cooldown.Value = 1 - Math.Clamp((player.Cooldown ?? 0) / character.CooldownSeconds, 0, 1);
                 }
             }
 
-            if (player.OnMap != true || player.X is null || player.Y is null || character is null || IsDead(state, player))
+            ApplyNameAndFacing(state, player, playerId);
+
+            if (player.OnMap != true || player.X is null || player.Y is null || character is null || IsDead(state, player)
+                || state.Phase != MatchPhases.RoundLive)
             {
                 continue;
             }
@@ -139,12 +148,13 @@ public partial class CombatView : Node3D
             seen.Add(player.PlayerId);
             if (!_markers.TryGetValue(player.PlayerId, out var marker))
             {
-                marker = CreateMarker(character, player.Side, player.AttackCount ?? 0);
+                marker = CreateMarker(character, player, playerId, state, player.AttackCount ?? 0);
                 _markers[player.PlayerId] = marker;
             }
 
             marker.Root.Position = ArenaCamera.WorldFromMap(player.X.Value, player.Y.Value, ArenaCamera.BodyHeight + 0.4);
-            marker.FillMaterial.AlbedoColor = SideColor(player.Side);
+            marker.FillMaterial.AlbedoColor = TeamBarColor(state, player, playerId);
+            marker.NameLabel.Visible = false;
             var max = Math.Max(1, player.MaxHealth ?? character.Health);
             var fraction = Math.Clamp((float)(player.Health ?? 0) / max, 0.001f, 1f);
             marker.Fill.Scale = new Vector3(fraction, 1, 1);
@@ -153,7 +163,7 @@ public partial class CombatView : Node3D
             var count = player.AttackCount ?? 0;
             if (count > marker.AttackCount && character.Attack == AttackKind.Melee)
             {
-                AddSwing(player, character);
+                AddSwing(state, player, character, playerId);
             }
 
             marker.AttackCount = count;
@@ -165,10 +175,30 @@ public partial class CombatView : Node3D
             _markers.Remove(id);
         }
 
-        ApplyProjectiles(state.Projectiles ?? []);
+        foreach (var id in _names.Keys.Where(id => (state.Players ?? []).All(player => player.PlayerId != id || player.OnMap != true)).ToArray())
+        {
+            _names[id].QueueFree();
+            _names.Remove(id);
+            if (_characters.Remove(id, out var characterLabel))
+            {
+                characterLabel.QueueFree();
+            }
+
+            if (_arrows.Remove(id, out var arrow))
+            {
+                arrow.QueueFree();
+            }
+        }
+
+        ApplyProjectiles(state, playerId, state.Projectiles ?? []);
     }
 
-    private void ApplyProjectiles(List<ProjectileState> projectiles)
+    internal void BindHud(MatchHudModel hud)
+    {
+        _hud = hud;
+    }
+
+    private void ApplyProjectiles(ProtocolMessage state, int playerId, List<ProjectileState> projectiles)
     {
         var seen = new HashSet<int>();
         foreach (var projectile in projectiles)
@@ -180,10 +210,15 @@ public partial class CombatView : Node3D
                 mesh = new MeshInstance3D
                 {
                     Mesh = new SphereMesh { Radius = radius, Height = radius * 2 },
-                    MaterialOverride = Flat(new Color(1f, 0.95f, 0.5f)),
+                    MaterialOverride = Flat(ProjectileColor(state, projectile.OwnerId, playerId)),
                 };
                 AddChild(mesh);
                 _projectiles[projectile.ProjectileId] = mesh;
+            }
+
+            if (mesh.MaterialOverride is StandardMaterial3D material)
+            {
+                material.AlbedoColor = ProjectileColor(state, projectile.OwnerId, playerId);
             }
 
             mesh.Position = ArenaCamera.WorldFromMap(projectile.X, projectile.Y, 0.7);
@@ -196,7 +231,7 @@ public partial class CombatView : Node3D
         }
     }
 
-    private void AddSwing(SessionPlayer player, Character character)
+    private void AddSwing(ProtocolMessage state, SessionPlayer player, Character character, int localId)
     {
         var x = player.X!.Value;
         var y = player.Y!.Value;
@@ -215,7 +250,8 @@ public partial class CombatView : Node3D
             surface.AddVertex(new Vector3(Mathf.Cos(b) * range, 0, Mathf.Sin(b) * range));
         }
 
-        var material = Flat(new Color(1f, 0.9f, 0.6f, 0.45f));
+        var swing = TeamBarColor(state, player, localId);
+        var material = Flat(new Color(swing.R, swing.G, swing.B, 0.45f));
         material.Transparency = BaseMaterial3D.TransparencyEnum.Alpha;
         material.CullMode = BaseMaterial3D.CullModeEnum.Disabled;
         var mesh = new MeshInstance3D
@@ -228,7 +264,7 @@ public partial class CombatView : Node3D
         _swings.Add((mesh, SwingSeconds));
     }
 
-    private Marker CreateMarker(Character character, string? side, int attackCount)
+    private Marker CreateMarker(Character character, SessionPlayer player, int localId, ProtocolMessage state, int attackCount)
     {
         var root = new Node3D();
         var facing = new Node3D
@@ -244,23 +280,121 @@ public partial class CombatView : Node3D
             Mesh = new QuadMesh { Size = new Vector2(BarWidth, 0.16f) },
             MaterialOverride = Flat(new Color(0.1f, 0.1f, 0.1f)),
         });
-        var fillMaterial = Flat(SideColor(side));
+        var fillMaterial = Flat(TeamBarColor(state, player, localId));
         var fill = new MeshInstance3D
         {
             Mesh = new QuadMesh { Size = new Vector2(BarWidth, 0.16f) },
             MaterialOverride = fillMaterial,
         };
         facing.AddChild(fill);
-        root.AddChild(new Label3D
+        var nameLabel = new Label3D
         {
-            Text = character.Name,
+            Text = MatchHudModel.BodyLabel(player),
             Billboard = BaseMaterial3D.BillboardModeEnum.Enabled,
             Position = new Vector3(0, 0.35f, 0),
             FontSize = 48,
             PixelSize = 0.01f,
-        });
+        };
+        root.AddChild(nameLabel);
         AddChild(root);
-        return new Marker(root, fill, fillMaterial) { AttackCount = attackCount };
+        return new Marker(root, fill, fillMaterial, nameLabel) { AttackCount = attackCount };
+    }
+
+    private void ApplyNameAndFacing(ProtocolMessage state, SessionPlayer player, int localId)
+    {
+        if (player.OnMap != true || player.X is null || player.Y is null)
+        {
+            return;
+        }
+
+        if (!_names.TryGetValue(player.PlayerId, out var label))
+        {
+            label = new Label3D
+            {
+                Billboard = BaseMaterial3D.BillboardModeEnum.Enabled,
+                FontSize = 42,
+                PixelSize = 0.01f,
+            };
+            AddChild(label);
+            _names[player.PlayerId] = label;
+        }
+
+        label.Text = MatchHudModel.Ellipsize(player.Name);
+        label.Position = ArenaCamera.WorldFromMap(player.X.Value, player.Y.Value, ArenaCamera.BodyHeight + 1.05);
+
+        var characterName = Characters.Find(player.Character)?.Name;
+        if (characterName is null)
+        {
+            if (_characters.Remove(player.PlayerId, out var hiddenCharacter))
+            {
+                hiddenCharacter.QueueFree();
+            }
+        }
+        else
+        {
+            if (!_characters.TryGetValue(player.PlayerId, out var characterLabel))
+            {
+                characterLabel = new Label3D
+                {
+                    Billboard = BaseMaterial3D.BillboardModeEnum.Enabled,
+                    FontSize = 28,
+                    PixelSize = 0.01f,
+                };
+                AddChild(characterLabel);
+                _characters[player.PlayerId] = characterLabel;
+            }
+
+            characterLabel.Text = characterName;
+            characterLabel.Position = ArenaCamera.WorldFromMap(player.X.Value, player.Y.Value, ArenaCamera.BodyHeight + 0.72);
+        }
+
+        var living = state.Phase != MatchPhases.RoundLive || player.Alive == true;
+        if (!living)
+        {
+            if (_arrows.Remove(player.PlayerId, out var hidden))
+            {
+                hidden.QueueFree();
+            }
+
+            return;
+        }
+
+        if (!_arrows.TryGetValue(player.PlayerId, out var arrow))
+        {
+            arrow = new MeshInstance3D
+            {
+                Mesh = new PrismMesh { Size = new Vector3(0.35f, 0.7f, 0.08f) },
+                MaterialOverride = Flat(TeamBarColor(state, player, localId)),
+            };
+            AddChild(arrow);
+            _arrows[player.PlayerId] = arrow;
+        }
+
+        var facing = _hud?.FacingOf(player, player.Side) ?? new Vector2(player.Side == LobbySides.Protect ? -1 : 1, 0);
+        arrow.Position = ArenaCamera.WorldFromMap(player.X.Value, player.Y.Value, 0.05);
+        arrow.Rotation = new Vector3(0, Mathf.Atan2(facing.X, facing.Y), 0);
+        if (arrow.MaterialOverride is StandardMaterial3D material)
+        {
+            material.AlbedoColor = TeamBarColor(state, player, localId);
+        }
+    }
+
+    private Color TeamBarColor(ProtocolMessage state, SessionPlayer player, int localId)
+    {
+        if (_hud is not null)
+        {
+            return player.PlayerId == localId || MatchHudModel.TeamColor(state, player, localId) == MatchHudModel.TeamBlue
+                ? MatchHudModel.TeamBlue
+                : MatchHudModel.TeamRed;
+        }
+
+        return SideColor(player.Side);
+    }
+
+    private Color ProjectileColor(ProtocolMessage state, int ownerId, int localId)
+    {
+        var owner = state.Players?.FirstOrDefault(player => player.PlayerId == ownerId);
+        return owner is null ? new Color(1f, 0.95f, 0.5f) : TeamBarColor(state, owner, localId);
     }
 
     private static StandardMaterial3D Flat(Color color)
@@ -273,13 +407,15 @@ public partial class CombatView : Node3D
         };
     }
 
-    private sealed class Marker(Node3D root, MeshInstance3D fill, StandardMaterial3D fillMaterial)
+    private sealed class Marker(Node3D root, MeshInstance3D fill, StandardMaterial3D fillMaterial, Label3D nameLabel)
     {
         public Node3D Root { get; } = root;
 
         public MeshInstance3D Fill { get; } = fill;
 
         public StandardMaterial3D FillMaterial { get; } = fillMaterial;
+
+        public Label3D NameLabel { get; } = nameLabel;
 
         public int AttackCount { get; set; }
     }

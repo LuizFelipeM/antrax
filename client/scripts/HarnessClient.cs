@@ -74,6 +74,10 @@ public partial class HarnessClient : Node
                 await HarnessClientLobby.RunAsync();
                 GD.Print("HARNESS_CLIENT_LOBBY_OK");
             }
+            else if (string.Equals(mode, "match-hud", StringComparison.OrdinalIgnoreCase))
+            {
+                await HarnessMatchHudClient.RunAsync(this);
+            }
             else
             {
                 await RunRoundTripAsync();

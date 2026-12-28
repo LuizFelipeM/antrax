@@ -20,7 +20,7 @@ The code-review harness gate and CI run every check once only when the diff touc
 ./scripts/harness/run-all-checks.sh
 ```
 
-That command runs `./scripts/harness/run-client-lobby-check.sh` once. Each check in the chain runs the check before it, so the one-client, two-player, six-client, lobby, phase, arena, combat, bomb, match, and client-lobby checks each run one time. The command then requires every check's success line and prints `HARNESS_ALL_CHECKS_OK`.
+That command runs `./scripts/harness/run-match-hud-check.sh` once. Each check in the chain runs the check before it, so the one-client, two-player, six-client, lobby, phase, arena, combat, bomb, match, client-lobby, and match-HUD checks each run one time. The command then requires every check's success line and prints `HARNESS_ALL_CHECKS_OK`.
 
 ## One command
 
@@ -291,16 +291,39 @@ That command:
 
 A passing run prints `HARNESS_CLIENT_LOBBY_CHECK_OK` and exits `0`. The existing checks clear any inherited `ANTRAX_JOIN_CODE`. See [Client lobby](client-lobby.md) for the rules this check proves.
 
+## Match HUD check
+
+From the repo root:
+
+```bash
+./scripts/harness/run-match-hud-check.sh
+```
+
+That command:
+
+1. Runs `./scripts/harness/run-client-lobby-check.sh` and requires `HARNESS_CLIENT_LOBBY_CHECK_OK`
+2. Starts one dedicated server and one headless Godot client that opens connections for a 2v2 match
+3. Requires round end to last 5 seconds and match end to last 10 seconds on the server clock
+4. Requires the player's team score to stay on the left across the side swap
+5. Requires the round label and timer in each phase, including the secure countdown after a plant
+6. Requires each round-end cause to show the right result, and match end to show the winner
+7. Requires teammates and enemies to get the right colors, names, and facing
+8. Requires a dead player and a late joiner to watch a living teammate and return to their own body at the next round
+9. Requires a refused pick and a refused plant to show their reason, and `move` errors to show nothing
+10. Stops the server
+
+A passing run prints `HARNESS_MATCH_HUD_CHECK_OK` and exits `0`. See [Match HUD](match-hud.md) for the rules this check proves.
+
 ## Test-only clock
 
-The phase, arena, combat, bomb, match, and client-lobby checks speed up the server clock in scenarios that wait through match phases or the idle timeout. Game timings stay the same in game seconds: match start is still 30, a live round 180, intermission 30, and the idle timeout 120.
+The phase, arena, combat, bomb, match, client-lobby, and match-HUD checks speed up the server clock in scenarios that wait through match phases or the idle timeout. Game timings stay the same in game seconds: match start is still 30, a live round 180, round end 5, intermission 30, match end 10, and the idle timeout 120.
 
 | Variable | Effect | Harness default |
 | --- | --- | --- |
 | `ANTRAX_HARNESS_CLOCK_SCALE` | Speeds up the match phase clock and the plant, defuse, and secure timers | 10 |
 | `ANTRAX_HARNESS_IDLE_SCALE` | Speeds up the idle timeout | 20 |
 
-Only a Debug server build honors these variables. Without them the server runs in real time, and a Release build ignores them. A scaled server prints `HARNESS_CLOCK`. Arena movement and combat always run in real time, and the arena movement scenario uses the default real-time clock. The combat check uses a phase scale of 4, overridable with `ANTRAX_HARNESS_COMBAT_SCALE`. The bomb check uses 4 for its main match and 10 for its timer match, overridable with `ANTRAX_HARNESS_BOMB_SCALE` and `ANTRAX_HARNESS_BOMB_TIMER_SCALE`. The bomb throw runs in real time. The match check uses 6, overridable from 1 to 8 with `ANTRAX_HARNESS_MATCH_SCALE`. The client lobby check uses 10 for the return-to-lobby scenario, overridable with `ANTRAX_HARNESS_TEST_SCALE`.
+Only a Debug server build honors these variables. Without them the server runs in real time, and a Release build ignores them. A scaled server prints `HARNESS_CLOCK`. Arena movement and combat always run in real time, and the arena movement scenario uses the default real-time clock. The combat check uses a phase scale of 4, overridable with `ANTRAX_HARNESS_COMBAT_SCALE`. The bomb check uses 4 for its main match and 10 for its timer match, overridable with `ANTRAX_HARNESS_BOMB_SCALE` and `ANTRAX_HARNESS_BOMB_TIMER_SCALE`. The bomb throw runs in real time. The match check uses 6, overridable from 1 to 8 with `ANTRAX_HARNESS_MATCH_SCALE`. The client lobby check uses 10 for the return-to-lobby scenario, overridable with `ANTRAX_HARNESS_TEST_SCALE`. The match HUD check uses 10, overridable from 1 to 20 with `ANTRAX_HARNESS_HUD_SCALE`.
 
 Override the defaults with `ANTRAX_HARNESS_TEST_SCALE` and `ANTRAX_HARNESS_TEST_IDLE_SCALE`. Set both to `1` to run in real time.
 
@@ -363,6 +386,9 @@ Harness logs go to `logs/harness/`:
 | `logs/harness/bomb-check.log` | Full `run-bomb-check.sh` output |
 | `logs/harness/match-check.log` | Full `run-match-check.sh` output |
 | `logs/harness/client-lobby-check.log` | Full `run-client-lobby-check.sh` output |
+| `logs/harness/match-hud-check.log` | Full `run-match-hud-check.sh` output |
+| `logs/harness/client-match-hud.log` | Headless Godot match HUD client |
+| `logs/harness/server-match-hud.log` | Server log from the match HUD check |
 | `logs/harness/server.log` | Dedicated server stdout/stderr |
 | `logs/harness/client.log` | Headless Godot client stdout/stderr for the one-client check |
 | `logs/harness/client-a.log` | Headless Godot client A for the two-player session check |
@@ -423,7 +449,7 @@ Harness logs go to `logs/harness/`:
 | `ANTRAX_TOOLS_DIR` | `~/.local` | Where `ensure-tools.sh` installs Godot |
 | `ANTRAX_CLIENT_NAME` | `harness-client` | Join name. The session check sets `harness-client-a` and `harness-client-b`. The roster check sets `harness-client-1` through `harness-client-6`. The lobby check sets names such as `harness-lobby-a` |
 | `ANTRAX_JOIN_CODE` | unset | Server join code. Required when the server is bound beyond loopback. Existing harness checks clear an inherited value |
-| `ANTRAX_HARNESS_MODE` | unset | Set to `session` for the two-player path, `roster` for the six-client path, `lobby` for the lobby path, `phase` for the phase path, `arena` for the arena path, `combat` for the combat path, `bomb` and `bomb-timer` for the bomb paths, `match-1v1` and `match-3v3` for the match paths, or `client-lobby` for the client lobby path |
+| `ANTRAX_HARNESS_MODE` | unset | Set to `session` for the two-player path, `roster` for the six-client path, `lobby` for the lobby path, `phase` for the phase path, `arena` for the arena path, `combat` for the combat path, `bomb` and `bomb-timer` for the bomb paths, `match-1v1` and `match-3v3` for the match paths, `client-lobby` for the client lobby path, or `match-hud` for the match HUD path |
 | `ANTRAX_HARNESS_ROLE` | unset | `a` or `b` when `ANTRAX_HARNESS_MODE=session`; `1` through `6` when `ANTRAX_HARNESS_MODE=roster`; lobby roles such as `start-a`, `odd-1`, `odd5-1`, `quad-1`, `hex-1`, `cap-7`, `hold-a`, `late-1`, `late-7`, `dropstart-b`, or `drop-b` when `ANTRAX_HARNESS_MODE=lobby`; phase roles such as `clock-a`, `clock-b`, `late-1`, `name-a`, `name-b`, `id-a`, `idle-a`, `drop-a`, or `drop-b` when `ANTRAX_HARNESS_MODE=phase`; arena roles such as `play-a`, `play-b`, `camera`, `late-hold-a`, `late-hold-b`, `late-1`, `swap-a`, `swap-b`, `drop-a`, or `drop-b` when `ANTRAX_HARNESS_MODE=arena` |
 | `ANTRAX_RENDEZVOUS_DIR` | unset | Directory the session, roster, or lobby clients use to wait for each other |
 
@@ -554,6 +580,18 @@ The client lobby check also fails if:
 - A retry after a failure does not join again
 - The join code appears in a server or client log
 
+The match HUD check also fails if:
+
+- The client lobby check does not print `HARNESS_CLIENT_LOBBY_CHECK_OK`
+- `ANTRAX_HARNESS_HUD_SCALE` is not a whole number from 1 to 20
+- Round end does not last 5 seconds or match end does not last 10 seconds on the server clock
+- The player's team score does not stay on the left across the side swap
+- The round label or timer is wrong in a phase, including the secure countdown after a plant
+- A round-end cause shows the wrong result, or match end does not show the winner
+- Teammates and enemies do not get the right colors, names, or facing
+- A dead player or a late joiner does not watch a living teammate, or does not return to their own body at the next round
+- A refused pick or a refused plant does not show its reason, or a `move` error shows a reason
+
 ## Manual loop
 
 ```bash
@@ -564,4 +602,4 @@ The client lobby check also fails if:
 ./scripts/harness/stop-server.sh
 ```
 
-Prefer `./scripts/harness/run-check.sh` for the one-client path, `./scripts/harness/run-session-check.sh` when proving the two-player session, `./scripts/harness/run-roster-check.sh` when proving the six-client roster, `./scripts/harness/run-lobby-check.sh` when proving the lobby, `./scripts/harness/run-phase-check.sh` when proving match and round phases, `./scripts/harness/run-arena-check.sh` when proving the isometric arena, `./scripts/harness/run-combat-check.sh` when proving combat, `./scripts/harness/run-bomb-check.sh` when proving the bomb, `./scripts/harness/run-match-check.sh` when proving a full match, `./scripts/harness/run-client-lobby-check.sh` when proving the client lobby, and `./scripts/harness/run-all-checks.sh` to run every check once.
+Prefer `./scripts/harness/run-check.sh` for the one-client path, `./scripts/harness/run-session-check.sh` when proving the two-player session, `./scripts/harness/run-roster-check.sh` when proving the six-client roster, `./scripts/harness/run-lobby-check.sh` when proving the lobby, `./scripts/harness/run-phase-check.sh` when proving match and round phases, `./scripts/harness/run-arena-check.sh` when proving the isometric arena, `./scripts/harness/run-combat-check.sh` when proving combat, `./scripts/harness/run-bomb-check.sh` when proving the bomb, `./scripts/harness/run-match-check.sh` when proving a full match, `./scripts/harness/run-client-lobby-check.sh` when proving the client lobby, `./scripts/harness/run-match-hud-check.sh` when proving the match HUD, and `./scripts/harness/run-all-checks.sh` to run every check once.

@@ -2,7 +2,7 @@
 
 [Back to index](index.md)
 
-This page specifies what a player sees during a match, from match start through match end. The match HUD is specified and not built yet. Until it is built, the windowed client keeps the feedback described in [Combat, input, and death](combat-input-death.md) and [Round objective](round-objective.md), and round end and match end still pass in about 100 ms.
+This page records what a player sees during a match, from match start through match end. The match HUD is built. Round end lasts 5 seconds and match end lasts 10 seconds. The windowed client keeps the join screen and lobby from [Client lobby](client-lobby.md).
 
 Before any harness run, install a .NET 10 SDK. A `dotnet` runtime alone is not enough, because `global.json` requires SDK 10.0.100. Godot .NET is required to run the client.
 
@@ -12,7 +12,7 @@ A player should be able to follow a whole match from the screen: who is winning,
 
 The HUD only displays state that the C# server reports. The server stays authoritative, and clients send intent. The one server change in this slice is timing round end and match end. The match rules in [Match and round phases](match-and-round-phases.md) otherwise stay the same.
 
-Joining, the lobby view, and the ready control are outside this page. The HUD is built after the client lobby, which provides the lobby panel and any join screen mentioned below.
+Joining, the lobby view, and the ready control are recorded in [Client lobby](client-lobby.md). The HUD appears after that lobby, when the client enters the arena.
 
 ## Round end and match end
 
@@ -194,7 +194,7 @@ This slice adds no message and no field.
 
 ## Harness
 
-The implementation adds a headless check to `./scripts/harness/run-all-checks.sh` that proves:
+`./scripts/harness/run-match-hud-check.sh` is chained into `./scripts/harness/run-all-checks.sh`. A passing run prints `HARNESS_MATCH_HUD_CHECK_OK`. That check proves:
 
 1. Round end lasts 5 seconds and match end lasts 10 seconds on the server clock.
 2. The player's team score stays on the left across the side swap.

@@ -11,6 +11,7 @@ namespace Antrax.Client;
 public partial class ArenaPlay : Node3D
 {
     private readonly Dictionary<int, MeshInstance3D> _bodies = [];
+    private readonly Dictionary<int, MeshInstance3D> _rings = [];
     private Camera3D? _camera;
     private ClientLobbySession? _session;
     private int _playerId;
@@ -18,6 +19,14 @@ public partial class ArenaPlay : Node3D
     private bool _running;
     private Label? _status;
     private CombatView? _combat;
+    private readonly MatchHudModel _hud = new();
+    private MatchHudView? _hudView;
+    private ProtocolMessage? _phaseMessage;
+    private ProtocolMessage? _timerMessage;
+    private ProtocolMessage? _sidesMessage;
+    private ProtocolMessage? _scoreMessage;
+    private DateTime _nextHudRead = DateTime.MinValue;
+    private string? _hudPhase;
     private ProtocolMessage? _state;
     private bool _attackQueued;
     private string? _pickQueued;
@@ -36,6 +45,7 @@ public partial class ArenaPlay : Node3D
     private LineEdit? _joinCodeField;
     private Button? _joinButton;
     private Label? _joinError;
+    private Label? _lastMatch;
     private Label? _lobbyTitle;
     private Label? _lobbyStatus;
     private VBoxContainer? _lobbyRows;
@@ -46,6 +56,7 @@ public partial class ArenaPlay : Node3D
 
     public override void _Ready()
     {
+        DisplayServer.WindowSetMinSize(new Vector2I(640, 360));
         BuildWorld();
         BuildOverlay();
         _session = ClientLobbySession.FromLaunchSettings();
@@ -62,7 +73,9 @@ public partial class ArenaPlay : Node3D
 
         var mouse = GetViewport().GetMousePosition();
         var viewport = GetViewport().GetVisibleRect().Size;
-        ArenaCamera.SemiFixedLookAt(_camera, _character, mouse, viewport);
+        var focus = _hud.Watching || _hud.SpectateLabel is not null ? _hud.CameraFocus : _character;
+        ArenaCamera.SemiFixedLookAt(_camera, focus, mouse, viewport);
+        RefreshHudView();
     }
 
     public override void _UnhandledInput(InputEvent @event)
@@ -80,6 +93,16 @@ public partial class ArenaPlay : Node3D
             return;
         }
 
+        if (_hud.Watching && @event.IsActionPressed(MatchHudModel.SpectateAction))
+        {
+            if (_state is not null)
+            {
+                _hud.SpectateNext(_state, _playerId);
+            }
+
+            return;
+        }
+
         if (@event.IsActionPressed("basic_attack"))
         {
             _attackQueued = true;
@@ -88,6 +111,12 @@ public partial class ArenaPlay : Node3D
         if (@event.IsActionPressed(BombInput.ThrowAction))
         {
             _throwQueued = true;
+            _hud.NoteLocalPress("bomb_throw", _state, _bomb, _playerId);
+        }
+
+        if (@event.IsActionPressed(BombInput.UseAction))
+        {
+            _hud.NoteLocalPress("bomb_use", _state, _bomb, _playerId);
         }
 
         foreach (var slot in Characters.SkillSlots)
@@ -95,6 +124,7 @@ public partial class ArenaPlay : Node3D
             if (@event.IsActionPressed($"skill_{slot}"))
             {
                 _skillsQueued.Enqueue(slot);
+                _hud.NoteLocalPress("skill", _state, _bomb, _playerId);
             }
         }
 
@@ -103,7 +133,15 @@ public partial class ArenaPlay : Node3D
             var index = (int)(key.PhysicalKeycode - Key.Key1);
             if (index >= 0 && index < Characters.All.Count)
             {
-                _pickQueued = Characters.All[index].Id;
+                var self = _state?.Players?.FirstOrDefault(player => player.PlayerId == _playerId);
+                if (self?.Character is not null)
+                {
+                    _hud.NoteLocalPress("pick", _state, _bomb, _playerId);
+                }
+                else
+                {
+                    _pickQueued = Characters.All[index].Id;
+                }
             }
         }
     }
@@ -192,6 +230,7 @@ public partial class ArenaPlay : Node3D
 
         await SendCombatInputAsync(mouseWorld);
         await SendBombInputAsync();
+        await RefreshHudAsync(arena.Phase);
     }
 
     private async Task SendCombatInputAsync(Vector3 aim)
@@ -243,7 +282,14 @@ public partial class ArenaPlay : Node3D
         _throwQueued = false;
         foreach (var message in messages)
         {
-            ApplyBomb(await _session.RequestAsync(message));
+            var reply = await _session.RequestAsync(message);
+            if (reply.Type == MessageTypes.Error)
+            {
+                _hud.NoteServerError(message.Type, reply.Error, bombRelease: message.Held == false);
+                continue;
+            }
+
+            ApplyBomb(reply);
         }
 
         ApplyBomb(await _session.RequestAsync(new ProtocolMessage { Type = MessageTypes.Bomb }));
@@ -258,6 +304,11 @@ public partial class ArenaPlay : Node3D
 
         _bomb = message;
         _bombView?.Apply(message, _playerId);
+        if (_state is not null)
+        {
+            _hud.Apply(_state, _bomb, _phaseMessage, _timerMessage, _sidesMessage, _scoreMessage, _playerId, DateTime.UtcNow);
+            RefreshHudView();
+        }
     }
 
     private async Task SendCombatAsync(ProtocolMessage message)
@@ -267,7 +318,14 @@ public partial class ArenaPlay : Node3D
             return;
         }
 
-        ApplyArena(await _session.RequestAsync(message));
+        var reply = await _session.RequestAsync(message);
+        if (reply.Type == MessageTypes.Error)
+        {
+            _hud.NoteServerError(message.Type, reply.Error, bombRelease: false);
+            return;
+        }
+
+        ApplyArena(reply);
     }
 
     private void ApplyArena(ProtocolMessage message)
@@ -284,7 +342,10 @@ public partial class ArenaPlay : Node3D
 
         _state = message;
         _combat?.Apply(message, _playerId);
-        SetStatus(CombatView.StatusFor(message, _playerId));
+        if (_status is not null)
+        {
+            _status.Visible = false;
+        }
 
         var seen = new HashSet<int>();
         foreach (var player in message.Players)
@@ -312,10 +373,10 @@ public partial class ArenaPlay : Node3D
             mesh.Position = ArenaCamera.WorldFromMap(player.X.Value, player.Y.Value, ArenaCamera.BodyHeight / 2 * mesh.Scale.Y);
             if (mesh.MaterialOverride is StandardMaterial3D material)
             {
-                material.AlbedoColor = dead
-                    ? new Color(0.45f, 0.45f, 0.45f)
-                    : player.PlayerId == _playerId ? new Color(0.25f, 0.55f, 0.9f) : new Color(0.85f, 0.35f, 0.28f);
+                material.AlbedoColor = MatchHudModel.BodyColor(message, player, _playerId);
             }
+
+            UpdateRing(player, dead);
 
             if (player.PlayerId == _playerId)
             {
@@ -323,11 +384,20 @@ public partial class ArenaPlay : Node3D
             }
         }
 
+        foreach (var playerId in _rings.Keys.Where(id => !seen.Contains(id)).ToArray())
+        {
+            _rings[playerId].QueueFree();
+            _rings.Remove(playerId);
+        }
+
         foreach (var playerId in _bodies.Keys.Where(id => !seen.Contains(id)).ToArray())
         {
             _bodies[playerId].QueueFree();
             _bodies.Remove(playerId);
         }
+
+        _hud.Apply(message, _bomb, _phaseMessage, _timerMessage, _sidesMessage, _scoreMessage, _playerId, DateTime.UtcNow);
+        RefreshHudView();
     }
 
     private void BuildWorld()
@@ -375,11 +445,15 @@ public partial class ArenaPlay : Node3D
         layer.AddChild(_status);
         AddChild(layer);
 
-        _combat = new CombatView();
+        _combat = new CombatView { ShowScreenChrome = false };
+        _combat.BindHud(_hud);
         AddChild(_combat);
 
-        _bombView = new BombView();
+        _bombView = new BombView { ShowScreenChrome = false };
         AddChild(_bombView);
+
+        _hudView = new MatchHudView();
+        AddChild(_hudView);
     }
 
     private void BuildOverlay()
@@ -408,11 +482,12 @@ public partial class ArenaPlay : Node3D
         };
         center.AddChild(stack);
 
-        var resultSpace = new Control
+        _lastMatch = new Label
         {
-            CustomMinimumSize = new Vector2(0, 24),
+            HorizontalAlignment = HorizontalAlignment.Center,
+            CustomMinimumSize = new Vector2(0, 28),
         };
-        stack.AddChild(resultSpace);
+        stack.AddChild(_lastMatch);
 
         _joinPanel = BuildJoinPanel();
         stack.AddChild(_joinPanel);
@@ -424,7 +499,7 @@ public partial class ArenaPlay : Node3D
     {
         var panel = new VBoxContainer
         {
-            CustomMinimumSize = new Vector2(280, 0),
+            CustomMinimumSize = new Vector2(480, 0),
         };
         panel.AddChild(new Label { Text = "Join" });
         _nameField = AddField(panel, "Display name", secret: false);
@@ -455,7 +530,7 @@ public partial class ArenaPlay : Node3D
     {
         var panel = new VBoxContainer
         {
-            CustomMinimumSize = new Vector2(280, 0),
+            CustomMinimumSize = new Vector2(480, 0),
         };
         _lobbyTitle = new Label { Text = "Lobby" };
         panel.AddChild(_lobbyTitle);
@@ -522,6 +597,8 @@ public partial class ArenaPlay : Node3D
         _session?.Leave();
         ClearArenaBodies();
         ClearQueuedInput();
+        _hud.ClearMatch();
+        _hud.ClearLastMatch();
         ShowJoinScreen();
     }
 
@@ -554,6 +631,7 @@ public partial class ArenaPlay : Node3D
         var onJoin = _session.Screen is ClientScreen.Join or ClientScreen.Connecting;
         var onLobby = _session.Screen == ClientScreen.Lobby;
         _overlay.Visible = onJoin || onLobby;
+        _hudView?.SetShown(_session.Screen == ClientScreen.Arena);
         if (_joinPanel is not null)
         {
             _joinPanel.Visible = onJoin;
@@ -566,7 +644,7 @@ public partial class ArenaPlay : Node3D
 
         if (_status is not null)
         {
-            _status.Visible = _session.Screen == ClientScreen.Arena;
+            _status.Visible = false;
         }
 
         var rewriteJoin = onJoin && (_shownScreen != _session.Screen || _shownFailure != _session.FailureMessage);
@@ -584,6 +662,12 @@ public partial class ArenaPlay : Node3D
         if (onLobby)
         {
             WriteLobby();
+        }
+
+        if (_lastMatch is not null)
+        {
+            _lastMatch.Text = onLobby ? _hud.LastMatchLine ?? "" : "";
+            _lastMatch.Visible = onLobby && _hud.LastMatchLine is not null;
         }
     }
 
@@ -700,9 +784,21 @@ public partial class ArenaPlay : Node3D
         }
 
         _bodies.Clear();
+        foreach (var ring in _rings.Values)
+        {
+            ring.QueueFree();
+        }
+
+        _rings.Clear();
         _state = null;
         _bomb = null;
         _character = Vector3.Zero;
+        _hud.ClearMatch();
+        _phaseMessage = null;
+        _timerMessage = null;
+        _sidesMessage = null;
+        _scoreMessage = null;
+        _hudPhase = null;
     }
 
     private void ClearQueuedInput()
@@ -736,7 +832,7 @@ public partial class ArenaPlay : Node3D
         };
         var material = new StandardMaterial3D
         {
-            AlbedoColor = self ? new Color(0.25f, 0.55f, 0.9f) : new Color(0.85f, 0.35f, 0.28f),
+            AlbedoColor = self ? new Color(0.25f, 0.72f, 0.35f) : new Color(0.25f, 0.5f, 0.95f),
         };
         mesh.MaterialOverride = material;
         return mesh;
@@ -762,6 +858,108 @@ public partial class ArenaPlay : Node3D
         }
 
         return ArenaCamera.GroundPoint(_camera, mouse, _character);
+    }
+
+    private async Task RefreshHudAsync(string? arenaPhase)
+    {
+        if (_session is null || _state is null)
+        {
+            return;
+        }
+
+        var due = DateTime.UtcNow >= _nextHudRead || (arenaPhase is not null && arenaPhase != _hudPhase);
+        if (due)
+        {
+            _phaseMessage = await QueryHudAsync(MessageTypes.Phase);
+            _timerMessage = await QueryHudAsync(MessageTypes.Timer);
+            var firstSides = await QueryHudAsync(MessageTypes.Sides);
+            var score = await QueryHudAsync(MessageTypes.Score);
+            var secondSides = await QueryHudAsync(MessageTypes.Sides);
+            if (firstSides is not null && score is not null && secondSides is not null
+                && _hud.ReadSidesScore(firstSides, score, secondSides, _playerId))
+            {
+                _scoreMessage = score;
+                _sidesMessage = secondSides;
+            }
+
+            _nextHudRead = DateTime.UtcNow.AddMilliseconds(MatchHudModel.HudRefreshMilliseconds);
+            _hudPhase = arenaPhase;
+            if (_phaseMessage?.Phase == MatchPhases.MatchStart)
+            {
+                _hud.ClearLastMatch();
+            }
+        }
+
+        _hud.Apply(
+            _state,
+            _bomb,
+            _phaseMessage,
+            _timerMessage,
+            _sidesMessage,
+            _scoreMessage,
+            _playerId,
+            DateTime.UtcNow);
+        RefreshHudView();
+    }
+
+    private async Task<ProtocolMessage?> QueryHudAsync(string type)
+    {
+        if (_session is null)
+        {
+            return null;
+        }
+
+        var reply = await _session.RequestAsync(new ProtocolMessage { Type = type });
+        return reply.Type == MessageTypes.Error ? null : reply;
+    }
+
+    private void RefreshHudView()
+    {
+        if (_hudView is null || _session?.Screen != ClientScreen.Arena || _state is null)
+        {
+            return;
+        }
+
+        _hud.Apply(
+            _state,
+            _bomb,
+            _phaseMessage,
+            _timerMessage,
+            _sidesMessage,
+            _scoreMessage,
+            _playerId,
+            DateTime.UtcNow);
+        Vector3? bombWorld = _bomb is { X: { } x, Y: { } y, BombState: not (null or BombStates.None) }
+            ? ArenaCamera.WorldFromMap(x, y, 0.4)
+            : null;
+        _hudView.Apply(_hud, _camera, bombWorld, GetViewport().GetVisibleRect().Size);
+    }
+
+    private void UpdateRing(SessionPlayer player, bool dead)
+    {
+        if (player.PlayerId != _playerId || player.X is null || player.Y is null)
+        {
+            if (_rings.Remove(player.PlayerId, out var other))
+            {
+                other.QueueFree();
+            }
+
+            return;
+        }
+
+        if (!_rings.TryGetValue(player.PlayerId, out var ring))
+        {
+            ring = new MeshInstance3D
+            {
+                Mesh = new TorusMesh { InnerRadius = 0.42f, OuterRadius = 0.5f },
+                MaterialOverride = new StandardMaterial3D { AlbedoColor = Colors.White },
+            };
+            AddChild(ring);
+            _rings[player.PlayerId] = ring;
+        }
+
+        ring.Visible = !dead;
+        ring.Position = ArenaCamera.WorldFromMap(player.X.Value, player.Y.Value, 0.03);
     }
 
     private void SetStatus(string text)

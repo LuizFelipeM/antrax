@@ -72,7 +72,7 @@ Analysis, harness, docs, scope, and commits are pass or fail. They are not score
 | Gate | Pass means |
 | --- | --- |
 | `analysis` | On an implementation task, or whenever the diff changes a code file, `./scripts/analysis/run-analysis.sh` prints `ANALYSIS_OK`. On a specification task whose diff changes no code file, analysis is skipped and the gate is `PASS` with `skipped: specification task, diff changes no code` |
-| `harness` | When the diff touches `src/`, `client/`, `scripts/harness/`, `Antrax.slnx`, `Directory.Build.props`, or `global.json`, or when harness-scope classification fails, `./scripts/harness/run-all-checks.sh` runs the one-client, two-player, six-client, lobby, phase, arena, combat, bomb, match, and client-lobby harness checks once each and prints `HARNESS_ALL_CHECKS_OK`. When the diff touches none of those paths, the harness suite and the individual harness checks are skipped and the gate is `PASS` with `skipped: diff touches no harness path` |
+| `harness` | When the diff touches `src/`, `client/`, `scripts/harness/`, `Antrax.slnx`, `Directory.Build.props`, or `global.json`, or when harness-scope classification fails, `./scripts/harness/run-all-checks.sh` runs the one-client, two-player, six-client, lobby, phase, arena, combat, bomb, match, client-lobby, and match-HUD harness checks once each and prints `HARNESS_ALL_CHECKS_OK`. When the diff touches none of those paths, the harness suite and the individual harness checks are skipped and the gate is `PASS` with `skipped: diff touches no harness path` |
 | `docs` | Wiki-ready docs match the change, including the .NET 10 SDK prerequisite |
 | `scope` | The change stays inside the requested task |
 | `commits` | Conventional Commits hold, and the hook still rejects a bad message |

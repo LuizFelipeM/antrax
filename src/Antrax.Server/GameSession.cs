@@ -8,7 +8,8 @@ namespace Antrax.Server;
 /// a two-client join. Empty places stay empty. A seventh concurrent join is refused.
 /// Display names must be unique. Player ids are not reused.
 /// After lobby start the server runs match start, live rounds, round end,
-/// intermission, match end, and return to lobby.
+/// intermission, match end, and return to lobby. Round end lasts 5 seconds
+/// and match end lasts 10 seconds on the phase clock.
 /// </summary>
 public sealed class GameSession
 {
@@ -460,12 +461,22 @@ public sealed class GameSession
 
             if (_phase == MatchPhases.RoundEnd)
             {
+                if (_phaseEndsAt is null || utcNow < _phaseEndsAt.Value)
+                {
+                    return;
+                }
+
                 FinishRoundEndLocked();
                 return;
             }
 
             if (_phase == MatchPhases.MatchEnd)
             {
+                if (_phaseEndsAt is null || utcNow < _phaseEndsAt.Value)
+                {
+                    return;
+                }
+
                 _phase = MatchPhases.ReturnToLobby;
                 _phaseEndsAt = null;
                 return;
@@ -653,7 +664,7 @@ public sealed class GameSession
         _arena.ClearBomb();
         _objectiveWinner = null;
         _phase = MatchPhases.RoundEnd;
-        _phaseEndsAt = null;
+        _phaseEndsAt = Clock.PhaseNow().AddSeconds(ProtocolDefaults.RoundEndSeconds);
         foreach (var player in _players.Values)
         {
             player.CanPlay = false;
@@ -667,7 +678,7 @@ public sealed class GameSession
         if (conquerScore >= ProtocolDefaults.WinsToTakeMatch || protectScore >= ProtocolDefaults.WinsToTakeMatch)
         {
             _phase = MatchPhases.MatchEnd;
-            _phaseEndsAt = null;
+            _phaseEndsAt = Clock.PhaseNow().AddSeconds(ProtocolDefaults.MatchEndSeconds);
             return;
         }
 
