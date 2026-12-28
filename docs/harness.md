@@ -14,7 +14,7 @@ Static analysis for the C# projects is a separate command: `./scripts/analysis/r
 
 ## All checks
 
-CI and the code-review harness gate run every check once:
+CI always runs every check once. The code-review harness gate runs every check once on an implementation task. A specification task skips the harness suite and the individual harness checks during review:
 
 ```bash
 ./scripts/harness/run-all-checks.sh

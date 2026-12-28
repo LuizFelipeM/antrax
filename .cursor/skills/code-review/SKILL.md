@@ -21,7 +21,30 @@ The change may proceed to a pull request only when all of these are true:
 - Every score has the required citation
 - Every score of 5 cites only evidence that is inside the diff, or uses the written docs-only meaning of 5 for that criterion
 
+A skipped analysis gate or a skipped harness gate counts as `PASS` only when the skip rule below allows that skip. A missing run that the skip rule does not allow is `FAIL`.
+
 A score of 1 or 2, or any critical finding, is far from good enough and must be fixed before the pull request opens. A score of 3 also fails the bar. A missing citation caps that criterion at 4 and fails the pass bar. A 5 that cites unchanged code, or a check that was already green on the base branch, is invalid. Record that criterion as at most 4 and print `REVIEW_FAIL`. Repeat the review after fixes until the bar is met.
+
+## Task kind
+
+Classify the task before running analysis or the harness. Use the task prompt and `git diff <base>...HEAD`. Record the result as `task_kind: implementation` or `task_kind: specification`.
+
+A **specification task** is a docs or spec change whose prompt asks to write or update a specification, design, or documentation, and whose diff contains no gameplay, protocol, server, client, or harness code.
+
+Treat the task as an **implementation task** when any of these is true:
+
+- The diff includes implementation code
+- The diff changes a code file
+- The prompt asks to implement, fix, or change gameplay, protocol, server, client, harness, analysis, or CI
+- The prompt and the diff do not both support a specification task
+
+Implementation code and code files include: files under `client/`, `src/`, `scripts/harness/`, `scripts/analysis/`, and `scripts/install-git-hooks.sh`; C# sources; project and solution files; Godot project and scene files; `Directory.Build.props`, `global.json`, and `.editorconfig`; `.githooks/`; and `.github/workflows/`. Review skills, the review agent, the pre-PR rule, and Markdown under `docs/` or `README.md` are documentation for this classification.
+
+If the diff includes implementation code, treat the task as an implementation task and run the full suite, even when the prompt asked for a specification.
+
+A later docs-only commit does not turn an implementation pull request into a specification task while code is still in the diff against the base.
+
+CI in `.github/workflows/harness.yml` always runs analysis and every harness check. The skip rule applies only to the local code-review gates.
 
 ## Gates
 
@@ -29,13 +52,17 @@ These are pass or fail. They are not quality scores, and they are not scored fro
 
 | Gate | Pass means |
 | --- | --- |
-| `analysis` | `./scripts/analysis/run-analysis.sh` prints `ANALYSIS_OK` |
-| `harness` | `./scripts/harness/run-all-checks.sh` prints `HARNESS_ALL_CHECKS_OK` after covering `HARNESS_CHECK_OK`, `HARNESS_SESSION_CHECK_OK`, `HARNESS_ROSTER_CHECK_OK`, `HARNESS_LOBBY_CHECK_OK`, `HARNESS_PHASE_CHECK_OK`, `HARNESS_ARENA_CHECK_OK`, `HARNESS_COMBAT_CHECK_OK`, `HARNESS_BOMB_CHECK_OK`, and `HARNESS_MATCH_CHECK_OK` once each |
+| `analysis` | On an implementation task, or when the diff changes any code file: `./scripts/analysis/run-analysis.sh` prints `ANALYSIS_OK`. On a specification task whose diff changes no code file: the analysis command is not run, the report says `skipped: specification task, diff changes no code`, and the gate is `PASS`. |
+| `harness` | On an implementation task: `./scripts/harness/run-all-checks.sh` prints `HARNESS_ALL_CHECKS_OK` after covering `HARNESS_CHECK_OK`, `HARNESS_SESSION_CHECK_OK`, `HARNESS_ROSTER_CHECK_OK`, `HARNESS_LOBBY_CHECK_OK`, `HARNESS_PHASE_CHECK_OK`, `HARNESS_ARENA_CHECK_OK`, `HARNESS_COMBAT_CHECK_OK`, `HARNESS_BOMB_CHECK_OK`, and `HARNESS_MATCH_CHECK_OK` once each. On a specification task: the harness suite and the individual harness checks are not run, the report says `skipped: specification task`, and the gate is `PASS`. |
 | `docs` | Wiki-ready docs match the change, the index links new pages, and the .NET 10 SDK prerequisite stays visible |
 | `scope` | The change stays inside the requested task and does not implement later match slices by accident |
 | `commits` | Every new commit is a Conventional Commit, and the commit-msg hook still rejects a non-conforming message |
 
 A failed gate is a critical finding.
+
+Skip analysis only when the task is a specification task and the diff changes no code file. Static analysis builds the code. If the spec diff changes no code, analysis of unchanged code is wasteful. If any code file changes, run analysis.
+
+On a specification task, still inspect docs, scope, and commits. Still read the diff and score the rubric.
 
 ## Diff rule
 
@@ -94,7 +121,7 @@ Score each criterion with an integer from 1 to 5. `correctness` is not a criteri
 ### `failing_test`
 
 - 5: A check added or changed in the diff would fail if the bug in this diff existed, and the report names that check and its output. A check that was already green on the base branch cannot earn this 5. A docs-only diff cannot score 5.
-- 4: The existing harness stays green, and the report cites the gap between that unchanged harness and the claimed contract. This is the highest score when the diff adds no check that would fail for the bug.
+- 4: The existing harness stays green, and the report cites the gap between that unchanged harness and the claimed contract. This is the highest score when the diff adds no check that would fail for the bug. On a specification task whose harness gate was skipped, this 4 is allowed when the report cites that skip and the gap between the unrun harness and the claimed contract.
 - 3: A check is green, and it does not exercise the claimed behavior of the diff.
 - 2: No check covers the claimed behavior of the diff.
 - 1: A required check fails, or the claim cannot be tested.
@@ -109,7 +136,7 @@ For every citation, the report must say `in_diff: yes` or `in_diff: no`. A 5 wit
 
 ## Critical findings
 
-Critical findings include: a failed gate, a secret in the diff, a change that implements the wrong slice, a docs claim that is false, client input that can take over another player's identity or session state, a missing citation on any score, or a 5 whose citation is outside the diff and is not an allowed docs-only 5.
+Critical findings include: a failed gate, a secret in the diff, a change that implements the wrong slice, a docs claim that is false, client input that can take over another player's identity or session state, a missing citation on any score, or a 5 whose citation is outside the diff and is not an allowed docs-only 5. Skipping analysis or the harness when the skip rule does not allow that skip is a failed gate.
 
 ## Steps
 
@@ -123,25 +150,28 @@ Critical findings include: a failed gate, a secret in the diff, a change that im
 
    That command must exit non-zero.
 
-3. Run static analysis:
+3. Read the task prompt and `git diff <base>...HEAD`, usually against `origin/master`. Classify the task as `implementation` or `specification`. List the files the diff changes.
+4. Run static analysis unless the skip rule allows skipping it:
 
    ```bash
    ./scripts/analysis/run-analysis.sh
    ```
 
-   A passing run prints `ANALYSIS_OK`.
+   A passing run prints `ANALYSIS_OK`. On a specification task whose diff changes no code file, do not run this command. Record `analysis` as `PASS` with `skipped: specification task, diff changes no code`. If any code file changes, run analysis and wait for `ANALYSIS_OK`.
 
-4. Run every harness check once before a pull request update. Do not also run the individual checks:
+5. Run every harness check once unless the task is a specification task. Do not also run the individual checks:
 
    ```bash
    ./scripts/harness/run-all-checks.sh
    ```
 
-5. Read `git diff <base>...HEAD`, usually against `origin/master`. List the files the diff changes. Score only that change. Unchanged files may be read for context, and they cannot be the evidence for a 5.
-6. Mark each gate `PASS` or `FAIL`. Score every code criterion from 1 to 5. Cite evidence for every score, and mark each citation `in_diff: yes` or `in_diff: no`. List each finding with severity `critical`, `far`, or `note`.
-7. Write the result to `logs/review/latest.md` using the report shape below.
-8. Print `REVIEW_PASS` only when the pass bar is met. Otherwise print `REVIEW_FAIL`.
-9. Return the full report. The agent that later opens or updates the pull request must paste that last report into the pull request description. The pasted block must include every score, the cited evidence, whether each citation is inside the diff, every critical finding or an explicit statement that there were none, and `REVIEW_PASS` or `REVIEW_FAIL`.
+   Wait for `HARNESS_ALL_CHECKS_OK` on an implementation task. On a specification task, do not run `./scripts/harness/run-all-checks.sh` and do not run the individual harness checks. Record `harness` as `PASS` with `skipped: specification task`.
+
+6. Score only that change. Unchanged files may be read for context, and they cannot be the evidence for a 5. Still inspect docs, scope, and commits on a specification task.
+7. Mark each gate `PASS` or `FAIL`. Score every code criterion from 1 to 5. Cite evidence for every score, and mark each citation `in_diff: yes` or `in_diff: no`. List each finding with severity `critical`, `far`, or `note`.
+8. Write the result to `logs/review/latest.md` using the report shape below.
+9. Print `REVIEW_PASS` only when the pass bar is met. Otherwise print `REVIEW_FAIL`.
+10. Return the full report. The agent that later opens or updates the pull request must paste that last report into the pull request description. The pasted block must include every score, the cited evidence, whether each citation is inside the diff, every critical finding or an explicit statement that there were none, and `REVIEW_PASS` or `REVIEW_FAIL`.
 
 ## Report shape
 
@@ -151,14 +181,15 @@ Critical findings include: a failed gate, a secret in the diff, a change that im
 reviewer: code-review agent
 base: origin/master
 head: <commit sha>
+task_kind: implementation or specification
 diff_files: <files changed against the base>
 
 ## Gates
 
 | Gate | Result |
 | --- | --- |
-| analysis | PASS or FAIL |
-| harness | PASS or FAIL |
+| analysis | PASS, FAIL, or PASS (skipped: specification task, diff changes no code) |
+| harness | PASS, FAIL, or PASS (skipped: specification task) |
 | docs | PASS or FAIL |
 | scope | PASS or FAIL |
 | commits | PASS or FAIL |
