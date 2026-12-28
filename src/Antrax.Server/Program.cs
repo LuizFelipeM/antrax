@@ -498,6 +498,56 @@ static async Task HandleClientAsync(TcpClient client, int playerId, GameSession 
                     Console.Out.Flush();
                     break;
 
+                case MessageTypes.Character:
+                case MessageTypes.Attack:
+                case MessageTypes.Skill:
+                case MessageTypes.Combat:
+                    if (!joined)
+                    {
+                        await SendJoinRequiredAsync(channel, message.Type, cancellationToken).ConfigureAwait(false);
+                        break;
+                    }
+
+                    if (TryRejectArenaMutation(message, allowMove: false, allowAim: message.Type == MessageTypes.Attack, out var combatReject))
+                    {
+                        await SendErrorAsync(channel, combatReject, cancellationToken).ConfigureAwait(false);
+                        break;
+                    }
+
+                    var accepted = message.Type switch
+                    {
+                        MessageTypes.Character => session.TryPickCharacter(playerId, message.Character, out combatReject),
+                        MessageTypes.Attack => session.TryAttack(playerId, message.AimX, message.AimY, out combatReject),
+                        MessageTypes.Skill => session.TrySkill(playerId, message.Slot, out combatReject),
+                        _ => true,
+                    };
+                    if (!accepted)
+                    {
+                        await SendErrorAsync(channel, combatReject, cancellationToken).ConfigureAwait(false);
+                        break;
+                    }
+
+                    var combat = session.ArenaSnapshot();
+                    await channel.SendAsync(
+                        new ProtocolMessage
+                        {
+                            Type = MessageTypes.Combat,
+                            Phase = combat.Phase,
+                            CanFight = combat.CanFight,
+                            Players = combat.Players,
+                            Projectiles = combat.Projectiles,
+                            RoundEndCause = combat.LastRoundEndCause,
+                            Side = combat.LastRoundWinner,
+                        },
+                        cancellationToken).ConfigureAwait(false);
+                    if (message.Type != MessageTypes.Combat)
+                    {
+                        Console.WriteLine($"COMBAT_INTENT playerId={playerId} type={message.Type} character={message.Character ?? "-"} slot={message.Slot ?? "-"}");
+                        Console.Out.Flush();
+                    }
+
+                    break;
+
                 default:
                     await SendErrorAsync(channel, $"unknown type '{message.Type}'", cancellationToken).ConfigureAwait(false);
                     break;
@@ -670,6 +720,31 @@ static bool TryRejectArenaMutation(ProtocolMessage message, bool allowMove, bool
         return true;
     }
 
+    if (message.Health is not null
+        || message.MaxHealth is not null
+        || message.Alive is not null
+        || message.Cooldown is not null
+        || message.AttackCount is not null
+        || message.Damage is not null
+        || message.Projectiles is not null
+        || message.RoundEndCause is not null)
+    {
+        error = "client cannot set combat state";
+        return true;
+    }
+
+    if (message.Character is not null && message.Type != MessageTypes.Character)
+    {
+        error = "client cannot pick a character on this message";
+        return true;
+    }
+
+    if (message.Slot is not null && message.Type != MessageTypes.Skill)
+    {
+        error = "client cannot send a skill slot on this message";
+        return true;
+    }
+
     if (message.Phase is not null
         || message.Timer is not null
         || message.ConquerScore is not null
@@ -697,6 +772,7 @@ static Task SendArenaStateAsync(LineChannel channel, GameSession session, Cancel
             Phase = arena.Phase,
             CanFight = arena.CanFight,
             Players = arena.Players,
+            Projectiles = arena.Projectiles,
         },
         cancellationToken);
 }

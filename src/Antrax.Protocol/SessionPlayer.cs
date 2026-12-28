@@ -33,4 +33,22 @@ public sealed class SessionPlayer
 
     [JsonPropertyName("onMap")]
     public bool? OnMap { get; set; }
+
+    [JsonPropertyName("character")]
+    public string? Character { get; set; }
+
+    [JsonPropertyName("health")]
+    public int? Health { get; set; }
+
+    [JsonPropertyName("maxHealth")]
+    public int? MaxHealth { get; set; }
+
+    [JsonPropertyName("alive")]
+    public bool? Alive { get; set; }
+
+    [JsonPropertyName("cooldown")]
+    public double? Cooldown { get; set; }
+
+    [JsonPropertyName("attackCount")]
+    public int? AttackCount { get; set; }
 }

@@ -78,4 +78,34 @@ public sealed class ProtocolMessage
 
     [JsonPropertyName("onMap")]
     public bool? OnMap { get; set; }
+
+    [JsonPropertyName("character")]
+    public string? Character { get; set; }
+
+    [JsonPropertyName("health")]
+    public int? Health { get; set; }
+
+    [JsonPropertyName("maxHealth")]
+    public int? MaxHealth { get; set; }
+
+    [JsonPropertyName("alive")]
+    public bool? Alive { get; set; }
+
+    [JsonPropertyName("cooldown")]
+    public double? Cooldown { get; set; }
+
+    [JsonPropertyName("attackCount")]
+    public int? AttackCount { get; set; }
+
+    [JsonPropertyName("damage")]
+    public int? Damage { get; set; }
+
+    [JsonPropertyName("slot")]
+    public string? Slot { get; set; }
+
+    [JsonPropertyName("projectiles")]
+    public List<ProjectileState>? Projectiles { get; set; }
+
+    [JsonPropertyName("roundEndCause")]
+    public string? RoundEndCause { get; set; }
 }

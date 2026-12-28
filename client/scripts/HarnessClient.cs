@@ -44,6 +44,11 @@ public partial class HarnessClient : Node
                 await HarnessArenaClient.RunAsync(this);
                 GD.Print("HARNESS_ARENA_OK");
             }
+            else if (string.Equals(mode, "combat", StringComparison.OrdinalIgnoreCase))
+            {
+                await HarnessCombatClient.RunAsync(this);
+                GD.Print("HARNESS_COMBAT_OK");
+            }
             else
             {
                 await RunRoundTripAsync();

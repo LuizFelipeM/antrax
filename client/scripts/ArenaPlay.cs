@@ -16,6 +16,11 @@ public partial class ArenaPlay : Node3D
     private Vector3 _character = Vector3.Zero;
     private bool _running;
     private Label? _status;
+    private CombatView? _combat;
+    private ProtocolMessage? _state;
+    private bool _attackQueued;
+    private string? _pickQueued;
+    private readonly Queue<string> _skillsQueued = new();
 
     public override void _Ready()
     {
@@ -33,6 +38,31 @@ public partial class ArenaPlay : Node3D
         var mouse = GetViewport().GetMousePosition();
         var viewport = GetViewport().GetVisibleRect().Size;
         ArenaCamera.SemiFixedLookAt(_camera, _character, mouse, viewport);
+    }
+
+    public override void _UnhandledInput(InputEvent @event)
+    {
+        if (@event.IsActionPressed("basic_attack"))
+        {
+            _attackQueued = true;
+        }
+
+        foreach (var slot in Characters.SkillSlots)
+        {
+            if (@event.IsActionPressed($"skill_{slot}"))
+            {
+                _skillsQueued.Enqueue(slot);
+            }
+        }
+
+        if (@event is InputEventKey { Pressed: true, Echo: false } key)
+        {
+            var index = (int)(key.PhysicalKeycode - Key.Key1);
+            if (index >= 0 && index < Characters.All.Count)
+            {
+                _pickQueued = Characters.All[index].Id;
+            }
+        }
     }
 
     public override void _ExitTree()
@@ -94,6 +124,7 @@ public partial class ArenaPlay : Node3D
                 await _channel.SendAsync(new ProtocolMessage { Type = MessageTypes.Arena }, timeout.Token);
                 var arena = await _channel.ReceiveAsync(timeout.Token);
                 ApplyArena(arena);
+                await SendCombatInputAsync(_channel, mouseWorld, timeout.Token);
                 await Task.Delay(20);
             }
         }
@@ -101,6 +132,40 @@ public partial class ArenaPlay : Node3D
         {
             SetStatus(ex.Message);
         }
+    }
+
+    private async Task SendCombatInputAsync(LineChannel channel, Vector3 aim, CancellationToken cancellationToken)
+    {
+        var self = _state?.Players?.FirstOrDefault(player => player.PlayerId == _playerId);
+        if (_pickQueued is { } pick)
+        {
+            _pickQueued = null;
+            if (_state?.Phase == MatchPhases.MatchStart && self is { Character: null })
+            {
+                await SendCombatAsync(channel, new ProtocolMessage { Type = MessageTypes.Character, Character = pick }, cancellationToken);
+            }
+        }
+
+        var wantsAttack = _attackQueued || Input.IsActionPressed("basic_attack");
+        _attackQueued = false;
+        if (wantsAttack && _state?.Phase == MatchPhases.RoundLive && self is { Alive: true, Cooldown: <= 0 })
+        {
+            await SendCombatAsync(
+                channel,
+                new ProtocolMessage { Type = MessageTypes.Attack, AimX = aim.X, AimY = aim.Z },
+                cancellationToken);
+        }
+
+        while (_skillsQueued.TryDequeue(out var slot))
+        {
+            await SendCombatAsync(channel, new ProtocolMessage { Type = MessageTypes.Skill, Slot = slot }, cancellationToken);
+        }
+    }
+
+    private async Task SendCombatAsync(LineChannel channel, ProtocolMessage message, CancellationToken cancellationToken)
+    {
+        await channel.SendAsync(message, cancellationToken);
+        ApplyArena(await channel.ReceiveAsync(cancellationToken));
     }
 
     private void ApplyArena(ProtocolMessage message)
@@ -114,6 +179,10 @@ public partial class ArenaPlay : Node3D
         {
             return;
         }
+
+        _state = message;
+        _combat?.Apply(message, _playerId);
+        SetStatus(CombatView.StatusFor(message, _playerId));
 
         var seen = new HashSet<int>();
         foreach (var player in message.Players)
@@ -136,7 +205,15 @@ public partial class ArenaPlay : Node3D
                 _bodies[player.PlayerId] = mesh;
             }
 
-            mesh.Position = ArenaCamera.WorldFromMap(player.X.Value, player.Y.Value, ArenaCamera.BodyHeight / 2);
+            var dead = CombatView.IsDead(message, player);
+            mesh.Scale = dead ? new Vector3(1.4f, 0.08f, 1.4f) : Vector3.One;
+            mesh.Position = ArenaCamera.WorldFromMap(player.X.Value, player.Y.Value, ArenaCamera.BodyHeight / 2 * mesh.Scale.Y);
+            if (mesh.MaterialOverride is StandardMaterial3D material)
+            {
+                material.AlbedoColor = dead
+                    ? new Color(0.45f, 0.45f, 0.45f)
+                    : player.PlayerId == _playerId ? new Color(0.25f, 0.55f, 0.9f) : new Color(0.85f, 0.35f, 0.28f);
+            }
             if (player.PlayerId == _playerId)
             {
                 _character = ArenaCamera.WorldFromMap(player.X.Value, player.Y.Value);
@@ -194,6 +271,9 @@ public partial class ArenaPlay : Node3D
         var layer = new CanvasLayer();
         layer.AddChild(_status);
         AddChild(layer);
+
+        _combat = new CombatView();
+        AddChild(_combat);
     }
 
     private static MeshInstance3D CreateBody(bool self)

@@ -19,5 +19,9 @@ public static class MessageTypes
     public const string Move = "move";
     public const string Aim = "aim";
     public const string Arena = "arena";
+    public const string Character = "character";
+    public const string Attack = "attack";
+    public const string Skill = "skill";
+    public const string Combat = "combat";
     public const string Error = "error";
 }

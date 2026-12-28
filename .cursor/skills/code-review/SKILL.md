@@ -30,7 +30,7 @@ These are pass or fail. They are not quality scores, and they are not scored fro
 | Gate | Pass means |
 | --- | --- |
 | `analysis` | `./scripts/analysis/run-analysis.sh` prints `ANALYSIS_OK` |
-| `harness` | `./scripts/harness/run-all-checks.sh` prints `HARNESS_ALL_CHECKS_OK` after covering `HARNESS_CHECK_OK`, `HARNESS_SESSION_CHECK_OK`, `HARNESS_ROSTER_CHECK_OK`, `HARNESS_LOBBY_CHECK_OK`, `HARNESS_PHASE_CHECK_OK`, and `HARNESS_ARENA_CHECK_OK` once each |
+| `harness` | `./scripts/harness/run-all-checks.sh` prints `HARNESS_ALL_CHECKS_OK` after covering `HARNESS_CHECK_OK`, `HARNESS_SESSION_CHECK_OK`, `HARNESS_ROSTER_CHECK_OK`, `HARNESS_LOBBY_CHECK_OK`, `HARNESS_PHASE_CHECK_OK`, `HARNESS_ARENA_CHECK_OK`, and `HARNESS_COMBAT_CHECK_OK` once each |
 | `docs` | Wiki-ready docs match the change, the index links new pages, and the .NET 10 SDK prerequisite stays visible |
 | `scope` | The change stays inside the requested task and does not implement later match slices by accident |
 | `commits` | Every new commit is a Conventional Commit, and the commit-msg hook still rejects a non-conforming message |
