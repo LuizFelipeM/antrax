@@ -23,8 +23,9 @@ fail() {
   exit 1
 }
 
-if [[ ! "$clock_scale" =~ ^[1-9][0-9]?$ ]] || (( clock_scale > 60 )); then
-  fail "Invalid ANTRAX_HARNESS_MATCH_SCALE: $clock_scale"
+# Above 8, the real-time walk and fight can outlast the live round.
+if [[ ! "$clock_scale" =~ ^[1-8]$ ]]; then
+  fail "Invalid ANTRAX_HARNESS_MATCH_SCALE: $clock_scale (expected 1 to 8)"
 fi
 
 echo "Running existing bomb check" | tee -a "$log"
@@ -117,7 +118,8 @@ match_started=$SECONDS
 run_match 1v1 2
 run_match 3v3 6 \
   CLIENT_MATCH_HANDOFF \
-  CLIENT_MATCH_PARTIAL \
+  "CLIENT_MATCH_PARTIAL match=3v3 alive=2" \
+  "CLIENT_MATCH_PARTIAL match=3v3 alive=1" \
   CLIENT_MATCH_DROP
 
 {

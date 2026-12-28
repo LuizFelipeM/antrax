@@ -10,6 +10,7 @@ namespace Antrax.Client;
 /// </summary>
 internal sealed class HarnessMatchClient : IDisposable
 {
+    private const int MaxScale = 8;
     private const double ArrivalMeters = 0.2;
     private const double CoverClearanceMeters = 0.8;
     private static readonly TimeSpan KeepAlive = TimeSpan.FromSeconds(10);
@@ -43,7 +44,7 @@ internal sealed class HarnessMatchClient : IDisposable
         _label = size == 2 ? "1v1" : "3v3";
         _host = System.Environment.GetEnvironmentVariable("ANTRAX_HOST") ?? ProtocolDefaults.Host;
         _port = ReadInt("ANTRAX_PORT", ProtocolDefaults.Port, 1, 65535);
-        _scale = ReadInt("ANTRAX_HARNESS_MATCH_SCALE", 1, 1, 60);
+        _scale = ReadInt("ANTRAX_HARNESS_MATCH_SCALE", 1, 1, MaxScale);
     }
 
     private Peer Observer => _peers[0];
@@ -53,7 +54,7 @@ internal sealed class HarnessMatchClient : IDisposable
     public static async Task RunAsync(int size)
     {
         Require(size is 2 or ProtocolDefaults.FullRosterSize, $"Unsupported match size {size}");
-        var scale = ReadInt("ANTRAX_HARNESS_MATCH_SCALE", 1, 1, 60);
+        var scale = ReadInt("ANTRAX_HARNESS_MATCH_SCALE", 1, 1, MaxScale);
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(150 + (300.0 / scale)));
         using var harness = new HarnessMatchClient(size, timeout.Token);
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(timeout.Token);
@@ -313,25 +314,42 @@ internal sealed class HarnessMatchClient : IDisposable
             return;
         }
 
-        var released = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var first = FightAsync(lanes[0].Attacker, lanes[0].Target);
-        var others = lanes.Skip(1).Select(lane => FightAsync(lane.Attacker, lane.Target, released.Task)).ToArray();
+        var gates = lanes.Skip(1).Select(_ => new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously)).ToArray();
+        var fights = lanes.Select((lane, i) => FightAsync(lane.Attacker, lane.Target, i == 0 ? null : gates[i - 1].Task)).ToArray();
         try
         {
-            await first;
-            var victim = lanes[0].Target;
-            var state = await CombatAsync(Observer);
-            Require(state.Phase == MatchPhases.RoundLive, $"The round ended after one death with {state.RoundEndCause}");
-            Require(Of(state, victim).Alive == false && Of(state, victim).Health == 0, "The first target was not dead");
-            Require(_teamTwo.Count(peer => Of(state, peer).Alive == true) == _teamTwo.Length - 1, "More than one player died before the partial check");
-            await ExpectErrorAsync(victim, new ProtocolMessage { Type = MessageTypes.Move, W = true }, "cannot move while dead");
-            await ExpectErrorAsync(victim, new ProtocolMessage { Type = MessageTypes.Attack, AimX = 0, AimY = 0 }, "cannot fight while dead");
-            GD.Print($"CLIENT_MATCH_PARTIAL match={_label} alive={_teamTwo.Length - 1}");
+            for (var i = 0; i < lanes.Length - 1; i++)
+            {
+                await fights[i];
+                var victim = lanes[i].Target;
+                var state = await CombatAsync(Observer);
+                Require(state.Phase == MatchPhases.RoundLive, $"The round ended after {i + 1} deaths with {state.RoundEndCause}");
+                Require(Of(state, victim).Alive == false && Of(state, victim).Health == 0, $"Player {victim.Id} was not dead");
+                var alive = _teamTwo.Count(peer => Of(state, peer).Alive == true);
+                Require(alive == _teamTwo.Length - 1 - i, $"{alive} enemies were alive after {i + 1} deaths");
+                await ExpectErrorAsync(victim, new ProtocolMessage { Type = MessageTypes.Move, W = true }, "cannot move while dead");
+                await ExpectErrorAsync(victim, new ProtocolMessage { Type = MessageTypes.Attack, AimX = 0, AimY = 0 }, "cannot fight while dead");
+                GD.Print($"CLIENT_MATCH_PARTIAL match={_label} alive={alive}");
+                gates[i].TrySetResult();
+            }
+
+            await fights[^1];
         }
         finally
         {
-            released.TrySetResult();
-            await Task.WhenAll(others);
+            foreach (var gate in gates)
+            {
+                gate.TrySetResult();
+            }
+
+            try
+            {
+                await Task.WhenAll(fights);
+            }
+            catch (Exception ex) when (ex is OperationCanceledException or InvalidOperationException or IOException)
+            {
+                // The failure that left the loop above is the one to report.
+            }
         }
     }
 
