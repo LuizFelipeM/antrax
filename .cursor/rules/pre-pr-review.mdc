@@ -7,7 +7,7 @@ Before opening a pull request, or before pushing commits that update an existing
 
 1. Delegate the review to the `code-review` agent. The author of the change must not score the change.
 2. Read the gate results, the rubric scores, the cited evidence, whether each citation is inside the diff against the base branch, and the findings.
-3. Proceed only when every gate is `PASS`, there are no critical findings, every code criterion scores at least 4 out of 5, every score has the required citation, and every score of 5 cites only evidence inside the diff, or uses the written docs-only meaning of 5 for that criterion.
+3. Proceed only when every gate is `PASS`, there are no critical findings, every code criterion scores at least 4 out of 5, every score has the required citation, and every score of 5 cites only evidence inside the diff, or uses the written docs-only meaning of 5 for that criterion. A skipped analysis gate or harness gate counts as `PASS` only when `.cursor/skills/code-review/SKILL.md` allows that skip: a specification task skips the harness suite and the individual harness checks, and skips analysis only when the diff changes no code file.
 4. If any finding is critical, or any criterion scores 1 or 2, treat that as far from good enough. Fix it, then run the review loop again.
 5. If any criterion scores 3, any gate fails, any citation is missing, or any 5 cites unchanged code or a check that was already green on the base branch, the bar is still unmet. Fix it and rerun. A missing citation, or a 5 outside the diff, caps that score at 4 and fails the pass bar.
 6. Repeat until the `code-review` agent prints `REVIEW_PASS`.
@@ -23,3 +23,4 @@ When opening a pull request, or when updating an existing pull request descripti
 Do not open or update the pull request while the latest review is `REVIEW_FAIL`.
 Do not open or update the pull request with a description that omits the last review run results.
 Do not treat an author self-review as the last review run.
+CI still runs analysis and every harness check. The skip rule is for the local code-review gates only.
