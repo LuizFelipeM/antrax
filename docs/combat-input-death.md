@@ -115,7 +115,7 @@ The server refuses these requests with `error`:
 
 ## Client feedback
 
-The arena client draws a health bar and character name above each player, colored by side. It shows the local cooldown bar, projectiles, and a brief arc for Brakk's swing. A dead player is a flat gray marker, and that player sees "Dead until next round".
+The arena client draws a health bar and character name above each player, colored by side. It shows the local cooldown bar, projectiles, and a brief arc for Brakk's swing. A dead player is a flat gray marker, and that player sees "Dead until next round". [Match HUD](match-hud.md) specifies the later team colors, names, and waiting view.
 
 ## Harness
 
@@ -130,6 +130,7 @@ The arena client draws a health bar and character name above each player, colore
 
 ## Related pages
 
+- [Match HUD](match-hud.md)
 - [Round objective](round-objective.md)
 - [Isometric arena](isometric-arena.md)
 - [Match and round phases](match-and-round-phases.md)

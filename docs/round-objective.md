@@ -140,7 +140,7 @@ The server refuses these requests with `error`:
 
 ## Client feedback
 
-The arena client draws flat site discs labeled A and B, a bomb marker, a progress bar for a plant or defuse, and a status line with the secure countdown. It polls `bomb` alongside `arena`.
+The arena client draws flat site discs labeled A and B, a bomb marker, a progress bar for a plant or defuse, and a status line with the secure countdown. It polls `bomb` alongside `arena`. [Match HUD](match-hud.md) specifies the later bomb status and refused-action feedback.
 
 ## Harness
 
@@ -154,6 +154,7 @@ The arena client draws flat site discs labeled A and B, a bomb marker, a progres
 
 ## Related pages
 
+- [Match HUD](match-hud.md)
 - [Match and round phases](match-and-round-phases.md)
 - [Isometric arena](isometric-arena.md)
 - [Combat, input, and death](combat-input-death.md)
