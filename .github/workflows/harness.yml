@@ -46,30 +46,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Run headless harness check
+      - name: Run every harness check once
         run: |
           chmod +x scripts/harness/*.sh scripts/install-git-hooks.sh scripts/docs/*.sh
-          ./scripts/harness/run-check.sh
-      - name: Run two-player session check
-        run: |
-          chmod +x scripts/harness/*.sh scripts/install-git-hooks.sh scripts/docs/*.sh
-          ./scripts/harness/run-session-check.sh
-      - name: Run six-client roster check
-        run: |
-          chmod +x scripts/harness/*.sh scripts/install-git-hooks.sh scripts/docs/*.sh
-          ./scripts/harness/run-roster-check.sh
-      - name: Run lobby check
-        run: |
-          chmod +x scripts/harness/*.sh scripts/install-git-hooks.sh scripts/docs/*.sh
-          ./scripts/harness/run-lobby-check.sh
-      - name: Run phase check
-        run: |
-          chmod +x scripts/harness/*.sh scripts/install-git-hooks.sh scripts/docs/*.sh
-          ./scripts/harness/run-phase-check.sh
-      - name: Run arena check
-        run: |
-          chmod +x scripts/harness/*.sh scripts/install-git-hooks.sh scripts/docs/*.sh
-          ./scripts/harness/run-arena-check.sh
+          ./scripts/harness/run-all-checks.sh
       - name: Upload harness logs
         if: always()
         uses: actions/upload-artifact@v4
