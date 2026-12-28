@@ -5,11 +5,13 @@ namespace Antrax.Client;
 
 /// <summary>
 /// Classic isometric camera: 45 degrees yaw, 30 degrees down, height 18 meters.
-/// Semi-fixed follow moves toward the mouse until the character stays visible on one edge.
+/// Semi-fixed follow offsets the view from the cursor's screen position in the
+/// character-centered view, up to where the whole character body stays on one edge.
 /// </summary>
 public static class ArenaCamera
 {
-    public const string PlaceholderRejected = "placeholder";
+    public const float BodyRadius = 0.35f;
+    public const float BodyHeight = 1.2f;
 
     public static Vector3 WorldFromMap(double x, double y, double height = 0)
     {
@@ -28,33 +30,57 @@ public static class ArenaCamera
         camera.LookAt(lookAt, Vector3.Up);
     }
 
+    /// <summary>
+    /// Places the camera for one frame. The offset depends only on the cursor's
+    /// screen position, so the previous camera pose never feeds back into it.
+    /// </summary>
     public static Vector3 SemiFixedLookAt(
         Camera3D camera,
         Vector3 character,
-        Vector3 mouseWorld,
+        Vector2 cursor,
         Vector2 viewportSize)
     {
         ApplyIsometricPose(camera, character);
-        if (!IsCharacterVisible(camera, character, viewportSize))
+        if (viewportSize.X < 1 || viewportSize.Y < 1 || !IsCharacterVisible(camera, character, viewportSize))
         {
             return character;
         }
 
-        var toMouse = mouseWorld - character;
-        toMouse.Y = 0;
-        if (toMouse.LengthSquared() < 0.0001f)
+        var center = viewportSize * 0.5f;
+        var fromCenter = cursor - center;
+        var reach = Mathf.Max(Mathf.Abs(fromCenter.X) / center.X, Mathf.Abs(fromCenter.Y) / center.Y);
+        if (reach <= 0f)
         {
             return character;
         }
 
-        var direction = toMouse.Normalized();
+        var fraction = Mathf.Min(reach, 1f);
+        var onScreen = center + (fromCenter / Mathf.Max(1f, reach));
+        var toCursor = GroundPoint(camera, onScreen, character) - character;
+        toCursor.Y = 0;
+        if (toCursor.LengthSquared() < 0.0001f)
+        {
+            return character;
+        }
+
+        var direction = toCursor.Normalized();
+        var limit = MaxOffset(camera, character, direction, viewportSize);
+        var lookAt = character + (direction * (limit * fraction));
+        ApplyIsometricPose(camera, lookAt);
+        return lookAt;
+    }
+
+    /// <summary>
+    /// Largest offset along a ground direction that keeps the whole body on screen.
+    /// </summary>
+    public static float MaxOffset(Camera3D camera, Vector3 character, Vector3 direction, Vector2 viewportSize)
+    {
         var low = 0f;
-        var high = toMouse.Length();
-        for (var step = 0; step < 18; step++)
+        var high = camera.Size * 4f * Mathf.Max(1f, viewportSize.X / viewportSize.Y);
+        for (var step = 0; step < 24; step++)
         {
             var mid = (low + high) * 0.5f;
-            var candidate = character + (direction * mid);
-            ApplyIsometricPose(camera, candidate);
+            ApplyIsometricPose(camera, character + (direction * mid));
             if (IsCharacterVisible(camera, character, viewportSize))
             {
                 low = mid;
@@ -65,9 +91,42 @@ public static class ArenaCamera
             }
         }
 
-        var lookAt = character + (direction * low);
-        ApplyIsometricPose(camera, lookAt);
-        return lookAt;
+        ApplyIsometricPose(camera, character + (direction * low));
+        return low;
+    }
+
+    /// <summary>
+    /// Ground point under a screen position through the camera's current pose.
+    /// </summary>
+    public static Vector3 GroundPoint(Camera3D camera, Vector2 screen, Vector3 fallback)
+    {
+        var from = camera.ProjectRayOrigin(screen);
+        var direction = camera.ProjectRayNormal(screen);
+        if (Mathf.Abs(direction.Y) < 0.0001f)
+        {
+            return fallback;
+        }
+
+        var t = -from.Y / direction.Y;
+        return from + (direction * t);
+    }
+
+    public static Rect2 BodyScreenRect(Camera3D camera, Vector3 character)
+    {
+        var min = new Vector2(float.MaxValue, float.MaxValue);
+        var max = new Vector2(float.MinValue, float.MinValue);
+        for (var corner = 0; corner < 8; corner++)
+        {
+            var point = character + new Vector3(
+                (corner & 1) == 0 ? -BodyRadius : BodyRadius,
+                (corner & 2) == 0 ? 0f : BodyHeight,
+                (corner & 4) == 0 ? -BodyRadius : BodyRadius);
+            var screen = camera.UnprojectPosition(point);
+            min = min.Min(screen);
+            max = max.Max(screen);
+        }
+
+        return new Rect2(min, max - min);
     }
 
     public static bool IsCharacterVisible(Camera3D camera, Vector3 character, Vector2 viewportSize)
@@ -77,20 +136,20 @@ public static class ArenaCamera
             return false;
         }
 
-        var screen = camera.UnprojectPosition(character);
-        return screen.X >= 0
-            && screen.Y >= 0
-            && screen.X <= viewportSize.X
-            && screen.Y <= viewportSize.Y;
+        var body = BodyScreenRect(camera, character);
+        return body.Position.X >= 0
+            && body.Position.Y >= 0
+            && body.End.X <= viewportSize.X
+            && body.End.Y <= viewportSize.Y;
     }
 
     public static bool CharacterOnEdge(Camera3D camera, Vector3 character, Vector2 viewportSize)
     {
-        var screen = camera.UnprojectPosition(character);
+        var body = BodyScreenRect(camera, character);
         const float edge = 2f;
-        return screen.X <= edge
-            || screen.Y <= edge
-            || screen.X >= viewportSize.X - edge
-            || screen.Y >= viewportSize.Y - edge;
+        return body.Position.X <= edge
+            || body.Position.Y <= edge
+            || body.End.X >= viewportSize.X - edge
+            || body.End.Y >= viewportSize.Y - edge;
     }
 }

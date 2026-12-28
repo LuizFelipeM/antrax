@@ -31,9 +31,8 @@ public partial class ArenaPlay : Node3D
         }
 
         var mouse = GetViewport().GetMousePosition();
-        var mouseWorld = ProjectMouseToGround(mouse);
         var viewport = GetViewport().GetVisibleRect().Size;
-        ArenaCamera.SemiFixedLookAt(_camera, _character, mouseWorld, viewport);
+        ArenaCamera.SemiFixedLookAt(_camera, _character, mouse, viewport);
     }
 
     public override void _ExitTree()
@@ -137,7 +136,7 @@ public partial class ArenaPlay : Node3D
                 _bodies[player.PlayerId] = mesh;
             }
 
-            mesh.Position = ArenaCamera.WorldFromMap(player.X.Value, player.Y.Value, 0.6);
+            mesh.Position = ArenaCamera.WorldFromMap(player.X.Value, player.Y.Value, ArenaCamera.BodyHeight / 2);
             if (player.PlayerId == _playerId)
             {
                 _character = ArenaCamera.WorldFromMap(player.X.Value, player.Y.Value);
@@ -201,7 +200,7 @@ public partial class ArenaPlay : Node3D
     {
         var mesh = new MeshInstance3D
         {
-            Mesh = new CapsuleMesh { Radius = 0.35f, Height = 1.2f },
+            Mesh = new CapsuleMesh { Radius = ArenaCamera.BodyRadius, Height = ArenaCamera.BodyHeight },
         };
         var material = new StandardMaterial3D
         {
@@ -230,15 +229,7 @@ public partial class ArenaPlay : Node3D
             return _character;
         }
 
-        var from = _camera.ProjectRayOrigin(mouse);
-        var direction = _camera.ProjectRayNormal(mouse);
-        if (Mathf.Abs(direction.Y) < 0.0001f)
-        {
-            return _character;
-        }
-
-        var t = -from.Y / direction.Y;
-        return from + (direction * t);
+        return ArenaCamera.GroundPoint(_camera, mouse, _character);
     }
 
     private void SetStatus(string text)

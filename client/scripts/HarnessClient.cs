@@ -15,7 +15,7 @@ public partial class HarnessClient : Node
             var mode = System.Environment.GetEnvironmentVariable("ANTRAX_HARNESS_MODE");
             if (string.IsNullOrWhiteSpace(mode) && DisplayServer.GetName() != "headless")
             {
-                GetTree().ChangeSceneToFile("res://scenes/arena.tscn");
+                GetTree().CallDeferred(SceneTree.MethodName.ChangeSceneToFile, "res://scenes/arena.tscn");
                 return;
             }
 

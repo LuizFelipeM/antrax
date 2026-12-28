@@ -5,6 +5,9 @@ namespace Antrax.Client;
 
 internal static class HarnessArenaClient
 {
+    // The server caps one movement tick at 0.25 seconds.
+    private const double MaxStopGap = ArenaMap.TemporaryMoveSpeedMetersPerSecond * 0.25;
+
     public static async Task RunAsync(Node host)
     {
         var role = ReadRequiredEnv("ANTRAX_HARNESS_ROLE");
@@ -12,7 +15,7 @@ internal static class HarnessArenaClient
         {
             case "play-a":
             case "play-b":
-                await RunPlayAsync(role);
+                await RunPlayAsync(host, role);
                 break;
             case "camera":
                 await RunCameraAsync(host);
@@ -37,8 +40,9 @@ internal static class HarnessArenaClient
         }
     }
 
-    private static async Task RunPlayAsync(string role)
+    private static async Task RunPlayAsync(Node host, string role)
     {
+        var view = await CaptureViewAsync(host);
         var rendezvous = ReadRequiredEnv("ANTRAX_RENDEZVOUS_DIR");
         Directory.CreateDirectory(rendezvous);
         var hostName = ReadHost();
@@ -106,17 +110,11 @@ internal static class HarnessArenaClient
         GD.Print($"CLIENT_MATCH_START_MOVE phase={start.Phase} canFight={start.CanFight}");
 
         var before = Self(spawned, playerId);
-        await SendMoveAsync(channel, w: false, a: false, s: false, d: true, timeout.Token);
-        await Task.Delay(500, timeout.Token);
-        await SendMoveAsync(channel, w: false, a: false, s: false, d: false, timeout.Token);
-        var moved = await RequestArenaAsync(channel, timeout.Token);
-        var after = Self(moved, playerId);
-        if (after.X is null || before.X is null || after.X <= before.X)
-        {
-            throw new InvalidOperationException($"WASD move did not change server x from {before.X} to {after.X}");
-        }
-
-        GD.Print($"CLIENT_WASD playerId={playerId} fromX={before.X} toX={after.X}");
+        var afterW = await AssertScreenMoveAsync(channel, playerId, view, "W", (true, false, false, false), new Vector2(0, -1), timeout.Token);
+        await AssertScreenMoveAsync(channel, playerId, view, "D", (false, false, false, true), new Vector2(1, 0), timeout.Token);
+        await AssertScreenMoveAsync(channel, playerId, view, "S", (false, false, true, false), new Vector2(0, 1), timeout.Token);
+        var after = await AssertScreenMoveAsync(channel, playerId, view, "A", (false, true, false, false), new Vector2(-1, 0), timeout.Token);
+        GD.Print($"CLIENT_WASD playerId={playerId} fromX={before.X} fromY={before.Y} wX={afterW.X} wY={afterW.Y} toX={after.X} toY={after.Y}");
 
         await channel.SendAsync(new ProtocolMessage { Type = MessageTypes.Aim, AimX = 1.5, AimY = -2.5 }, timeout.Token);
         var aimed = await channel.ReceiveAsync(timeout.Token);
@@ -135,6 +133,7 @@ internal static class HarnessArenaClient
 
         if (role == "play-a")
         {
+            await AssertCoverBlocksAsync(channel, playerId, timeout.Token);
             await HoldMoveUntilBlockedAsync(channel, playerId, timeout.Token);
         }
 
@@ -148,9 +147,7 @@ internal static class HarnessArenaClient
     {
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
         timeout.Token.ThrowIfCancellationRequested();
-        var camera = new Camera3D { Current = true, Size = 18 };
-        host.AddChild(camera);
-        await host.ToSignal(host.GetTree(), SceneTree.SignalName.ProcessFrame);
+        var (screen, camera) = await CreateScreenAsync(host);
 
         var character = ArenaCamera.WorldFromMap(0, 0);
         ArenaCamera.ApplyIsometricPose(camera, character);
@@ -176,40 +173,104 @@ internal static class HarnessArenaClient
 
         GD.Print($"CLIENT_ISOMETRIC_CAMERA yaw={ArenaMap.CameraYawDegrees} pitchDown={ArenaMap.CameraPitchDownDegrees} height={ArenaMap.CameraHeightMeters}");
 
-        var viewport = host.GetViewport().GetVisibleRect().Size;
-        if (viewport.X < 1 || viewport.Y < 1)
+        var viewport = screen.GetVisibleRect().Size;
+
+        var center = viewport * 0.5f;
+        var centered = ArenaCamera.SemiFixedLookAt(camera, character, center, viewport);
+        if (centered.DistanceTo(character) > 0.001f)
         {
-            viewport = new Vector2(640, 360);
+            throw new InvalidOperationException("A centered cursor moved the camera");
         }
 
-        var mouse = ArenaCamera.WorldFromMap(80, 80);
-        var lookAt = ArenaCamera.SemiFixedLookAt(camera, character, mouse, viewport);
-        if (!ArenaCamera.IsCharacterVisible(camera, character, viewport))
+        Vector2[] edges =
+        [
+            new(viewport.X, center.Y),
+            new(0, center.Y),
+            new(center.X, 0),
+            new(center.X, viewport.Y),
+            new(viewport.X, viewport.Y),
+            new(0, 0),
+            new(viewport.X * 2, center.Y),
+        ];
+        var lookAt = character;
+        foreach (var edge in edges)
         {
-            throw new InvalidOperationException("Semi-fixed camera lost the character");
-        }
-
-        var moved = lookAt.DistanceTo(character);
-        if (moved <= 0.01f)
-        {
-            throw new InvalidOperationException("Semi-fixed camera did not move toward the mouse");
-        }
-
-        var mouseDistance = character.DistanceTo(mouse);
-        if (moved + 0.05f < mouseDistance)
-        {
-            var farther = character + ((mouse - character).Normalized() * (moved + 1.5f));
-            ArenaCamera.ApplyIsometricPose(camera, farther);
-            if (ArenaCamera.IsCharacterVisible(camera, character, viewport) && !ArenaCamera.CharacterOnEdge(camera, character, viewport))
+            lookAt = ArenaCamera.SemiFixedLookAt(camera, character, edge, viewport);
+            var moved = lookAt.DistanceTo(character);
+            if (moved <= 0.01f)
             {
-                throw new InvalidOperationException("Semi-fixed camera moved past the edge-visibility limit");
+                throw new InvalidOperationException($"Semi-fixed camera did not move toward cursor {edge}");
+            }
+
+            if (!ArenaCamera.IsCharacterVisible(camera, character, viewport)
+                || !ArenaCamera.CharacterOnEdge(camera, character, viewport))
+            {
+                throw new InvalidOperationException($"Character body was not on one edge for cursor {edge}");
+            }
+
+            var foot = camera.UnprojectPosition(character);
+            var head = camera.UnprojectPosition(character + new Vector3(0, ArenaCamera.BodyHeight, 0));
+            foreach (var point in new[] { foot, head })
+            {
+                if (point.X < 0 || point.Y < 0 || point.X > viewport.X || point.Y > viewport.Y)
+                {
+                    throw new InvalidOperationException($"Character body point {point} left the screen for cursor {edge}");
+                }
+            }
+
+            var towardCursor = (edge - center).Normalized();
+            var bodyShift = (foot - center).Normalized();
+            if (towardCursor.Dot(bodyShift) > -0.9f)
+            {
+                throw new InvalidOperationException($"Camera did not move toward cursor {edge}");
+            }
+
+            ArenaCamera.ApplyIsometricPose(camera, character + ((lookAt - character).Normalized() * (moved + 0.5f)));
+            if (ArenaCamera.IsCharacterVisible(camera, character, viewport))
+            {
+                throw new InvalidOperationException($"Semi-fixed camera stopped short of the edge for cursor {edge}");
             }
         }
 
-        ArenaCamera.SemiFixedLookAt(camera, character, mouse, viewport);
+        var cursor = center + new Vector2(viewport.X * 0.1f, viewport.Y * 0.05f);
+        var settled = ArenaCamera.SemiFixedLookAt(camera, character, cursor, viewport);
+        var settledPose = camera.GlobalPosition;
+        for (var frame = 0; frame < 240; frame++)
+        {
+            var next = ArenaCamera.SemiFixedLookAt(camera, character, cursor, viewport);
+            if (next.DistanceTo(settled) > 0.001f || camera.GlobalPosition.DistanceTo(settledPose) > 0.001f)
+            {
+                throw new InvalidOperationException($"Camera drifted on frame {frame} with a still cursor");
+            }
+
+            if (frame % 60 == 0)
+            {
+                await host.ToSignal(host.GetTree(), SceneTree.SignalName.ProcessFrame);
+            }
+        }
+
+        var settledOffset = settled.DistanceTo(character);
+        if (settledOffset <= 0.01f || ArenaCamera.CharacterOnEdge(camera, character, viewport))
+        {
+            throw new InvalidOperationException($"Slightly off-center cursor settled at offset {settledOffset}");
+        }
+
+        var aim = ArenaCamera.GroundPoint(camera, cursor, character);
+        if (camera.UnprojectPosition(aim).DistanceTo(cursor) > 0.5f)
+        {
+            throw new InvalidOperationException("Aim point was not the ground under the cursor");
+        }
+
+        var limit = ArenaCamera.MaxOffset(camera, character, (settled - character).Normalized(), viewport);
+        if (settledOffset > limit * 0.5f)
+        {
+            throw new InvalidOperationException($"Slightly off-center cursor offset {settledOffset} was near the limit {limit}");
+        }
+
+        GD.Print($"CLIENT_CAMERA_STABLE frames=240 offset={settledOffset} limit={limit}");
         GD.Print($"CLIENT_SEMI_FIXED_CAMERA follow=character mouse=toward limit=edge lookAtX={lookAt.X} lookAtZ={lookAt.Z}");
         GD.Print("CLIENT_NO_PLACEHOLDER_CAMERA");
-        camera.QueueFree();
+        screen.QueueFree();
     }
 
     private static async Task RunLateHoldAsync(string role)
@@ -372,45 +433,202 @@ internal static class HarnessArenaClient
         GD.Print($"CLIENT_SHORT_HANDED count={arena.Players.Count} phase={phase.Phase} side={remainingSide}");
     }
 
+    private static async Task<(Vector2 PerX, Vector2 PerY)> CaptureViewAsync(Node host)
+    {
+        var (screen, camera) = await CreateScreenAsync(host);
+        ArenaCamera.ApplyIsometricPose(camera, Vector3.Zero);
+        var origin = camera.UnprojectPosition(ArenaCamera.WorldFromMap(0, 0));
+        var perX = camera.UnprojectPosition(ArenaCamera.WorldFromMap(1, 0)) - origin;
+        var perY = camera.UnprojectPosition(ArenaCamera.WorldFromMap(0, 1)) - origin;
+        screen.QueueFree();
+        return (perX, perY);
+    }
+
+    private static async Task<(SubViewport Screen, Camera3D Camera)> CreateScreenAsync(Node host)
+    {
+        var screen = new SubViewport { Size = new Vector2I(640, 360), OwnWorld3D = true };
+        host.AddChild(screen);
+        var camera = new Camera3D { Current = true, Size = 18 };
+        screen.AddChild(camera);
+        await host.ToSignal(host.GetTree(), SceneTree.SignalName.ProcessFrame);
+        return (screen, camera);
+    }
+
+    private static async Task<SessionPlayer> AssertScreenMoveAsync(
+        LineChannel channel,
+        int playerId,
+        (Vector2 PerX, Vector2 PerY) view,
+        string key,
+        (bool W, bool A, bool S, bool D) keys,
+        Vector2 expected,
+        CancellationToken cancellationToken)
+    {
+        var before = await ReadSelfAsync(channel, playerId, cancellationToken);
+        await SendMoveAsync(channel, keys.W, keys.A, keys.S, keys.D, cancellationToken);
+        await Task.Delay(200, cancellationToken);
+        await StopAsync(channel, cancellationToken);
+        var after = await ReadSelfAsync(channel, playerId, cancellationToken);
+        var dx = (float)(after.X!.Value - before.X!.Value);
+        var dy = (float)(after.Y!.Value - before.Y!.Value);
+        var screen = (view.PerX * dx) + (view.PerY * dy);
+        if (screen.Length() < 1f || screen.Normalized().Dot(expected) < 0.99f)
+        {
+            throw new InvalidOperationException($"{key} moved the character by {screen} on screen, expected direction {expected}");
+        }
+
+        GD.Print($"CLIENT_SCREEN_MOVE key={key} screenX={screen.X} screenY={screen.Y}");
+        return after;
+    }
+
+    private static async Task AssertCoverBlocksAsync(LineChannel channel, int playerId, CancellationToken cancellationToken)
+    {
+        var self = await ReadSelfAsync(channel, playerId, cancellationToken);
+        var cover = ArenaMap.CoverCenters
+            .OrderBy(c => Math.Abs(c.X - self.X!.Value) + Math.Abs(c.Y - self.Y!.Value))
+            .First();
+        self = await WalkAxisAsync(channel, playerId, alongX: false, cover.Y, cancellationToken);
+        if (Math.Abs(self.Y!.Value - cover.Y) > ArenaMap.CoverHalfSizeMeters - 0.2)
+        {
+            throw new InvalidOperationException($"Could not line up with cover at y={self.Y}");
+        }
+
+        var towardCover = Math.Sign(cover.X - self.X!.Value);
+        var face = cover.X - (towardCover * ArenaMap.CoverHalfSizeMeters);
+        var keys = KeysToward(towardCover, 0);
+        var stopped = await PushUntilStoppedAsync(channel, playerId, keys, cancellationToken);
+        var gap = (face - stopped.X!.Value) * towardCover;
+        if (gap < 0 || gap > MaxStopGap)
+        {
+            throw new InvalidOperationException($"Cover at x={cover.X} y={cover.Y} did not block the player at x={stopped.X} y={stopped.Y}");
+        }
+
+        if (Math.Abs(stopped.Y!.Value - self.Y.Value) > 0.01)
+        {
+            throw new InvalidOperationException($"Player slid around cover from y={self.Y} to y={stopped.Y}");
+        }
+
+        GD.Print($"CLIENT_COVER_BLOCK playerId={playerId} coverX={cover.X} coverY={cover.Y} x={stopped.X} y={stopped.Y}");
+    }
+
     private static async Task HoldMoveUntilBlockedAsync(LineChannel channel, int playerId, CancellationToken cancellationToken)
     {
-        var startArena = await RequestArenaAsync(channel, cancellationToken);
-        var startSelf = Self(startArena, playerId);
-        var towardWest = (startSelf.X ?? 0) < 0;
-        var start = DateTime.UtcNow;
-        SessionPlayer self = startSelf;
-        do
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            await SendMoveAsync(channel, w: false, a: towardWest, s: false, d: !towardWest, cancellationToken);
-            await Task.Delay(50, cancellationToken);
-            var arena = await RequestArenaAsync(channel, cancellationToken);
-            self = Self(arena, playerId);
-            if (self.X is null || self.Y is null)
-            {
-                throw new InvalidOperationException("Player left the map during the wall check");
-            }
-
-            if (!ArenaMap.IsInsideWalls(self.X.Value, self.Y.Value) || ArenaMap.IsInsideCover(self.X.Value, self.Y.Value))
-            {
-                throw new InvalidOperationException($"Collision failed at x={self.X} y={self.Y}");
-            }
-        }
-        while (DateTime.UtcNow - start < TimeSpan.FromSeconds(2)
-            && Math.Abs(self.X ?? 0) < ArenaMap.HalfWidthMeters - 0.05);
-
-        await SendMoveAsync(channel, w: false, a: false, s: false, d: false, cancellationToken);
+        var startSelf = await ReadSelfAsync(channel, playerId, cancellationToken);
+        var towardWall = (startSelf.X ?? 0) < 0 ? -1 : 1;
+        var self = await PushUntilStoppedAsync(channel, playerId, KeysToward(towardWall, 0), cancellationToken);
         if (Math.Abs(self.X ?? 0) > ArenaMap.HalfWidthMeters + 0.001)
         {
             throw new InvalidOperationException($"Player crossed the outer wall at x={self.X}");
         }
 
-        if (Math.Abs(self.X ?? 0) < ArenaMap.HalfWidthMeters - 0.2)
+        if (Math.Abs(self.X ?? 0) < ArenaMap.HalfWidthMeters - MaxStopGap)
         {
             throw new InvalidOperationException($"Player did not reach the outer wall, x={self.X}");
         }
 
         GD.Print($"CLIENT_WALL_BLOCK playerId={playerId} x={self.X} y={self.Y}");
+    }
+
+    private static async Task<SessionPlayer> PushUntilStoppedAsync(
+        LineChannel channel,
+        int playerId,
+        (bool W, bool A, bool S, bool D) keys,
+        CancellationToken cancellationToken)
+    {
+        var start = await ReadSelfAsync(channel, playerId, cancellationToken);
+        await SendMoveAsync(channel, keys.W, keys.A, keys.S, keys.D, cancellationToken);
+        var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(6);
+        var previous = start;
+        var still = 0;
+        while (still < 3)
+        {
+            if (DateTime.UtcNow > deadline)
+            {
+                throw new InvalidOperationException($"Player kept moving at x={previous.X} y={previous.Y}");
+            }
+
+            await Task.Delay(60, cancellationToken);
+            var next = await ReadSelfAsync(channel, playerId, cancellationToken);
+            var movedFromStart = next.X != start.X || next.Y != start.Y;
+            still = movedFromStart && next.X == previous.X && next.Y == previous.Y ? still + 1 : 0;
+            previous = next;
+        }
+
+        await StopAsync(channel, cancellationToken);
+        return await ReadSelfAsync(channel, playerId, cancellationToken);
+    }
+
+    private static async Task<SessionPlayer> WalkAxisAsync(
+        LineChannel channel,
+        int playerId,
+        bool alongX,
+        double target,
+        CancellationToken cancellationToken)
+    {
+        var self = await ReadSelfAsync(channel, playerId, cancellationToken);
+        var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(6);
+        while (true)
+        {
+            var current = alongX ? self.X!.Value : self.Y!.Value;
+            var remaining = target - current;
+            if (Math.Abs(remaining) < 0.4)
+            {
+                return self;
+            }
+
+            if (DateTime.UtcNow > deadline)
+            {
+                throw new InvalidOperationException($"Could not walk to {target} from {current}");
+            }
+
+            var sign = Math.Sign(remaining);
+            var keys = alongX ? KeysToward(sign, 0) : KeysToward(0, sign);
+            await SendMoveAsync(channel, keys.W, keys.A, keys.S, keys.D, cancellationToken);
+            var ms = Math.Clamp(Math.Abs(remaining) / ArenaMap.TemporaryMoveSpeedMetersPerSecond * 1000 * 0.8, 20, 400);
+            await Task.Delay((int)ms, cancellationToken);
+            await StopAsync(channel, cancellationToken);
+            self = await ReadSelfAsync(channel, playerId, cancellationToken);
+        }
+    }
+
+    private static (bool W, bool A, bool S, bool D) KeysToward(double x, double y)
+    {
+        (bool W, bool A, bool S, bool D)[] options =
+        [
+            (true, false, false, false),
+            (false, true, false, false),
+            (false, false, true, false),
+            (false, false, false, true),
+            (true, true, false, false),
+            (true, false, false, true),
+            (false, true, true, false),
+            (false, false, true, true),
+        ];
+        return options.MaxBy(keys =>
+        {
+            var move = ArenaMap.ScreenRelativeMove(keys.W, keys.A, keys.S, keys.D);
+            return (move.X * x) + (move.Y * y);
+        });
+    }
+
+    private static Task StopAsync(LineChannel channel, CancellationToken cancellationToken)
+    {
+        return SendMoveAsync(channel, w: false, a: false, s: false, d: false, cancellationToken);
+    }
+
+    private static async Task<SessionPlayer> ReadSelfAsync(LineChannel channel, int playerId, CancellationToken cancellationToken)
+    {
+        var self = Self(await RequestArenaAsync(channel, cancellationToken), playerId);
+        if (self.X is null || self.Y is null)
+        {
+            throw new InvalidOperationException("Player left the map during the movement check");
+        }
+
+        if (ArenaMap.IsBlocked(self.X.Value, self.Y.Value))
+        {
+            throw new InvalidOperationException($"Collision failed at x={self.X} y={self.Y}");
+        }
+
+        return self;
     }
 
     private static void AssertSpawn(ProtocolMessage arena, int playerId, string side)
