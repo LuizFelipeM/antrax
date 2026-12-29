@@ -131,6 +131,30 @@ public sealed class ClientRulesTests
     }
 
     [Fact]
+    public void AimMarkerLiesOnTheFloorAndPointsAlongFacing()
+    {
+        Assert.Equal(new Godot.Vector3(0.35f, 0.7f, 0.08f), CombatView.AimMarkerSize);
+
+        Godot.Vector2[] facings =
+        [
+            new(1, 0),
+            new(-1, 0),
+            new(0, 1),
+            new(0, -1),
+            new Godot.Vector2(0.6f, 0.8f).Normalized(),
+        ];
+
+        foreach (var facing in facings)
+        {
+            var apex = Godot.Basis.FromEuler(CombatView.AimMarkerRotation(facing)) * Godot.Vector3.Up;
+            Assert.True(Godot.Mathf.Abs(apex.Y) < 0.001f, $"The aim marker stayed upright for facing {facing}.");
+            Assert.True(
+                (apex.X * facing.X) + (apex.Z * facing.Y) > 0.999f,
+                $"The aim marker apex did not follow facing {facing}; apex was {apex}.");
+        }
+    }
+
+    [Fact]
     public void DeadPlayerSpectatesALivingTeammate()
     {
         var model = new MatchHudModel();

@@ -11,6 +11,9 @@ public partial class CombatView : Node3D
     private const float BarWidth = 1.2f;
     private const double SwingSeconds = 0.15;
 
+    // PrismMesh stands on Y with the apex at +Y. Pitch lays that apex onto the floor.
+    internal static readonly Vector3 AimMarkerSize = new(0.35f, 0.7f, 0.08f);
+
     private readonly Dictionary<int, Marker> _markers = [];
     private readonly Dictionary<int, MeshInstance3D> _projectiles = [];
     private readonly List<(MeshInstance3D Mesh, double Left)> _swings = [];
@@ -27,6 +30,14 @@ public partial class CombatView : Node3D
     public int SwingCount => _swings.Count;
 
     public double CooldownShown => _cooldown?.Value ?? 0;
+
+    /// <summary>
+    /// Lays the aim prism on the floor so the apex points along FacingOf.
+    /// </summary>
+    internal static Vector3 AimMarkerRotation(Vector2 facing)
+    {
+        return new Vector3(Mathf.Pi / 2f, Mathf.Atan2(facing.X, facing.Y), 0f);
+    }
 
     public override void _Ready()
     {
@@ -428,7 +439,7 @@ public partial class CombatView : Node3D
         {
             arrow = new MeshInstance3D
             {
-                Mesh = new PrismMesh { Size = new Vector3(0.35f, 0.7f, 0.08f) },
+                Mesh = new PrismMesh { Size = AimMarkerSize },
                 MaterialOverride = Flat(TeamBarColor(state, player, localId)),
             };
             AddChild(arrow);
@@ -437,7 +448,7 @@ public partial class CombatView : Node3D
 
         var facing = _hud?.FacingOf(player, player.Side) ?? new Vector2(player.Side == LobbySides.Protect ? -1 : 1, 0);
         arrow.Position = ArenaCamera.WorldFromMap(player.X.Value, player.Y.Value, 0.05);
-        arrow.Rotation = new Vector3(0, Mathf.Atan2(facing.X, facing.Y), 0);
+        arrow.Rotation = AimMarkerRotation(facing);
         if (arrow.MaterialOverride is StandardMaterial3D material)
         {
             material.AlbedoColor = TeamBarColor(state, player, localId);
