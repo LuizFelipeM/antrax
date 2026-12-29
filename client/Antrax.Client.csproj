@@ -8,8 +8,17 @@
     <PublishTrimmed>false</PublishTrimmed>
     <InvariantGlobalization>true</InvariantGlobalization>
   </PropertyGroup>
+  <PropertyGroup>
+    <AntraxRpcProject>$(MSBuildThisFileDirectory)..\src\Antrax.Rpc\Antrax.Rpc.csproj</AntraxRpcProject>
+    <AntraxRpcAvailable>false</AntraxRpcAvailable>
+    <AntraxRpcAvailable Condition="Exists('$(AntraxRpcProject)')">true</AntraxRpcAvailable>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(AntraxRpcAvailable)' == 'true'">
+    <DefineConstants>$(DefineConstants);ANTRAX_RPC</DefineConstants>
+  </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\src\Antrax.Protocol\Antrax.Protocol.csproj" />
+    <ProjectReference Include="$(AntraxRpcProject)" Condition="'$(AntraxRpcAvailable)' == 'true'" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Antrax.UnitTests" />

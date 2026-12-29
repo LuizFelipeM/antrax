@@ -20,7 +20,7 @@ internal static class WikiCommand
         foreach (var page in new[]
                  {
                      "game-concept", "tests", "harness", "commits", "architecture", "two-player-session", "session-up-to-3v3",
-                     "lobby", "client-lobby", "packages", "docker", "match-and-round-phases", "isometric-arena", "round-objective",
+                     "lobby", "client-lobby", "godot-rpc-facade", "packages", "docker", "match-and-round-phases", "isometric-arena", "round-objective",
                      "combat-input-death", "match-hud", "snapshot-sync", "code-review", "publishing", "cli",
                  })
         {

@@ -15,6 +15,7 @@ Start here, then follow the page that matches the job.
 | [Session up to 3v3](session-up-to-3v3.md) | One session sized for up to six clients, short-handed even rosters, and no in-game bots |
 | [Lobby](lobby.md) | Lobby slots, random server side assignment at match start, ready-up, even-side start, smaller-side late join, disconnect after start, and lobby disconnect removal |
 | [Client lobby](client-lobby.md) | Windowed client join screen, join code, lobby view, ready toggle, and retry after a failure |
+| [Godot RPC facade](godot-rpc-facade.md) | Godot node calls for Antrax UDP RPC, delivery modes, and sender peer id. The live client still uses TCP |
 | [Packages](packages.md) | Windows and Linux client downloads, the Ubuntu server package, and how to build and run them |
 | [Server Docker image](docker.md) | Ubuntu-based image for local and online server starts, with the join code passed in at start |
 | [Match and round phases](match-and-round-phases.md) | Lobby, match start, live rounds, the 180-second timer, side swap, late join, first to 3, and return to lobby |
