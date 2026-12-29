@@ -39,6 +39,8 @@ Join-code rules stay as they are. Transport connection identity stays separate f
 
 While a match is in progress, each arena tick pushes an `arena` snapshot and a `bomb` snapshot to every joined client. Those messages set `push` to true and carry the server `tick`. A request/reply reader skips pushed snapshots so a poll still reads the reply to the last request.
 
+The bomb stays `none` through match start. The first live-round push carries `floor` at the spawn point, so a client that does not poll still sees the bomb on the floor at round start.
+
 Query messages still work. Harness checks can still send `move` and read an `arena` reply.
 
 A snapshot with a tick older than the one already held is ignored.
