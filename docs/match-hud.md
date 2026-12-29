@@ -39,9 +39,9 @@ During round end, a banner in the upper middle of the screen shows **Round won**
 | Protect | `elimination` | Conquer eliminated |
 | Protect | `timer` | Time ran out |
 
-### Intermission
+### Buy phase
 
-During intermission, the same area shows a smaller panel with the last round's result, the countdown to the next round, and the role the player will play next. After round 2 it adds **Sides swap next round. You will play Protect.**, or Conquer for a player who is on protect. The server swaps sides when that intermission ends, so the client shows the upcoming role early.
+Match start and intermission are the buy phase. During intermission, the same area shows a smaller panel with the last round's result, the countdown to the next round, and the role the player will play next. After every 2 rounds it adds **Sides swap next round. You will play Protect.**, or Conquer for a player who is on protect. The server swaps sides when that intermission ends, so the client shows the upcoming role early. B opens the store only during the buy phase. Cash and the store stay off the HUD unless the store is open. During a live round, owned item names are hoverable and not clickable. See [Economy and item store](economy-and-item-store.md).
 
 ### Match result
 

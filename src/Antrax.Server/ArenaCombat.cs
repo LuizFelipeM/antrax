@@ -25,17 +25,30 @@ internal sealed partial class ArenaSimulation
     {
         var body = GetOrAdd(playerId);
         body.Character = character;
-        body.Health = character.Health;
+        body.Health = MaxHealth(body);
+    }
+
+    public void SetLoadout(int playerId, ItemLoadout loadout)
+    {
+        GetOrAdd(playerId).Loadout = loadout;
+    }
+
+    public ItemLoadout LoadoutOf(int playerId)
+    {
+        return _bodies.TryGetValue(playerId, out var body) ? body.Loadout : ItemLoadout.Empty;
     }
 
     public void StartRound(DateTime utcNow)
     {
         AdvanceClock(utcNow);
         ClearAttacks();
+        _deaths.Clear();
+        _roundDeaths.Clear();
+        _damageByVictim.Clear();
         foreach (var body in _bodies.Values)
         {
             body.Alive = true;
-            body.Health = body.Character?.Health ?? 0;
+            body.Health = MaxHealth(body);
             body.ReadyAt = DateTime.MinValue;
             body.AttackCount = 0;
         }
@@ -92,19 +105,33 @@ internal sealed partial class ArenaSimulation
         }
 
         UpdateFacing(body);
-        body.ReadyAt = utcNow.AddSeconds(body.Character.CooldownSeconds);
+        body.ReadyAt = utcNow.AddSeconds(EconomyMath.CooldownSeconds(body.Character.CooldownSeconds, body.Loadout.BasicCooldownReduction));
         body.AttackCount++;
         InterruptBombAction(playerId);
         AdvanceClock(utcNow);
-        _pendingAttacks.Add(new PendingAttack(playerId, body.Side, body.Character, body.X, body.Y, body.FacingX, body.FacingY));
+        _pendingAttacks.Add(new PendingAttack(
+            playerId,
+            body.Side,
+            body.Character,
+            body.X,
+            body.Y,
+            body.FacingX,
+            body.FacingY,
+            body.Character.Damage + body.Loadout.BasicAttackDamage,
+            body.Character.RangeMeters + body.Loadout.Range));
         error = "";
         return true;
     }
 
+    public IReadOnlyList<CombatDeath> DeathsThisTick => _deaths;
+
+    public IReadOnlyList<CombatDeath> RoundDeaths => _roundDeaths;
+
     public void TickCombat(double deltaSeconds, DateTime utcNow)
     {
         AdvanceClock(utcNow);
-        var damage = new Dictionary<int, int>();
+        _deaths.Clear();
+        var damage = new Dictionary<int, Dictionary<int, int>>();
 
         for (var i = _projectiles.Count - 1; i >= 0; i--)
         {
@@ -148,15 +175,24 @@ internal sealed partial class ArenaSimulation
                 Y = owner.Y,
                 DirX = attack.DirX,
                 DirY = attack.DirY,
+                Damage = attack.Damage,
+                RangeMeters = attack.RangeMeters,
             });
         }
 
         _pendingAttacks.Clear();
 
-        foreach (var (targetId, amount) in damage)
+        foreach (var (targetId, hits) in damage)
         {
             var target = _bodies[targetId];
-            target.Health = Math.Max(0, target.Health - amount);
+            var log = DamageLog(targetId);
+            foreach (var (attackerId, dealt) in hits)
+            {
+                var amount = EconomyMath.DamageTaken(dealt, target.Loadout.DefenseBasic);
+                target.Health = Math.Max(0, target.Health - amount);
+                log[attackerId] = log.GetValueOrDefault(attackerId) + dealt;
+            }
+
             if (target.Health == 0)
             {
                 target.Alive = false;
@@ -169,6 +205,11 @@ internal sealed partial class ArenaSimulation
                 {
                     DropBomb();
                 }
+
+                var death = KillCredit(targetId, hits);
+                _deaths.Add(death);
+                _roundDeaths.Add(death);
+                _damageByVictim.Remove(targetId);
             }
         }
     }
@@ -176,6 +217,16 @@ internal sealed partial class ArenaSimulation
     public bool AnyAlive(string side)
     {
         return _bodies.Values.Any(body => body.OnMap && body.Alive && body.Side == side);
+    }
+
+    public bool IsAlive(int playerId)
+    {
+        return _bodies.TryGetValue(playerId, out var body) && body.OnMap && body.Alive;
+    }
+
+    public bool IsDead(int playerId)
+    {
+        return _bodies.TryGetValue(playerId, out var body) && body.OnMap && !body.Alive;
     }
 
     public List<ProjectileState> ProjectileSnapshot()
@@ -209,9 +260,42 @@ internal sealed partial class ArenaSimulation
         body.FacingY = dy / length;
     }
 
-    private static void AddDamage(Dictionary<int, int> damage, int targetId, int amount)
+    private static void AddDamage(Dictionary<int, Dictionary<int, int>> damage, int targetId, int attackerId, int amount)
     {
-        damage[targetId] = damage.GetValueOrDefault(targetId) + amount;
+        if (!damage.TryGetValue(targetId, out var hits))
+        {
+            hits = [];
+            damage[targetId] = hits;
+        }
+
+        hits[attackerId] = hits.GetValueOrDefault(attackerId) + amount;
+    }
+
+    private Dictionary<int, int> DamageLog(int victimId)
+    {
+        if (!_damageByVictim.TryGetValue(victimId, out var log))
+        {
+            log = [];
+            _damageByVictim[victimId] = log;
+        }
+
+        return log;
+    }
+
+    private CombatDeath KillCredit(int victimId, Dictionary<int, int> killingHits)
+    {
+        var killer = killingHits
+            .OrderByDescending(pair => pair.Value)
+            .ThenBy(pair => pair.Key)
+            .Select(pair => pair.Key)
+            .First();
+        var assists = DamageLog(victimId).Keys.Where(id => id != killer).OrderBy(id => id).ToArray();
+        return new CombatDeath(victimId, killer, assists);
+    }
+
+    private static int MaxHealth(ArenaBody body)
+    {
+        return (body.Character?.Health ?? 0) + body.Loadout.Health;
     }
 
     private IEnumerable<KeyValuePair<int, ArenaBody>> Enemies(string side)
@@ -219,7 +303,7 @@ internal sealed partial class ArenaSimulation
         return _bodies.Where(pair => pair.Value.OnMap && pair.Value.Alive && pair.Value.Side != side);
     }
 
-    private void SwingMelee(PendingAttack attack, Dictionary<int, int> damage)
+    private void SwingMelee(PendingAttack attack, Dictionary<int, Dictionary<int, int>> damage)
     {
         foreach (var (targetId, target) in Enemies(attack.Side))
         {
@@ -228,23 +312,23 @@ internal sealed partial class ArenaSimulation
                     attack.Y,
                     attack.DirX,
                     attack.DirY,
-                    attack.Character.RangeMeters,
+                    attack.RangeMeters,
                     attack.Character.ArcDegrees,
                     target.X,
                     target.Y)
                 && !CombatGeometry.CoverBetween(attack.X, attack.Y, target.X, target.Y))
             {
-                AddDamage(damage, targetId, attack.Character.Damage);
+                AddDamage(damage, targetId, attack.OwnerId, attack.Damage);
             }
         }
     }
 
-    private bool AdvanceProjectile(Projectile projectile, double deltaSeconds, Dictionary<int, int> damage)
+    private bool AdvanceProjectile(Projectile projectile, double deltaSeconds, Dictionary<int, Dictionary<int, int>> damage)
     {
         var character = projectile.Character;
         var step = Math.Min(
             character.ProjectileSpeedMetersPerSecond * deltaSeconds,
-            character.RangeMeters - projectile.Traveled);
+            projectile.RangeMeters - projectile.Traveled);
         var obstacle = CombatGeometry.ObstacleDistance(
             projectile.X,
             projectile.Y,
@@ -280,7 +364,7 @@ internal sealed partial class ArenaSimulation
         if (hitId is not null)
         {
             MoveProjectile(projectile, hitAt);
-            AddDamage(damage, hitId.Value, character.Damage);
+            AddDamage(damage, hitId.Value, projectile.OwnerId, projectile.Damage);
             return false;
         }
 
@@ -291,7 +375,7 @@ internal sealed partial class ArenaSimulation
         }
 
         MoveProjectile(projectile, step);
-        return projectile.Traveled < character.RangeMeters - 1e-9;
+        return projectile.Traveled < projectile.RangeMeters - 1e-9;
     }
 
     private static void MoveProjectile(Projectile projectile, double distance)
@@ -315,6 +399,10 @@ internal sealed partial class ArenaSimulation
         return Math.Max(0, (body.ReadyAt - _now).TotalSeconds);
     }
 
+    private readonly Dictionary<int, Dictionary<int, int>> _damageByVictim = [];
+    private readonly List<CombatDeath> _deaths = [];
+    private readonly List<CombatDeath> _roundDeaths = [];
+
     private sealed record PendingAttack(
         int OwnerId,
         string Side,
@@ -322,7 +410,9 @@ internal sealed partial class ArenaSimulation
         double X,
         double Y,
         double DirX,
-        double DirY);
+        double DirY,
+        int Damage,
+        double RangeMeters);
 
     private sealed class Projectile
     {
@@ -349,5 +439,9 @@ internal sealed partial class ArenaSimulation
         public double Traveled { get; set; }
 
         public bool Spent { get; set; }
+
+        public int Damage { get; init; }
+
+        public double RangeMeters { get; init; }
     }
 }

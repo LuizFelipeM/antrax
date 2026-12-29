@@ -24,6 +24,7 @@ public sealed class GameSession
     private string? _lastRoundWinner;
     private string? _lastRoundEndCause;
     private readonly ArenaSimulation _arena = new();
+    private readonly MatchEconomy _economy = new();
     private DateTime? _lastArenaTick;
     private int _arenaTick;
     private string? _objectiveWinner;
@@ -31,6 +32,7 @@ public sealed class GameSession
     public GameSession(ServerClock? clock = null)
     {
         Clock = clock ?? ServerClock.RealTime;
+        PlaytestNumbers.Reload();
     }
 
     public ServerClock Clock { get; }
@@ -103,6 +105,11 @@ public sealed class GameSession
             }
 
             _players[playerId] = player;
+            if (MatchPhases.IsMatchInProgress(_phase))
+            {
+                _economy.EnsureStarter(playerId);
+            }
+
             return JoinAttempt.Joined;
         }
     }
@@ -117,6 +124,7 @@ public sealed class GameSession
             }
 
             _arena.Remove(playerId);
+            _economy.Remove(playerId);
 
             if (_players.Count == 0)
             {
@@ -196,6 +204,7 @@ public sealed class GameSession
             if (_phase == MatchPhases.RoundLive)
             {
                 _arena.TickCombat(Math.Max(0, delta), utcNow);
+                DropDeadItemsLocked();
                 var phaseNow = Clock.PhaseNow();
                 TickBombLocked(Math.Max(0, delta), phaseNow);
                 EndRoundIfEliminatedLocked();
@@ -235,6 +244,7 @@ public sealed class GameSession
             }
 
             _arena.SetCharacter(playerId, character);
+            ApplyLoadoutLocked(playerId, refillHealth: true);
             error = "";
             return true;
         }
@@ -449,6 +459,60 @@ public sealed class GameSession
         }
     }
 
+    public bool TryPurchase(int playerId, string? action, string? itemId, int? targetId, out string error)
+    {
+        lock (_gate)
+        {
+            if (!_players.ContainsKey(playerId))
+            {
+                error = "join required before purchases";
+                return false;
+            }
+
+            if (!_economy.TryPurchase(playerId, action, itemId, targetId, _phase, id => TeamOfLocked(id), out error))
+            {
+                return false;
+            }
+
+            ApplyLoadoutLocked(playerId, refillHealth: _phase != MatchPhases.RoundLive);
+            if (targetId is int receiver)
+            {
+                ApplyLoadoutLocked(receiver, refillHealth: _phase != MatchPhases.RoundLive);
+            }
+
+            return true;
+        }
+    }
+
+    public ProtocolMessage StoreSnapshot(int viewerId, bool itemsMessage)
+    {
+        lock (_gate)
+        {
+            if (!_players.ContainsKey(viewerId))
+            {
+                return new ProtocolMessage { Type = MessageTypes.Error, Error = "join required before items" };
+            }
+
+            return _economy.Snapshot(viewerId, _phase, id => TeamOfLocked(id), _players.Keys, itemsMessage);
+        }
+    }
+
+    public int CyberCreditsOf(int playerId)
+    {
+        lock (_gate)
+        {
+            return _players.ContainsKey(playerId) ? _economy.CreditsOf(playerId) : 0;
+        }
+    }
+
+    public IReadOnlyList<string> ItemsOf(int playerId)
+    {
+        lock (_gate)
+        {
+            return _players.ContainsKey(playerId) ? _economy.ItemsOf(playerId) : [];
+        }
+    }
+
     public ScoreSnapshot ScoreSnapshot()
     {
         lock (_gate)
@@ -509,7 +573,7 @@ public sealed class GameSession
 
             if (_phase == MatchPhases.Intermission)
             {
-                if (_roundsPlayed >= ProtocolDefaults.RoundsBeforeSwap && !_sidesSwapped)
+                if (_roundsPlayed > 0 && _roundsPlayed % ProtocolDefaults.RoundsBeforeSwap == 0)
                 {
                     SwapSidesLocked();
                 }
@@ -564,6 +628,9 @@ public sealed class GameSession
         }
 
         PlacePlayingPlayersLocked();
+        PlaytestNumbers.Reload();
+        _economy.StartMatch(_players.Keys);
+        _economy.BeginBuyPhase();
         _phase = MatchPhases.MatchStart;
         _phaseEndsAt = Clock.PhaseNow().AddSeconds(ProtocolDefaults.MatchStartSeconds);
         _roundsPlayed = 0;
@@ -588,6 +655,12 @@ public sealed class GameSession
             {
                 _arena.SetCharacter(playerId, FreeCharacterLocked(player.Team));
             }
+            else if (Characters.Find(_arena.CharacterOf(playerId)!.Id) is { } refreshed)
+            {
+                _arena.SetCharacter(playerId, refreshed);
+            }
+
+            ApplyLoadoutLocked(playerId, refillHealth: true);
         }
 
         PlacePlayingPlayersLocked();
@@ -681,6 +754,7 @@ public sealed class GameSession
         _roundsPlayed++;
         _lastRoundWinner = winnerSide;
         _lastRoundEndCause = cause;
+        AwardEconomyLocked(winningTeam);
         _arena.ClearAttacks();
         _arena.ClearBomb();
         _objectiveWinner = null;
@@ -696,7 +770,8 @@ public sealed class GameSession
     {
         var conquerScore = _sidesSwapped ? _protectTeamWins : _conquerTeamWins;
         var protectScore = _sidesSwapped ? _conquerTeamWins : _protectTeamWins;
-        if (conquerScore >= ProtocolDefaults.WinsToTakeMatch || protectScore >= ProtocolDefaults.WinsToTakeMatch)
+        var winsNeeded = EconomyMath.WinsToTakeMatch(PlaytestNumbers.Current.Match.BestOf);
+        if (conquerScore >= winsNeeded || protectScore >= winsNeeded)
         {
             _phase = MatchPhases.MatchEnd;
             _phaseEndsAt = Clock.PhaseNow().AddSeconds(ProtocolDefaults.MatchEndSeconds);
@@ -705,6 +780,7 @@ public sealed class GameSession
 
         _phase = MatchPhases.Intermission;
         _phaseEndsAt = Clock.PhaseNow().AddSeconds(ProtocolDefaults.IntermissionSeconds);
+        _economy.BeginBuyPhase();
     }
 
     private void SwapSidesLocked()
@@ -721,7 +797,7 @@ public sealed class GameSession
             }
         }
 
-        _sidesSwapped = true;
+        _sidesSwapped = !_sidesSwapped;
     }
 
     private void ResetToLobbyLocked()
@@ -744,7 +820,9 @@ public sealed class GameSession
         }
 
         _arena.Clear();
+        _economy.Clear();
         _lastArenaTick = null;
+        PlaytestNumbers.Reload();
     }
 
     private void PlacePlayingPlayersLocked()
@@ -765,6 +843,52 @@ public sealed class GameSession
         }
 
         return _roundsPlayed;
+    }
+
+    private void AwardEconomyLocked(string winningTeam)
+    {
+        if (_arena.LastPlanterId != 0)
+        {
+            _economy.NotePlanter(_arena.LastPlanterId);
+        }
+
+        if (_arena.LastDefuserId != 0)
+        {
+            _economy.NoteDefuser(_arena.LastDefuserId);
+        }
+
+        var losingTeam = winningTeam == LobbySides.Conquer ? LobbySides.Protect : LobbySides.Conquer;
+        var teams = _players.ToDictionary(pair => pair.Key, pair => pair.Value.Team);
+        _economy.AwardRound(winningTeam, losingTeam, teams, _arena.RoundDeaths);
+        DropDeadItemsLocked();
+    }
+
+    private void DropDeadItemsLocked()
+    {
+        foreach (var (playerId, player) in _players)
+        {
+            _ = player;
+            if (_arena.IsDead(playerId))
+            {
+                _economy.ClearItems(playerId);
+                _arena.SetLoadout(playerId, ItemLoadout.Empty);
+            }
+        }
+    }
+
+    private void ApplyLoadoutLocked(int playerId, bool refillHealth)
+    {
+        _economy.EnsureStarter(playerId);
+        _arena.SetLoadout(playerId, _economy.LoadoutOf(playerId));
+        if (refillHealth && _arena.CharacterOf(playerId) is { } character)
+        {
+            _arena.SetCharacter(playerId, character);
+        }
+    }
+
+    private string? TeamOfLocked(int playerId)
+    {
+        return _players.TryGetValue(playerId, out var player) ? player.Team : null;
     }
 
     private string TeamForCurrentSideLocked(string side)

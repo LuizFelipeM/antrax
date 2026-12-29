@@ -32,7 +32,10 @@ internal static class AntraxRpcMethods
             or MessageTypes.Bomb
             or MessageTypes.BombThrow
             or MessageTypes.BombPlant
-            or MessageTypes.BombDefuse;
+            or MessageTypes.BombDefuse
+            or MessageTypes.CyberCredits
+            or MessageTypes.Purchases
+            or MessageTypes.Items;
     }
 
     public static bool IsServerMethod(string method)
@@ -48,6 +51,9 @@ internal static class AntraxRpcMethods
             or MessageTypes.Arena
             or MessageTypes.Combat
             or MessageTypes.Bomb
+            or MessageTypes.CyberCredits
+            or MessageTypes.Purchases
+            or MessageTypes.Items
             or MessageTypes.Error;
     }
 
@@ -64,7 +70,9 @@ internal static class AntraxRpcMethods
             or MessageTypes.Arena
             or MessageTypes.Combat
             or MessageTypes.Bomb
-            or MessageTypes.BombThrow;
+            or MessageTypes.BombThrow
+            or MessageTypes.CyberCredits
+            or MessageTypes.Items;
     }
 
     public static AntraxRpcDelivery DeliveryFor(string method)

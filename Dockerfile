@@ -5,7 +5,7 @@
 FROM mcr.microsoft.com/dotnet/sdk:10.0-noble AS build
 WORKDIR /src
 
-COPY global.json Directory.Build.props ./
+COPY global.json Directory.Build.props playtest.json ./
 COPY src/Antrax.Protocol/Antrax.Protocol.csproj src/Antrax.Protocol/
 COPY src/Antrax.Rpc/Antrax.Rpc.csproj src/Antrax.Rpc/
 COPY src/Antrax.Server/Antrax.Server.csproj src/Antrax.Server/

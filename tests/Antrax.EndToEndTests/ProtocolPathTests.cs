@@ -53,6 +53,20 @@ public sealed class ProtocolPathTests
         Assert.Contains(sides.Players!, player => player.Side == LobbySides.Conquer);
         Assert.Contains(sides.Players!, player => player.Side == LobbySides.Protect);
 
+        var credits = await ada.RequestAsync(new ProtocolMessage { Type = MessageTypes.CyberCredits });
+        Assert.Equal(MessageTypes.CyberCredits, credits.Type);
+        Assert.Equal(400, credits.CyberCredits);
+        var bought = await ada.RequestAsync(new ProtocolMessage
+        {
+            Type = MessageTypes.Purchases,
+            Purchase = PurchaseActions.Buy,
+            Item = "crystal-chip",
+        });
+        Assert.Equal(MessageTypes.Purchases, bought.Type);
+        Assert.Equal(200, bought.CyberCredits);
+        var items = await ada.RequestAsync(new ProtocolMessage { Type = MessageTypes.Items });
+        Assert.Contains(items.StorePlayers!.Single(player => player.PlayerId == ada.PlayerId).Items!, item => item == "crystal-chip");
+
         await WaitForPhaseAsync(ada, MatchPhases.RoundLive, TimeSpan.FromSeconds(8));
         var arena = await ada.RequestAsync(new ProtocolMessage { Type = MessageTypes.Arena });
         Assert.Equal(MatchPhases.RoundLive, arena.Phase);

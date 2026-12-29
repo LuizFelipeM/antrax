@@ -144,7 +144,7 @@ internal sealed partial class ArenaSimulation
                 continue;
             }
 
-            var step = Characters.SpeedFor(body.Character?.Id) * deltaSeconds;
+            var step = (Characters.SpeedFor(body.Character?.Id) + body.Loadout.Speed) * deltaSeconds;
 
             var (dx, dy) = ArenaMap.ScreenRelativeMove(body.W, body.A, body.S, body.D);
             if (dx == 0 && dy == 0)
@@ -178,7 +178,7 @@ internal sealed partial class ArenaSimulation
                     AimY = body.OnMap ? body.AimY : null,
                     Character = body.Character?.Id,
                     Health = body.OnMap && body.Character is not null ? body.Health : null,
-                    MaxHealth = body.OnMap ? body.Character?.Health : null,
+                    MaxHealth = body.OnMap && body.Character is not null ? body.Character.Health + body.Loadout.Health : null,
                     Alive = body.OnMap ? body.Alive : null,
                     Cooldown = body.OnMap && body.Character is not null ? CooldownLeft(body) : null,
                     AttackCount = body.OnMap && body.Character is not null ? body.AttackCount : null,
@@ -235,5 +235,7 @@ internal sealed partial class ArenaSimulation
         public double FacingX { get; set; } = 1;
 
         public double FacingY { get; set; }
+
+        public ItemLoadout Loadout { get; set; } = ItemLoadout.Empty;
     }
 }

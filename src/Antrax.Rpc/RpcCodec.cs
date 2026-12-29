@@ -151,6 +151,9 @@ public static class RpcCodec
             MessageTypes.BombThrow => RpcMethodId.BombThrow,
             MessageTypes.BombPlant => RpcMethodId.BombPlant,
             MessageTypes.BombDefuse => RpcMethodId.BombDefuse,
+            MessageTypes.CyberCredits => RpcMethodId.CyberCredits,
+            MessageTypes.Purchases => RpcMethodId.Purchases,
+            MessageTypes.Items => RpcMethodId.Items,
             _ => throw new InvalidDataException($"unknown type '{type}'"),
         };
     }
@@ -197,6 +200,21 @@ public static class RpcCodec
             case RpcMethodId.BombPlant:
             case RpcMethodId.BombDefuse:
                 writer.WriteBool(message.Held == true);
+                break;
+            case RpcMethodId.Purchases:
+                writer.WriteByte(PurchaseByte(message.Purchase));
+                writer.WriteByte(PlaytestNumbers.ItemByte(message.Item));
+                writer.WriteBool(message.TargetId is not null);
+                if (message.TargetId is not null)
+                {
+                    writer.WriteInt32(message.TargetId.Value);
+                }
+
+                break;
+            case RpcMethodId.CyberCreditsState:
+            case RpcMethodId.PurchasesState:
+            case RpcMethodId.ItemsState:
+                WriteStore(ref writer, message, method == RpcMethodId.ItemsState || method == RpcMethodId.PurchasesState);
                 break;
             case RpcMethodId.JoinAck:
                 writer.WriteInt32(message.PlayerId ?? 0);
@@ -283,6 +301,20 @@ public static class RpcCodec
             case RpcMethodId.BombPlant:
             case RpcMethodId.BombDefuse:
                 message.Held = reader.ReadBool();
+                break;
+            case RpcMethodId.Purchases:
+                message.Purchase = PurchaseName(reader.ReadByte());
+                message.Item = PlaytestNumbers.ItemId(reader.ReadByte());
+                if (reader.ReadBool())
+                {
+                    message.TargetId = reader.ReadInt32();
+                }
+
+                break;
+            case RpcMethodId.CyberCreditsState:
+            case RpcMethodId.PurchasesState:
+            case RpcMethodId.ItemsState:
+                ReadStore(ref reader, message, method is RpcMethodId.ItemsState or RpcMethodId.PurchasesState);
                 break;
             case RpcMethodId.JoinAck:
                 message.Ok = true;
@@ -855,5 +887,169 @@ public static class RpcCodec
         2 => RoundEndOrder.Elimination,
         3 => RoundEndOrder.Timer,
         _ => throw new InvalidDataException("round-end cause is malformed"),
+    };
+
+    private static void WriteStore(ref ByteWriter writer, ProtocolMessage message, bool includeCatalog)
+    {
+        writer.WriteByte(PhaseByte(message.Phase));
+        writer.WriteBool(message.CanBuy == true);
+        writer.WriteUInt16((ushort)Math.Clamp(message.CyberCredits ?? 0, 0, ushort.MaxValue));
+        writer.WriteUInt16((ushort)Math.Clamp(message.SaveCredits ?? 0, 0, ushort.MaxValue));
+        writer.WriteUInt16((ushort)Math.Clamp(message.SaveBonus ?? 0, 0, ushort.MaxValue));
+        writer.WriteByte((byte)Math.Clamp(message.ItemSlots ?? 0, 0, RpcProtocol.MaxItemSlots));
+        if (includeCatalog)
+        {
+            var catalog = message.Catalog ?? [];
+            if (catalog.Count > RpcProtocol.MaxCatalogItems)
+            {
+                throw new InvalidDataException("catalog count is malformed");
+            }
+
+            writer.WriteByte((byte)catalog.Count);
+            foreach (var entry in catalog)
+            {
+                writer.WriteByte(PlaytestNumbers.ItemByte(entry.Id));
+                writer.WriteUInt16((ushort)Math.Clamp(entry.Price, 0, ushort.MaxValue));
+                writer.WriteUInt16((ushort)Math.Clamp(entry.SellBack, 0, ushort.MaxValue));
+                writer.WriteUInt16((ushort)Math.Clamp(entry.Health, 0, ushort.MaxValue));
+                writer.WriteUInt16((ushort)Math.Clamp(entry.BasicAttackDamage, 0, ushort.MaxValue));
+                writer.WriteUInt16((ushort)Math.Clamp((int)Math.Round(entry.Speed * 100), 0, ushort.MaxValue));
+                writer.WriteUInt16((ushort)Math.Clamp((int)Math.Round(entry.Range * 100), 0, ushort.MaxValue));
+                writer.WriteUInt16((ushort)Math.Clamp((int)Math.Round(entry.DefenseBasic * 100), 0, ushort.MaxValue));
+                writer.WriteUInt16((ushort)Math.Clamp((int)Math.Round(entry.DefenseSkill * 100), 0, ushort.MaxValue));
+                writer.WriteUInt16((ushort)Math.Clamp(entry.AbilityPower, 0, ushort.MaxValue));
+                writer.WriteUInt16((ushort)Math.Clamp((int)Math.Round(entry.BasicCooldownReduction * 1000), 0, ushort.MaxValue));
+                writer.WriteUInt16((ushort)Math.Clamp((int)Math.Round(entry.SkillCooldownReduction * 1000), 0, ushort.MaxValue));
+                writer.WriteUInt16((ushort)Math.Clamp(entry.EnergyGain, 0, ushort.MaxValue));
+            }
+        }
+
+        var players = message.StorePlayers ?? [];
+        if (players.Count > RpcProtocol.MaxPlayers)
+        {
+            throw new InvalidDataException("player count is malformed");
+        }
+
+        writer.WriteByte((byte)players.Count);
+        foreach (var player in players)
+        {
+            writer.WriteInt32(player.PlayerId);
+            writer.WriteBool(player.CyberCredits is not null);
+            if (player.CyberCredits is not null)
+            {
+                writer.WriteUInt16((ushort)Math.Clamp(player.CyberCredits.Value, 0, ushort.MaxValue));
+            }
+
+            var items = player.Items ?? [];
+            if (items.Count > RpcProtocol.MaxItemSlots)
+            {
+                throw new InvalidDataException("item count is malformed");
+            }
+
+            writer.WriteByte((byte)items.Count);
+            foreach (var item in items)
+            {
+                writer.WriteByte(PlaytestNumbers.ItemByte(item));
+            }
+        }
+    }
+
+    private static void ReadStore(ref ByteReader reader, ProtocolMessage message, bool includeCatalog)
+    {
+        message.Phase = PhaseName(reader.ReadByte());
+        message.CanBuy = reader.ReadBool();
+        message.CyberCredits = reader.ReadUInt16();
+        message.SaveCredits = reader.ReadUInt16();
+        message.SaveBonus = reader.ReadUInt16();
+        message.ItemSlots = reader.ReadByte();
+        if (includeCatalog)
+        {
+            var catalogCount = reader.ReadByte();
+            if (catalogCount > RpcProtocol.MaxCatalogItems)
+            {
+                throw new InvalidDataException("catalog count is malformed");
+            }
+
+            var catalog = new List<CatalogEntry>(catalogCount);
+            for (var i = 0; i < catalogCount; i++)
+            {
+                var id = PlaytestNumbers.ItemId(reader.ReadByte()) ?? "";
+                var known = PlaytestNumbers.FindItem(id);
+                catalog.Add(new CatalogEntry
+                {
+                    Id = id,
+                    Name = known?.Name,
+                    Price = reader.ReadUInt16(),
+                    SellBack = reader.ReadUInt16(),
+                    Health = reader.ReadUInt16(),
+                    BasicAttackDamage = reader.ReadUInt16(),
+                    Speed = reader.ReadUInt16() / 100.0,
+                    Range = reader.ReadUInt16() / 100.0,
+                    DefenseBasic = reader.ReadUInt16() / 100.0,
+                    DefenseSkill = reader.ReadUInt16() / 100.0,
+                    AbilityPower = reader.ReadUInt16(),
+                    BasicCooldownReduction = reader.ReadUInt16() / 1000.0,
+                    SkillCooldownReduction = reader.ReadUInt16() / 1000.0,
+                    EnergyGain = reader.ReadUInt16(),
+                });
+            }
+
+            message.Catalog = catalog;
+        }
+
+        var playerCount = reader.ReadByte();
+        if (playerCount > RpcProtocol.MaxPlayers)
+        {
+            throw new InvalidDataException("player count is malformed");
+        }
+
+        var players = new List<StorePlayer>(playerCount);
+        for (var i = 0; i < playerCount; i++)
+        {
+            var player = new StorePlayer { PlayerId = reader.ReadInt32() };
+            if (reader.ReadBool())
+            {
+                player.CyberCredits = reader.ReadUInt16();
+            }
+
+            var itemCount = reader.ReadByte();
+            if (itemCount > RpcProtocol.MaxItemSlots)
+            {
+                throw new InvalidDataException("item count is malformed");
+            }
+
+            var items = new List<string>(itemCount);
+            for (var j = 0; j < itemCount; j++)
+            {
+                var id = PlaytestNumbers.ItemId(reader.ReadByte());
+                if (id is not null)
+                {
+                    items.Add(id);
+                }
+            }
+
+            player.Items = items;
+            players.Add(player);
+        }
+
+        message.StorePlayers = players;
+    }
+
+    private static byte PurchaseByte(string? action) => action switch
+    {
+        PurchaseActions.Buy => 1,
+        PurchaseActions.Sell => 2,
+        PurchaseActions.Undo => 3,
+        PurchaseActions.Give => 4,
+        _ => throw new InvalidDataException("purchase is malformed"),
+    };
+
+    private static string PurchaseName(byte value) => value switch
+    {
+        1 => PurchaseActions.Buy,
+        2 => PurchaseActions.Sell,
+        3 => PurchaseActions.Undo,
+        4 => PurchaseActions.Give,
+        _ => throw new InvalidDataException("purchase is malformed"),
     };
 }

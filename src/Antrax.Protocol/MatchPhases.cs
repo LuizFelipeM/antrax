@@ -29,4 +29,9 @@ public static class MatchPhases
     {
         return phase is MatchStart or RoundLive or RoundEnd or Intermission or MatchEnd;
     }
+
+    public static bool AllowsBuying(string phase)
+    {
+        return EconomyMath.AllowsBuyPhase(phase);
+    }
 }

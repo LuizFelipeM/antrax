@@ -83,6 +83,26 @@ public sealed class UdpRpcTests
         });
         RoundTrip(new ProtocolMessage { Type = MessageTypes.Error, Error = "invalid join code" });
         RoundTrip(new ProtocolMessage { Type = MessageTypes.Ready });
+        PlaytestNumbers.Reload();
+        RoundTrip(new ProtocolMessage { Type = MessageTypes.CyberCredits });
+        RoundTrip(new ProtocolMessage { Type = MessageTypes.Items });
+        RoundTrip(new ProtocolMessage { Type = MessageTypes.Purchases, Purchase = PurchaseActions.Buy, Item = "crystal-chip" });
+        RoundTrip(new ProtocolMessage
+        {
+            Type = MessageTypes.Items,
+            Phase = MatchPhases.MatchStart,
+            CanBuy = true,
+            CyberCredits = 400,
+            SaveCredits = 400,
+            SaveBonus = 100,
+            ItemSlots = 3,
+            Catalog = PlaytestNumbers.Current.Items.Select(CatalogEntry.From).ToList(),
+            StorePlayers =
+            [
+                new StorePlayer { PlayerId = 1, CyberCredits = 400, Items = ["crystal-chip"] },
+                new StorePlayer { PlayerId = 2, Items = [] },
+            ],
+        });
     }
 
     [Fact]

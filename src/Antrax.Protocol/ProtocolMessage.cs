@@ -148,4 +148,34 @@ public sealed class ProtocolMessage
     /// </summary>
     [JsonPropertyName("tick")]
     public int? Tick { get; set; }
+
+    [JsonPropertyName("cyberCredits")]
+    public int? CyberCredits { get; set; }
+
+    [JsonPropertyName("saveCredits")]
+    public int? SaveCredits { get; set; }
+
+    [JsonPropertyName("saveBonus")]
+    public int? SaveBonus { get; set; }
+
+    [JsonPropertyName("purchase")]
+    public string? Purchase { get; set; }
+
+    [JsonPropertyName("item")]
+    public string? Item { get; set; }
+
+    [JsonPropertyName("targetId")]
+    public int? TargetId { get; set; }
+
+    [JsonPropertyName("canBuy")]
+    public bool? CanBuy { get; set; }
+
+    [JsonPropertyName("itemSlots")]
+    public int? ItemSlots { get; set; }
+
+    [JsonPropertyName("catalog")]
+    public List<CatalogEntry>? Catalog { get; set; }
+
+    [JsonPropertyName("storePlayers")]
+    public List<StorePlayer>? StorePlayers { get; set; }
 }
