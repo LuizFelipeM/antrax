@@ -30,16 +30,31 @@ public sealed class TransportSyncTests
     {
         var buffer = new SnapshotBuffer();
         var t0 = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
-        buffer.Ingest(Arena(tick: 1, x: 0, remoteX: 0, projectileX: 0), t0);
+        buffer.Ingest(Arena(tick: 1, x: 0, remoteX: 0, projectileX: 0, localProjectileX: 0), t0);
         buffer.Ingest(Bomb(tick: 1, x: 0), t0);
-        buffer.Ingest(Arena(tick: 2, x: 0, remoteX: 10, projectileX: 8), t0.AddMilliseconds(40));
+        buffer.Ingest(Arena(tick: 2, x: 0, remoteX: 10, projectileX: 8, localProjectileX: 8), t0.AddMilliseconds(40));
         buffer.Ingest(Bomb(tick: 2, x: 4), t0.AddMilliseconds(40));
 
         var sample = buffer.Sample(t0.AddMilliseconds(40), TimeSpan.FromMilliseconds(20), localPlayerId: 1);
         Assert.Equal(0, sample.Players[1].X);
         Assert.Equal(5, sample.Players[2].X, 3);
-        Assert.Equal(4, sample.Projectiles[7].X, 3);
+        Assert.Equal(4, sample.Projectiles[8].X, 3);
+        Assert.Equal(8, sample.Projectiles[7].X, 3);
         Assert.Equal(2, sample.BombX!.Value, 3);
+    }
+
+    [Fact]
+    public void LocalShotsDrawOnTheSameClockAsTheLocalBody()
+    {
+        var buffer = new SnapshotBuffer();
+        var t0 = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        buffer.Ingest(Arena(tick: 1, x: 0, remoteX: 0, projectileX: 0, localProjectileX: 1), t0);
+        buffer.Ingest(Arena(tick: 2, x: 4, remoteX: 10, projectileX: 8, localProjectileX: 5), t0.AddMilliseconds(40));
+
+        var sample = buffer.Sample(t0.AddMilliseconds(40), TimeSpan.FromMilliseconds(20), localPlayerId: 1);
+        Assert.Equal(4, sample.Players[1].X);
+        Assert.Equal(5, sample.Projectiles[7].X, 3);
+        Assert.Equal(4, sample.Projectiles[8].X, 3);
     }
 
     [Fact]
@@ -67,7 +82,12 @@ public sealed class TransportSyncTests
         Assert.Equal(6, sample.Players[2].X);
     }
 
-    private static ProtocolMessage Arena(int tick, double x, double remoteX = 1, double projectileX = 0)
+    private static ProtocolMessage Arena(
+        int tick,
+        double x,
+        double remoteX = 1,
+        double projectileX = 0,
+        double localProjectileX = 0)
     {
         return new ProtocolMessage
         {
@@ -80,7 +100,8 @@ public sealed class TransportSyncTests
             ],
             Projectiles =
             [
-                new ProjectileState { ProjectileId = 7, OwnerId = 1, X = projectileX, Y = 0 },
+                new ProjectileState { ProjectileId = 7, OwnerId = 1, X = localProjectileX, Y = 0 },
+                new ProjectileState { ProjectileId = 8, OwnerId = 2, X = projectileX, Y = 0 },
             ],
         };
     }

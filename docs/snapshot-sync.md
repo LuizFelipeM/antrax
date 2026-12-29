@@ -50,8 +50,9 @@ A snapshot with a tick older than the one already held is ignored.
 The windowed client stores the last two arena snapshots and the last two bomb snapshots. Each frame it draws:
 
 - the local body at the latest server position
+- the local player's projectiles at those same latest positions
 - remote bodies between the previous and current snapshots
-- projectiles between those snapshots
+- other projectiles between those snapshots
 - the bomb between those snapshots
 
 The interpolation delay is 20 ms, one arena tick. The client does not predict the local character in this slice.

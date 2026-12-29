@@ -65,7 +65,7 @@ A clean 1v1 kill takes 2.4 to 5 seconds from the first landed hit to the last.
 - The server resolves every hit on the arena tick of about 20 ms. There is no lag compensation.
 - Every character has a circular hitbox with a 0.4 m radius. Players pass through each other.
 - A melee swing hits each enemy whose hitbox touches the arc, unless cover lies between the two centers.
-- A projectile starts at the attacker's center and travels straight. Each tick the server sweeps its path. It stops at the first enemy, cover block, or outer wall it touches, or at the end of its range.
+- An accepted projectile attack resolves on the next arena tick, after that tick's movement. The bolt launches from the attacker's center at that moment and travels straight. Range is measured from that launch point and does not follow the moving shooter. Each later tick the server sweeps its path. It stops at the first enemy, cover block, or outer wall it touches, or at the end of its range.
 - Cover blocks every attack.
 - Friendly fire is off. Attacks pass through teammates and dead bodies.
 - A projectile keeps flying if its owner dies and is removed if its owner disconnects.
@@ -86,7 +86,7 @@ A clean 1v1 kill takes 2.4 to 5 seconds from the first landed hit to the last.
 
 ## Protocol
 
-Combat uses the live UDP RPC path. A combat query is still answered with a `combat` snapshot or an `error`. The windowed client sends `attack` without waiting for that snapshot, and draws projectiles from interpolated tick snapshots. See [Snapshot sync](snapshot-sync.md).
+Combat uses the live UDP RPC path. A combat query is still answered with a `combat` snapshot or an `error`. The windowed client sends `attack` without waiting for that snapshot. It draws the local player's projectiles on the same latest-snapshot clock as the local body, and interpolates other projectiles between tick snapshots. See [Snapshot sync](snapshot-sync.md).
 
 | Message | Fields | Meaning |
 | --- | --- | --- |
