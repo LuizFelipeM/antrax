@@ -346,7 +346,7 @@ Recorded versions used for the first harness:
 dotnet run --project src/Antrax.Cli -- start-server
 ```
 
-The server listens on `127.0.0.1:17777` by default, for both TCP and UDP. It prints `SERVER_FINGERPRINT` and then `SERVER_READY` when it is accepting connections. Harness clients still join over TCP.
+The server listens on UDP `127.0.0.1:17777` by default. It prints `SERVER_FINGERPRINT` and then `SERVER_READY` when it is accepting connections. Harness clients join over UDP RPC and pin that fingerprint.
 
 Stop it with:
 
@@ -445,7 +445,7 @@ Developer harness commands take flags. See [Developer CLI](cli.md).
 | Flag | Default | Meaning |
 | --- | --- | --- |
 | `--host` | `127.0.0.1` | Server bind / client connect host |
-| `--port`, `-p` | `17777` | TCP port |
+| `--port`, `-p` | `17777` | UDP port |
 | `--log-dir`, `-ld` | `logs/harness` | Log directory |
 | `--godot`, `-g` | unset | Optional path to the Godot .NET binary |
 | `--tools-dir`, `-td` | `~/.local` | Where `ensure-tools` installs Godot |

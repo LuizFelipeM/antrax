@@ -16,7 +16,7 @@ See [Architecture](architecture.md) and [Harness](harness.md).
 
 - Godot 4 C# client in `client/`
 - Dedicated C# server in `src/Antrax.Server/`
-- Shared C# protocol in `src/Antrax.Protocol/` (TCP newline JSON)
+- Shared C# protocol in `src/Antrax.Protocol/` (UDP RPC)
 - Default endpoint `127.0.0.1:17777`, overridable with `ANTRAX_HOST` and `ANTRAX_PORT`
 - Messages: `join`, `join_ack`, `ping`, `pong`, `session`, `session_state`, `error`
 - `join_ack` returns a server-assigned `playerId`
@@ -53,7 +53,7 @@ A later match may start with 2 players, and sides must stay even, so that first 
 
 One running dedicated server process is one session.
 
-A player is in the session after a successful `join` / `join_ack` on an open TCP connection.
+A player is in the session after a successful `join` / `join_ack` on an open UDP session.
 
 The session view lists every player currently in the session. For this slice the session must hold two joined clients at once. Capacity up to six clients is recorded in [Session up to 3v3](session-up-to-3v3.md).
 
@@ -73,7 +73,7 @@ A reconnect after a dropped connection is a new join. Whether the server reuses 
 
 ## Both clients kept connected
 
-After both clients have joined, both TCP connections stay open.
+After both clients have joined, both UDP sessions stay open.
 
 Each joined client can send `ping` and receive `pong` while the other client remains joined. One client's ping/pong does not drop the other client.
 
@@ -100,7 +100,7 @@ The view is connectivity state only. It has no sides, ready flags, score, positi
 
 ## Protocol for this slice
 
-Keep the current TCP newline JSON framing and the current message types. Later match code can extend `Antrax.Protocol`.
+Keep the live UDP RPC path and the current message types. Later match code can extend `Antrax.Protocol`.
 
 Add two messages:
 

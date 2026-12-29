@@ -224,6 +224,11 @@ public sealed class UdpGameClient : IGameClient
         if (TryLocalRefuse(message, out var local))
         {
             _errors.Enqueue(local);
+            if (QueueReplies)
+            {
+                _replies.Writer.TryWrite(local);
+            }
+
             return;
         }
 

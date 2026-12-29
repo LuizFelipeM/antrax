@@ -3,7 +3,7 @@ namespace Antrax.Protocol;
 /// <summary>
 /// Byte-transport boundary for one protocol connection.
 /// Game code sends and receives <see cref="ProtocolMessage"/> values through this
-/// interface and does not depend on TCP, sockets, or newline framing.
+/// interface and does not depend on sockets or packet framing.
 /// </summary>
 public interface IMessageChannel : IDisposable
 {
@@ -24,7 +24,7 @@ public interface IMessageChannel : IDisposable
 
     /// <summary>
     /// Wait until queued outbound bytes have been handed to the transport.
-    /// TCP writes complete in <see cref="SendAsync(ProtocolMessage, CancellationToken)"/>.
+    /// The UDP adapter waits until reliable packets leave the send queue.
     /// </summary>
     Task FlushAsync(CancellationToken cancellationToken)
     {

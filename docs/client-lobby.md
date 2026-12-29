@@ -14,7 +14,7 @@ The windowed client in `client/scripts/ArenaPlay.cs` opens on the join screen, w
 
 This slice covers:
 
-- A join screen for the display name, server address, port, and join code
+- A join screen for the display name, server address, port, join code, and server fingerprint
 - A join code that the server checks before accepting a join
 - A lobby view with the roster and ready flags
 - One control to ready up and clear ready
@@ -40,14 +40,15 @@ The windowed client always opens on the join screen. The join screen shows the c
 
 | Detail | Rule |
 | --- | --- |
-| Fields | Display name, server address, port, and join code |
-| Prefill | `ANTRAX_CLIENT_NAME`, `ANTRAX_HOST`, `ANTRAX_PORT`, and `ANTRAX_JOIN_CODE` when set. Otherwise a random `player-` name, `127.0.0.1`, `17777`, and an empty join code |
+| Fields | Display name, server address, port, join code, and server fingerprint |
+| Prefill | `ANTRAX_CLIENT_NAME`, `ANTRAX_HOST`, `ANTRAX_PORT`, `ANTRAX_JOIN_CODE`, and `ANTRAX_FINGERPRINT` when set. Otherwise a random `player-` name, `127.0.0.1`, `17777`, an empty join code, and an empty fingerprint |
 | Packaged default address | Packaged builds keep `127.0.0.1` and `17777` unless `ANTRAX_HOST` or `ANTRAX_PORT` override them. A later approved release may put a playtest server address into the build |
 | Invalid launch port | The screen shows the invalid value and asks for a valid one |
 | Display name | Trim surrounding spaces and require 1 to 16 characters. The server still decides whether the name is free |
 | Server address | An IP address or a host name |
 | Port | A whole number from 1 to 65535 |
 | Join code | A masked field. Surrounding spaces are trimmed. It may be left empty for a local server that has no code |
+| Server fingerprint | The public `SERVER_FINGERPRINT` value. A remote join requires it. A loopback join may pin it from the local server start. A mismatch stops before Join and never sends the join code |
 | Join | Click Join, or press Enter in any field |
 | While connecting | The button reads "Connecting..." and the fields are locked |
 | Time limit | 5 seconds to connect and receive `join_ack` |
@@ -74,7 +75,7 @@ The online server requires a join code.
 
 A refused connection does not join. The client opens a new connection for each retry.
 
-The live windowed client still uses TCP. That TCP connection is not encrypted. The join code keeps out people who find the server address. It does not protect against someone who can read the TCP traffic. The same server also accepts encrypted UDP RPC. The windowed client has not switched to that path.
+The live windowed client uses encrypted UDP RPC. The join code still keeps out people who find the server address. The client pins the server fingerprint before it sends the join code.
 
 ## Lobby view
 
@@ -125,6 +126,7 @@ After a failure the client closes the connection, clears the previous match from
 | Failure | Message shown |
 | --- | --- |
 | Server unreachable, or no `join_ack` within 5 seconds | "Could not reach the server at ADDRESS:PORT" |
+| Fingerprint mismatch | "Server fingerprint does not match". The fingerprint field is selected |
 | `invalid join code` | "Wrong or missing join code". The join code field is selected |
 | `lobby is full` | "The lobby is full (6 players)" |
 | `name already in use` | "That name is already in use". The name field is selected |
@@ -149,7 +151,7 @@ The lobby leaves room above its panel for a one-line result from the last match.
 
 ## Protocol
 
-This slice keeps the TCP newline JSON framing and adds no message types.
+This slice uses the live UDP RPC path and adds no message types.
 
 | Message | Use |
 | --- | --- |

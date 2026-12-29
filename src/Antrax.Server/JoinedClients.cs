@@ -12,7 +12,7 @@ internal sealed class JoinedClients
     internal static bool DropNextUdpSnapshot =
         string.Equals(Environment.GetEnvironmentVariable("ANTRAX_UDP_DROP_NEXT_SNAPSHOT"), "1", StringComparison.Ordinal);
 #else
-    internal static bool DropNextUdpSnapshot = false;
+    internal static bool DropNextUdpSnapshot;
 #endif
 
     private readonly ConcurrentDictionary<int, IMessageChannel> _channels = new();

@@ -164,6 +164,18 @@ public sealed class UdpRpcTests
     }
 
     [Fact]
+    public void FingerprintPinReadsTheLocalServerStartLine()
+    {
+        using var identity = RpcServerIdentity.Create();
+        var text = $"SERVER_FINGERPRINT {identity.FingerprintHex}\nSERVER_READY host=127.0.0.1 port=17777\n";
+        Assert.Equal(identity.FingerprintHex, RpcFingerprintPin.ReadFromText(text));
+        Assert.True(RpcFingerprintPin.TryResolve("203.0.113.10", identity.FingerprintHex, out var resolved, out _));
+        Assert.Equal(identity.FingerprintHex, resolved);
+        Assert.False(RpcFingerprintPin.TryResolve("203.0.113.10", "", out _, out var reason));
+        Assert.Equal("Server fingerprint is required", reason);
+    }
+
+    [Fact]
     public void FingerprintIsSha256OfTheIdentityPublicKey()
     {
         using var identity = RpcServerIdentity.Create();

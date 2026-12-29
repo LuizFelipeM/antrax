@@ -2,7 +2,7 @@ namespace Antrax.Protocol;
 
 /// <summary>
 /// Reliability class for one outbound game call.
-/// The TCP adapter sends every class reliably. The UDP adapter honors the class.
+/// The UDP adapter honors the class.
 /// </summary>
 public enum MessageDelivery
 {

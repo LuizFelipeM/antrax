@@ -96,7 +96,7 @@ Crowd-control effects and skills with an effect do not exist yet. `GameSession.A
 
 ## Protocol
 
-The bomb keeps the TCP newline JSON framing. A bomb query is still answered with a `bomb` snapshot or an `error`. During a match the server also pushes `bomb` on each arena tick. The windowed client interpolates the bomb between those snapshots. See [Snapshot sync](snapshot-sync.md).
+The bomb uses the live UDP RPC path. A bomb query is still answered with a `bomb` snapshot or an `error`. During a match the server also pushes `bomb` on each arena tick. The windowed client interpolates the bomb between those snapshots. See [Snapshot sync](snapshot-sync.md).
 
 | Message | Fields | Meaning |
 | --- | --- | --- |

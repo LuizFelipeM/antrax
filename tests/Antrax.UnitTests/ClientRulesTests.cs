@@ -19,6 +19,13 @@ public sealed class ClientRulesTests
 
         session.PortText = "17777";
         Assert.True(session.TryValidate(out reason));
+
+        session.Host = "203.0.113.10";
+        Assert.False(session.TryValidate(out reason));
+        Assert.Equal("Server fingerprint is required", reason);
+
+        session.Fingerprint = new string('a', 64);
+        Assert.True(session.TryValidate(out reason));
     }
 
     [Fact]
@@ -27,11 +34,13 @@ public sealed class ClientRulesTests
         var previousHost = Environment.GetEnvironmentVariable("ANTRAX_HOST");
         var previousPort = Environment.GetEnvironmentVariable("ANTRAX_PORT");
         var previousCode = Environment.GetEnvironmentVariable("ANTRAX_JOIN_CODE");
+        var previousFingerprint = Environment.GetEnvironmentVariable("ANTRAX_FINGERPRINT");
         try
         {
             Environment.SetEnvironmentVariable("ANTRAX_HOST", null);
             Environment.SetEnvironmentVariable("ANTRAX_PORT", null);
             Environment.SetEnvironmentVariable("ANTRAX_JOIN_CODE", null);
+            Environment.SetEnvironmentVariable("ANTRAX_FINGERPRINT", null);
             var defaults = ClientLobbySession.FromLaunchSettings();
             Assert.Equal("127.0.0.1", defaults.Host);
             Assert.Equal("17777", defaults.PortText);
@@ -44,12 +53,17 @@ public sealed class ClientRulesTests
             Assert.Equal("203.0.113.10", overridden.Host);
             Assert.Equal("18000", overridden.PortText);
             Assert.Equal("playtest-code", overridden.JoinCode);
+
+            Environment.SetEnvironmentVariable("ANTRAX_FINGERPRINT", new string('b', 64));
+            var pinned = ClientLobbySession.FromLaunchSettings();
+            Assert.Equal(new string('b', 64), pinned.Fingerprint);
         }
         finally
         {
             Environment.SetEnvironmentVariable("ANTRAX_HOST", previousHost);
             Environment.SetEnvironmentVariable("ANTRAX_PORT", previousPort);
             Environment.SetEnvironmentVariable("ANTRAX_JOIN_CODE", previousCode);
+            Environment.SetEnvironmentVariable("ANTRAX_FINGERPRINT", previousFingerprint);
         }
     }
 

@@ -79,7 +79,7 @@ public sealed class AntraxRpcFacadeTests
     }
 
     [Fact]
-    public void LiveLobbyAndArenaStayOnTcpAndDoNotConstructTheFacade()
+    public void LiveLobbyAndArenaUseUdpAndDoNotConstructTheFacade()
     {
         var root = FindRepoRoot();
         foreach (var relative in new[]
@@ -96,7 +96,9 @@ public sealed class AntraxRpcFacadeTests
         }
 
         var lobby = File.ReadAllText(Path.Combine(root, "client", "scripts", "ClientLobbySession.cs"));
-        Assert.Contains("TcpGameClient", lobby, StringComparison.Ordinal);
+        Assert.Contains("UdpGameClient", lobby, StringComparison.Ordinal);
+        Assert.DoesNotContain("TcpGameClient", lobby, StringComparison.Ordinal);
+        Assert.Contains("Fingerprint", lobby, StringComparison.Ordinal);
     }
 
     [Fact]

@@ -281,6 +281,13 @@ internal static class PackageCommands
                     ["ANTRAX_HOST"] = host,
                     ["ANTRAX_PORT"] = port,
                     ["ANTRAX_JOIN_CODE"] = null,
+                    ["ANTRAX_FINGERPRINT"] = Antrax.Rpc.RpcFingerprintPin.TryReadFromFile(
+                        string.IsNullOrWhiteSpace(packaged)
+                            ? Path.Combine(CliDefaults.HarnessLogDir(args), "server.log")
+                            : Path.Combine(logDir, "exported-server.log")),
+                    ["ANTRAX_SERVER_LOG"] = string.IsNullOrWhiteSpace(packaged)
+                        ? Path.Combine(CliDefaults.HarnessLogDir(args), "server.log")
+                        : Path.Combine(logDir, "exported-server.log"),
                 },
                 timeoutSeconds: 60,
                 stdoutPath: clientLog);

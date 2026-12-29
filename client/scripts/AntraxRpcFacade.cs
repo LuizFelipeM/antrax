@@ -2,7 +2,7 @@ namespace Antrax.Client;
 
 /// <summary>
 /// Godot-like named RPC calls on top of <see cref="IAntraxRpcPeer"/>.
-/// CallLocal is always false. This type does not open TCP, does not touch
+/// CallLocal is always false. This type does not open sockets, does not touch
 /// Godot MultiplayerAPI, and is unused by the live lobby and arena path.
 /// </summary>
 internal sealed class AntraxRpcFacade

@@ -7,7 +7,7 @@ namespace Antrax.Client;
 /// reliable, unreliable, or unreliable-ordered delivery, and read
 /// <see cref="GetRemoteSenderId"/>. Packets stay Antrax bytes on
 /// <see cref="IAntraxRpcPeer"/>. This node does not assign
-/// Multiplayer.MultiplayerPeer and is not on the live TCP lobby or arena path.
+/// Multiplayer.MultiplayerPeer and is not on the live UDP lobby or arena path.
 /// Godot <c>Node.Rpc</c> is left unused so game traffic cannot fall through
 /// to SceneMultiplayer.
 /// </summary>

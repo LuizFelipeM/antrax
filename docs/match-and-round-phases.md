@@ -24,7 +24,7 @@ See [Architecture](architecture.md), [Harness](harness.md), [Session up to 3v3](
 
 - Godot 4 C# client in `client/`
 - Dedicated C# server in `src/Antrax.Server/`
-- Shared C# protocol in `src/Antrax.Protocol/` (TCP newline JSON)
+- Shared C# protocol in `src/Antrax.Protocol/` (UDP RPC)
 - Default endpoint `127.0.0.1:17777`, overridable with `ANTRAX_HOST` and `ANTRAX_PORT`
 - Messages: `join`, `join_ack`, `ping`, `pong`, `session`, `session_state`, `ready`, `unready`, `lobby`, `lobby_state`, `phase`, `timer`, `sides`, `score`, `move`, `aim`, `arena`, `character`, `attack`, `skill`, `combat`, `bomb`, `bomb_throw`, `bomb_plant`, `bomb_defuse`, `error`
 - `join_ack` returns a server-assigned `playerId`
@@ -284,7 +284,7 @@ A connection that sends no protocol message for 2 minutes is closed. The player 
 
 ## Protocol for this slice
 
-Keep the current TCP newline JSON framing.
+Keep the live UDP RPC path.
 
 | Direction | Type | Purpose |
 | --- | --- | --- |
