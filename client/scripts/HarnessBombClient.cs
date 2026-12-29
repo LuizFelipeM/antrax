@@ -212,7 +212,7 @@ internal sealed class HarnessBombClient : IDisposable
         Require(defused.BombState == BombStates.None, "The bomb stayed after the round ended");
         GD.Print("CLIENT_BOMB_DEFUSE winner=protect cause=objective");
 
-        // Round 2: the carrier dies, a teammate takes the bomb, and protect is eliminated after a plant.
+        // Round 2: the carrier dies, a teammate takes the bomb, and protect is wiped after a plant.
         await WaitPhaseAsync(first, MatchPhases.RoundLive);
         await WalkAsync(mate, -13, 0.5);
         await WaitBombAsync(mate, b => b.CarrierId == mate.Id);
@@ -232,9 +232,12 @@ internal sealed class HarnessBombClient : IDisposable
         GD.Print("CLIENT_BOMB_PLANT site=B");
         await KillAsync(guard, carrier);
         await LeaveAsync(backup, carrier);
-        var eliminated = await WaitRoundEndAsync(first);
-        Require(eliminated.RoundEndCause == RoundEndOrder.Elimination && eliminated.Side == LobbySides.Conquer, $"Expected a conquer elimination win after a plant, got {eliminated.RoundEndCause} {eliminated.Side}");
-        GD.Print("CLIENT_BOMB_POST_PLANT_ELIMINATION winner=conquer cause=elimination");
+        var afterWipe = await BombAsync(first);
+        Require(afterWipe.Phase == MatchPhases.RoundLive && afterWipe.BombState == BombStates.Planted, "Eliminating protect after a plant ended the round");
+        GD.Print("CLIENT_BOMB_POST_PLANT_ELIMINATION continues=true");
+        var secured = await WaitRoundEndAsync(first);
+        Require(secured.RoundEndCause == RoundEndOrder.Objective && secured.Side == LobbySides.Conquer, $"Expected a conquer secure win after protect was wiped, got {secured.RoundEndCause} {secured.Side}");
+        GD.Print("CLIENT_BOMB_POST_PLANT_SECURE winner=conquer cause=objective");
 
         // Round 3 after the swap: a disconnected carrier drops the bomb, and a disconnected defuser stops defusing.
         var newcomer = await JoinAsync("harness-bomb-newcomer");
@@ -259,9 +262,11 @@ internal sealed class HarnessBombClient : IDisposable
         await LeaveAsync(mate, guard);
         Require((await BombAsync(guard)).BombAction == BombActions.None, "A disconnected defuser kept defusing");
         await LeaveAsync(carrier, guard);
-        var emptied = await WaitRoundEndAsync(guard);
-        Require(emptied.RoundEndCause == RoundEndOrder.Elimination && emptied.Side == LobbySides.Conquer, $"Expected a conquer elimination win, got {emptied.RoundEndCause} {emptied.Side}");
-        GD.Print("CLIENT_BOMB_DEFUSER_DISCONNECT defuse=reset emptied=elimination");
+        var emptied = await BombAsync(guard);
+        Require(emptied.Phase == MatchPhases.RoundLive && emptied.BombState == BombStates.Planted, "Emptying protect after a plant ended the round");
+        var laterSecure = await WaitRoundEndAsync(guard);
+        Require(laterSecure.RoundEndCause == RoundEndOrder.Objective && laterSecure.Side == LobbySides.Conquer, $"Expected a conquer secure win after protect disconnected, got {laterSecure.RoundEndCause} {laterSecure.Side}");
+        GD.Print("CLIENT_BOMB_DEFUSER_DISCONNECT defuse=reset emptied=continues");
     }
 
     private async Task RunTimerMatchAsync()

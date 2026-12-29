@@ -42,7 +42,7 @@ The unit tests cover server and client rules without starting Godot and without 
 | Phases | Match start leads into a live round, protect wins on timer expiry, sides swap after 2 rounds, first to 3 returns to the lobby, and round end lasts 5 seconds |
 | Arena | Role spawns, screen-relative WASD, walls, cover, late-join wait, and spawns after the swap |
 | Combat | Character picks, fallback assignment, friendly fire off, cover blocking a shot, elimination, and the next-round health reset |
-| Bomb | Floor spawn, conquer pickup, plant interrupt, secure, defuse, and a drop on carrier death |
+| Bomb | Floor spawn, conquer pickup, plant interrupt, secure, defuse, a drop on carrier death, and that eliminating protect after a plant does not end the round |
 | Match | A timer match can reach first to 3 and return to a cleared lobby |
 | Client lobby | Join-screen validation and lobby status lines |
 | Match HUD | Score mapping, the swap-safe score read, round results, team colors, refused-action feedback, and spectating a living teammate |

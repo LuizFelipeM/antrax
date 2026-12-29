@@ -77,8 +77,9 @@ A clean 1v1 kill takes 2.4 to 5 seconds from the first landed hit to the last.
 - Health is a whole number and does not regenerate. A player dies at 0 health.
 - Each live round starts with full health and a ready cooldown.
 - A dead player cannot move, aim, or attack for the rest of that live round. After the round ends, that player may move again.
-- A side is fully eliminated when none of its connected playing players is alive. The other side wins with cause `elimination`.
-- A side emptied by disconnects loses by elimination. A side that still has a living player continues short-handed.
+- A side is fully eliminated when none of its connected playing players is alive. Before a plant, the other side wins with cause `elimination`.
+- After a plant, eliminating protect does not end the round. Protect can still defuse. Conquer wins when the bomb stays secure. Before a plant, full elimination still ends the round.
+- A side emptied by disconnects loses by elimination. After a plant, emptying protect does not end the round. A side that still has a living player continues short-handed.
 - If both sides are eliminated on the same tick, protect wins.
 - If round-end events happen together, objective wins, then elimination, then timer.
 - An accepted attack or a death interrupts that player's plant or defuse. Taking damage does not. A carrier who dies drops the bomb. See [Round objective](round-objective.md).

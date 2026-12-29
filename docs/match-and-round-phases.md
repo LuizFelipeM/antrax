@@ -4,7 +4,7 @@
 
 This page records the server-authoritative phase machine for Antrax. The lobby starts a match. The server then runs match start, live rounds, round end, intermission, match end, and return to lobby.
 
-The settled phases are lobby, match start, round live, round end, intermission, match end, and return to lobby. Match start lasts 30 seconds. Intermission lasts 30 seconds. A live round lasts 180 seconds. Protect wins if that timer expires before a successful plant is secured. A round also ends on the bomb objective or on full elimination. If the bomb is planted, the round continues until the 40-second secure finishes, protect defuses, or either side is fully eliminated. If round-end events happen together, objective wins, then elimination, then timer. The bomb plant is recorded in [Round objective](round-objective.md). Combat, input, and death are recorded in [Combat, input, and death](combat-input-death.md). Skill effects stay open. Friendly fire is off. During match start, round end, intermission, and match end, players may move and change ready, and may not fight. A disconnect after match start removes that player. The match continues short-handed. Remaining players keep their sides. There is no side reassignment. Sides swap after 2 rounds. Spawns follow the new role after the swap. Dead players stay dead until the round ends. The match is first to 3 round wins. After a match starts, a late joiner is accepted while fewer than six players are connected, assigned a side immediately, fills the smaller side or either open side on a tie, and cannot play until the next round. A 1v1 start plus one late join is 2v1, and that 2v1 is correct. A seventh concurrent join is refused. Crystal claim is no longer the settled objective. The bomb is built. The phase check proves the timer end.
+The settled phases are lobby, match start, round live, round end, intermission, match end, and return to lobby. Match start lasts 30 seconds. Intermission lasts 30 seconds. A live round lasts 180 seconds. Protect wins if that timer expires before a successful plant is secured. A round also ends on the bomb objective or on full elimination. If the bomb is planted, the round continues until the 40-second secure finishes or protect defuses. Eliminating protect after a plant does not end the round. If round-end events happen together, objective wins, then elimination, then timer. The bomb plant is recorded in [Round objective](round-objective.md). Combat, input, and death are recorded in [Combat, input, and death](combat-input-death.md). Skill effects stay open. Friendly fire is off. During match start, round end, intermission, and match end, players may move and change ready, and may not fight. A disconnect after match start removes that player. The match continues short-handed. Remaining players keep their sides. There is no side reassignment. Sides swap after 2 rounds. Spawns follow the new role after the swap. Dead players stay dead until the round ends. The match is first to 3 round wins. After a match starts, a late joiner is accepted while fewer than six players are connected, assigned a side immediately, fills the smaller side or either open side on a tie, and cannot play until the next round. A 1v1 start plus one late join is 2v1, and that 2v1 is correct. A seventh concurrent join is refused. Crystal claim is no longer the settled objective. The bomb is built. The phase check proves the timer end.
 
 During match start, round end, intermission, and match end, players may move and change ready, and may not fight. A disconnect after match start removes that player. The match continues short-handed. Remaining players keep their sides. Sides swap after 2 rounds. The match is first to 3 round wins. After match end, players return to the lobby.
 
@@ -58,7 +58,7 @@ This slice covers:
 - A live-round timer of 180 seconds
 - Protect wins the round if that timer expires before a successful plant is secured
 - A round also ends on the bomb objective or on full elimination
-- If the bomb is planted, the round continues until the 40-second secure finishes, protect defuses, or either side is fully eliminated
+- If the bomb is planted, the round continues until the 40-second secure finishes or protect defuses. Eliminating protect after a plant does not end the round
 - If round-end events happen together, objective wins, then elimination, then timer
 - Ready changes with no fighting during match start, round end, intermission, and match end
 - A disconnect after match start that removes that player, continues the match short-handed, and leaves remaining players on their current sides
@@ -142,7 +142,7 @@ Players who were in the lobby at match start may play the first round on their a
 
 A live round is one contest on the shared map. Conquer plants a bomb to gather the crystals. Protect stops that plant. See [Round objective](round-objective.md).
 
-The live round lasts 180 seconds. The server owns that timer. The timer runs while the round is live and no bomb is planted. Protect wins if that timer expires before a successful plant is secured. If the bomb is planted, the round continues until the 40-second secure finishes, protect defuses, or either side is fully eliminated.
+The live round lasts 180 seconds. The server owns that timer. The timer runs while the round is live and no bomb is planted. Protect wins if that timer expires before a successful plant is secured. If the bomb is planted, the round continues until the 40-second secure finishes or protect defuses. Eliminating protect after a plant does not end the round.
 
 During a live round:
 
@@ -151,7 +151,7 @@ During a live round:
 - The conquer team tries to plant a bomb to gather the crystals. The protect team tries to stop that plant.
 - A dead player stays dead until the round ends.
 - A player may not change ready.
-- A disconnect removes that player. The round continues short-handed while that side still has a living player. A side emptied by disconnects loses by elimination. Remaining players keep their sides.
+- A disconnect removes that player. The round continues short-handed while that side still has a living player. Before a plant, a side emptied by disconnects loses by elimination. After a plant, emptying protect does not end the round. Remaining players keep their sides.
 - A player who joined after match start cannot play until the next round.
 
 How players move and aim is recorded in [Isometric arena](isometric-arena.md). Each player's camera is semi-fixed. It follows that player's character, and it also moves toward the mouse direction, up to a maximum distance where the player's character is still visible on one edge of the camera. This is exactly how Battlerite does it. How they fight, the first kit, friendly fire, and death are recorded in [Combat, input, and death](combat-input-death.md). Players may fight during a live round. Skill effects stay open. This phase records that a round is live, timed, and closed only by a settled round-end event. The bomb-plant method is recorded in [Round objective](round-objective.md). The first phase proof ends a live round when the 180-second timer expires. Elimination and objective ends are built.
@@ -168,9 +168,9 @@ When the timer expires before a successful plant is secured, protect wins the ro
 
 Conquer plants a bomb to gather the crystals. Protect stops that plant. A finished 40-second secure after a successful plant ends the round for conquer. A defuse ends the round for protect. Protect eliminating the other team before the plant also ends the round for protect. The plant, secure, and defuse rules are recorded in [Round objective](round-objective.md). Crystal claim is no longer the settled objective.
 
-Full elimination still ends the round. The side that is not fully eliminated wins the round. Combat death is recorded in [Combat, input, and death](combat-input-death.md). A player dies when health reaches 0. Friendly fire is off.
+Before a plant, full elimination still ends the round. The side that is not fully eliminated wins the round. After a plant, eliminating protect does not end the round. Protect can still defuse. Conquer wins when the bomb stays secure. Combat death is recorded in [Combat, input, and death](combat-input-death.md). A player dies when health reaches 0. Friendly fire is off.
 
-If the bomb is planted, the round continues until the 40-second secure finishes, protect defuses, or either side is fully eliminated. The 180-second timer does not end that planted round by itself. The bomb slice produces those events.
+If the bomb is planted, the round continues until the 40-second secure finishes or protect defuses. Eliminating protect after a plant does not end the round. The 180-second timer does not end that planted round by itself. The bomb slice produces those events.
 
 If two settled round-end events happen together, the server uses this order: objective, then elimination, then timer.
 
@@ -188,7 +188,7 @@ Match start lasts 30 seconds. Intermission lasts 30 seconds. A live round lasts 
 
 Protect wins the round if the timer expires before a successful plant is secured.
 
-If the bomb is planted, the round continues until the 40-second secure finishes, protect defuses, or either side is fully eliminated.
+If the bomb is planted, the round continues until the 40-second secure finishes or protect defuses. Eliminating protect after a plant does not end the round.
 
 The `timer` message reports the remaining whole seconds of the current timed phase. Untimed phases report 0, and so does a live round after the bomb is planted.
 
@@ -204,11 +204,13 @@ This slice records those end events and the settled winners:
 - The 40-second secure after a successful plant finishes: conquer wins.
 - Protect defuses the planted bomb: protect wins.
 - Protect eliminates the other team before the plant: protect wins.
-- One side fully eliminated: the other side wins.
+- One side fully eliminated before a plant: the other side wins.
+- Conquer fully eliminated after a plant: protect wins.
+- Protect fully eliminated after a plant: the round stays live. Protect can still defuse. Conquer wins when the bomb stays secure.
 
-If the bomb is planted, the round continues until the 40-second secure finishes, protect defuses, or either side is fully eliminated.
+If the bomb is planted, the round continues until the 40-second secure finishes or protect defuses. Eliminating protect after a plant does not end the round.
 
-Full elimination still ends a round.
+Before a plant, full elimination still ends a round.
 
 If round-end events happen together, objective wins, then elimination, then timer.
 
@@ -228,7 +230,7 @@ A disconnect after match start removes that player. The match continues short-ha
 
 That rule covers match start, round live, round end, intermission, and match end. The remaining connected players stay in the match. The match does not return to the lobby because one player dropped. The server does not add a bot to replace the disconnected player. The server does not move a remaining player to the other side.
 
-During a live round, that live round still ends on the bomb objective, on full elimination, or on the 180-second timer. Protect still wins if the timer expires before a successful plant is secured. If the bomb is planted, the round continues until the 40-second secure finishes, protect defuses, or either side is fully eliminated. If round-end events happen together, objective wins, then elimination, then timer.
+During a live round, that live round still ends on the bomb objective, on full elimination, or on the 180-second timer. Protect still wins if the timer expires before a successful plant is secured. If the bomb is planted, the round continues until the 40-second secure finishes or protect defuses. Eliminating protect after a plant does not end the round. If round-end events happen together, objective wins, then elimination, then timer.
 
 After match end, players return to the lobby. A lobby disconnect after that return uses the lobby disconnect rule: remove that player and stay in the lobby. See [Lobby](lobby.md).
 
@@ -341,7 +343,7 @@ The headless harness proves all of the following, with no editor and no human at
 12. Display names must be unique. Player ids are not reused. Idle timeout is 2 minutes.
 13. Conventional Commits stay enforced, and the harness docs describe the new check. The .NET 10 SDK prerequisite stays visible.
 
-This page still records the settled bomb-plant and combat round-end rules: a round also ends on the bomb objective or on full elimination; if the bomb is planted, the round continues until the 40-second secure finishes, protect defuses, or either side is fully eliminated; if round-end events happen together, objective wins, then elimination, then timer; a dead player stays dead until the round ends; friendly fire is off; spawns for the next round follow the new role; a seventh concurrent join is refused. Those rules stay. The bomb plant itself is recorded in [Round objective](round-objective.md). Combat, input, and death are recorded in [Combat, input, and death](combat-input-death.md). The phase check proves the timer end. The bomb is built.
+This page still records the settled bomb-plant and combat round-end rules: a round also ends on the bomb objective or on full elimination; if the bomb is planted, the round continues until the 40-second secure finishes or protect defuses. Eliminating protect after a plant does not end the round; if round-end events happen together, objective wins, then elimination, then timer; a dead player stays dead until the round ends; friendly fire is off; spawns for the next round follow the new role; a seventh concurrent join is refused. Those rules stay. The bomb plant itself is recorded in [Round objective](round-objective.md). Combat, input, and death are recorded in [Combat, input, and death](combat-input-death.md). The phase check proves the timer end. The bomb is built.
 
 Run that proof with:
 

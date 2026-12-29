@@ -604,7 +604,7 @@ public sealed class GameSession
         _objectiveWinner = _arena.TickBomb(deltaSeconds, phaseNow, _phaseEndsAt);
         if (_arena.BombPlanted)
         {
-            // A planted bomb keeps the round open until secure, defuse, or elimination.
+            // A planted bomb keeps the round open until secure or defuse. Eliminating protect does not end it.
             _phaseEndsAt = null;
         }
     }
@@ -640,7 +640,14 @@ public sealed class GameSession
             return LobbySides.Protect;
         }
 
-        return _arena.AnyAlive(LobbySides.Protect) ? null : LobbySides.Conquer;
+        if (_arena.AnyAlive(LobbySides.Protect))
+        {
+            return null;
+        }
+
+        // After a plant, wiping protect does not end the round. A living protect
+        // player can still defuse, and conquer wins only when the secure finishes.
+        return _arena.BombPlanted ? null : LobbySides.Conquer;
     }
 
     private HashSet<Character> TeamCharactersLocked(string? team)

@@ -189,7 +189,7 @@ This rule applies in the lobby, before a match starts.
 
 A player who disconnects after match start is removed. The match continues short-handed. Remaining players keep their sides. The server does not reassign sides on that disconnect.
 
-This is the settled choice. The same short-handed continue applies during a live round, and a side emptied by disconnects loses that round by elimination. See [Match and round phases](match-and-round-phases.md).
+This is the settled choice. The same short-handed continue applies during a live round. A side emptied by disconnects loses that round by elimination, except that emptying protect after a plant does not end the round. See [Match and round phases](match-and-round-phases.md).
 
 ## Protocol for this slice
 

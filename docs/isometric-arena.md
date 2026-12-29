@@ -182,7 +182,7 @@ This page does not change those lobby rules. How the server splits players acros
 
 The phase machine remains the match clock and the phase list. See [Match and round phases](match-and-round-phases.md).
 
-That phase page records lobby, match start, round live, round end, intermission, match end, and return to lobby. A live round lasts 180 seconds. Protect wins if that timer expires before a successful plant is secured. A round also ends on the bomb objective or on full elimination. If the bomb is planted, the round continues until the 40-second secure finishes, protect defuses, or either side is fully eliminated. If round-end events happen together, objective wins, then elimination, then timer. Dead players stay dead until the round ends. The match is first to 3 round wins. After match end, players return to the lobby.
+That phase page records lobby, match start, round live, round end, intermission, match end, and return to lobby. A live round lasts 180 seconds. Protect wins if that timer expires before a successful plant is secured. A round also ends on the bomb objective or on full elimination. If the bomb is planted, the round continues until the 40-second secure finishes or protect defuses. Eliminating protect after a plant does not end the round. If round-end events happen together, objective wins, then elimination, then timer. Dead players stay dead until the round ends. The match is first to 3 round wins. After match end, players return to the lobby.
 
 A live round is one contest on the shared map. Conquer plants a bomb to gather the crystals. Protect stops that plant. That contest uses this shared map and the required isometric camera. See [Round objective](round-objective.md).
 

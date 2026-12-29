@@ -73,7 +73,7 @@ internal static class CommandCatalog
         new("combat-check", "Run the arena check, then prove character picks, speeds, attacks, cover, friendly fire off, death, and elimination.",
             [.. HarnessCommon(), new ParameterSpec("combat-scale", "cb", "Combat-check phase clock.", "4")],
             HarnessLaterChecks.Combat),
-        new("bomb-check", "Run the combat check, then prove bomb spawn, pickup, throw, plant, defuse, interrupts, drops, secure, and the timer around a plant.",
+        new("bomb-check", "Run the combat check, then prove bomb spawn, pickup, throw, plant, defuse, interrupts, drops, that eliminating protect after a plant does not end the round, secure, and the timer around a plant.",
             [.. HarnessCommon(), new ParameterSpec("bomb-scale", "bs", "Bomb-check main-match phase clock.", "4"), new ParameterSpec("bomb-timer-scale", "bt", "Bomb-check timer-match phase clock.", "10")],
             HarnessLaterChecks.Bomb),
         new("match-check", "Run the bomb check, then play a full 1v1 match and a full 3v3 match from lobby back to lobby.",
