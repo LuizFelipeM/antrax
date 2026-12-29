@@ -123,7 +123,8 @@ public sealed class CombatBombMatchTests
             last = Assert.Single(bolts);
             var fromLaunch = Distance(launchX, launchY, last.X, last.Y);
             Assert.True(fromLaunch <= Characters.Vexa.RangeMeters + 1e-6);
-            Assert.True(fromLaunch > previousFromLaunch);
+            // The finishing snapshot holds the last pose once, so travel may stay put there.
+            Assert.True(fromLaunch + 1e-9 >= previousFromLaunch);
             previousFromLaunch = fromLaunch;
         }
 
@@ -132,6 +133,63 @@ public sealed class CombatBombMatchTests
         var shooter = driver.Body(conquer);
         Assert.True(Distance(shooter.X ?? 0, shooter.Y ?? 0, launchX, launchY) > 0.4);
         Assert.True(Distance(shooter.X ?? 0, shooter.Y ?? 0, last!.X, last.Y) < previousFromLaunch);
+    }
+
+    [Fact]
+    public void VexaShotPublishesTheMaxRangePoseThenRemovesIt()
+    {
+        var driver = StartVexaDuel();
+        var conquer = driver.IdOnSide(LobbySides.Conquer);
+        var launch = driver.Body(conquer);
+        var poses = CollectShotPoses(driver, conquer, (launch.X ?? 0) + 20, launch.Y ?? 0);
+
+        Assert.True(poses.Count >= 2);
+        var end = poses[^1];
+        Assert.Equal(Characters.Vexa.RangeMeters, Distance(launch.X ?? 0, launch.Y ?? 0, end.X, end.Y), 6);
+        Assert.Contains(poses, pose => Distance(launch.X ?? 0, launch.Y ?? 0, pose.X, pose.Y) < Characters.Vexa.RangeMeters - 1e-6);
+        Assert.Empty(driver.Session.ArenaSnapshot().Projectiles);
+    }
+
+    [Fact]
+    public void VexaShotPublishesTheEnemyImpactPoseThenRemovesIt()
+    {
+        var driver = StartVexaDuel();
+        var conquer = driver.IdOnSide(LobbySides.Conquer);
+        var protect = driver.IdOnSide(LobbySides.Protect);
+        driver.WalkToward(conquer, 0, 0, 0.8);
+        driver.WalkToward(protect, 1.5, 0, 0.8);
+        var before = driver.Body(protect).Health ?? 0;
+        var target = driver.Body(protect);
+        var poses = CollectShotPoses(driver, conquer, target.X ?? 0, target.Y ?? 0);
+
+        Assert.NotEmpty(poses);
+        var end = poses[^1];
+        var reach = Characters.Vexa.ProjectileRadiusMeters + Characters.HitboxRadiusMeters;
+        Assert.Equal(reach, Distance(end.X, end.Y, target.X ?? 0, target.Y ?? 0), 5);
+        Assert.True((driver.Body(protect).Health ?? 0) < before);
+        driver.Tick(1, 0.02);
+        Assert.Equal(before - Characters.Vexa.Damage, driver.Body(protect).Health);
+        Assert.Empty(driver.Session.ArenaSnapshot().Projectiles);
+    }
+
+    [Fact]
+    public void VexaShotPublishesTheCoverImpactPoseThenRemovesIt()
+    {
+        var driver = StartVexaDuel();
+        var conquer = driver.IdOnSide(LobbySides.Conquer);
+        var protect = driver.IdOnSide(LobbySides.Protect);
+        driver.WalkToward(conquer, -6.2, 6, 0.15);
+        driver.WalkToward(protect, -9.8, 6, 0.15);
+        var blocked = driver.Body(protect).Health;
+        var poses = CollectShotPoses(driver, conquer, driver.Body(protect).X ?? 0, driver.Body(protect).Y ?? 0);
+
+        Assert.NotEmpty(poses);
+        var end = poses[^1];
+        var coverFace = -8 + ArenaMap.CoverHalfSizeMeters + Characters.Vexa.ProjectileRadiusMeters;
+        Assert.Equal(coverFace, end.X, 4);
+        Assert.InRange(end.Y, 5.7, 6.3);
+        Assert.Equal(blocked, driver.Body(protect).Health);
+        Assert.Empty(driver.Session.ArenaSnapshot().Projectiles);
     }
 
     [Fact]
@@ -411,5 +469,38 @@ public sealed class CombatBombMatchTests
             Thread.Sleep(1100);
             driver.Tick();
         }
+    }
+
+    private static List<ProjectileState> CollectShotPoses(SessionDriver driver, int shooter, double aimX, double aimY)
+    {
+        Assert.True(driver.Session.TryAttack(shooter, aimX, aimY, out var error), error);
+        var poses = new List<ProjectileState>();
+        for (var i = 0; i < 80; i++)
+        {
+            driver.Tick(1, 0.02);
+            var live = driver.Session.ArenaSnapshot().Projectiles;
+            if (live.Count == 0)
+            {
+                if (poses.Count > 0)
+                {
+                    return poses;
+                }
+
+                continue;
+            }
+
+            var shot = Assert.Single(live);
+            poses.Add(new ProjectileState
+            {
+                ProjectileId = shot.ProjectileId,
+                OwnerId = shot.OwnerId,
+                Character = shot.Character,
+                X = shot.X,
+                Y = shot.Y,
+            });
+        }
+
+        Assert.Fail("projectile did not leave the snapshot");
+        return poses;
     }
 }

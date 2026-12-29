@@ -108,9 +108,17 @@ internal sealed partial class ArenaSimulation
 
         for (var i = _projectiles.Count - 1; i >= 0; i--)
         {
-            if (!AdvanceProjectile(_projectiles[i], deltaSeconds, damage))
+            var projectile = _projectiles[i];
+            if (projectile.Spent)
             {
+                // The finishing tick already published this pose. Drop it on the next snapshot.
                 _projectiles.RemoveAt(i);
+                continue;
+            }
+
+            if (!AdvanceProjectile(projectile, deltaSeconds, damage))
+            {
+                projectile.Spent = true;
             }
         }
 
@@ -271,19 +279,26 @@ internal sealed partial class ArenaSimulation
 
         if (hitId is not null)
         {
+            MoveProjectile(projectile, hitAt);
             AddDamage(damage, hitId.Value, character.Damage);
             return false;
         }
 
         if (obstacle is not null)
         {
+            MoveProjectile(projectile, obstacle.Value);
             return false;
         }
 
-        projectile.X += projectile.DirX * step;
-        projectile.Y += projectile.DirY * step;
-        projectile.Traveled += step;
+        MoveProjectile(projectile, step);
         return projectile.Traveled < character.RangeMeters - 1e-9;
+    }
+
+    private static void MoveProjectile(Projectile projectile, double distance)
+    {
+        projectile.X += projectile.DirX * distance;
+        projectile.Y += projectile.DirY * distance;
+        projectile.Traveled += distance;
     }
 
     private void AdvanceClock(DateTime utcNow)
@@ -332,5 +347,7 @@ internal sealed partial class ArenaSimulation
         public double Y { get; set; }
 
         public double Traveled { get; set; }
+
+        public bool Spent { get; set; }
     }
 }
