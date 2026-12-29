@@ -43,6 +43,22 @@ public sealed class TransportSyncTests
     }
 
     [Fact]
+    public void ACombatReplyOnTheSameTickDoesNotRewindInterpolation()
+    {
+        var buffer = new SnapshotBuffer();
+        var t0 = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        buffer.Ingest(Arena(tick: 1, x: 0, remoteX: 0), t0);
+        buffer.Ingest(Arena(tick: 2, x: 0, remoteX: 10), t0.AddMilliseconds(40));
+        var combat = Arena(tick: 2, x: 0, remoteX: 10);
+        combat.Type = MessageTypes.Combat;
+        buffer.Ingest(combat, t0.AddMilliseconds(45));
+
+        var sample = buffer.Sample(t0.AddMilliseconds(40), TimeSpan.FromMilliseconds(20), localPlayerId: 1);
+        Assert.Equal(5, sample.Players[2].X, 3);
+        Assert.Equal(MessageTypes.Arena, buffer.LatestArena?.Type);
+    }
+
+    [Fact]
     public void FirstSnapshotHoldsUntilASecondSnapshotArrives()
     {
         var buffer = new SnapshotBuffer();

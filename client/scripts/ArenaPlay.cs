@@ -29,7 +29,6 @@ public partial class ArenaPlay : Node3D
     private string? _hudPhase;
     private ProtocolMessage? _state;
     private static readonly TimeSpan InterpolationDelay = TimeSpan.FromMilliseconds(20);
-    private bool _hudRefreshRunning;
     private bool _attackQueued;
     private string? _pickQueued;
     private readonly Queue<string> _skillsQueued = new();
@@ -223,6 +222,7 @@ public partial class ArenaPlay : Node3D
         {
             ApplyArena(arena);
             _session.NoteArena(arena);
+            DrawMotion();
         }
 
         if (_session.Screen != ClientScreen.Arena)
@@ -236,15 +236,12 @@ public partial class ArenaPlay : Node3D
         if (_session.Snapshots.LatestBomb is { } bomb)
         {
             ApplyBomb(bomb);
+            DrawMotion();
         }
 
         await SendCombatInputAsync(mouseWorld);
         await SendBombInputAsync();
-        if (!_hudRefreshRunning)
-        {
-            _hudRefreshRunning = true;
-            _ = RefreshHudSafeAsync(_state?.Phase);
-        }
+        await RefreshHudAsync(_state?.Phase);
     }
 
     private async Task SendCombatInputAsync(Vector3 aim)
@@ -905,22 +902,6 @@ public partial class ArenaPlay : Node3D
         }
 
         return ArenaCamera.GroundPoint(_camera, mouse, _character);
-    }
-
-    private async Task RefreshHudSafeAsync(string? arenaPhase)
-    {
-        try
-        {
-            await RefreshHudAsync(arenaPhase);
-        }
-        catch (Exception)
-        {
-            _session?.FailLost();
-        }
-        finally
-        {
-            _hudRefreshRunning = false;
-        }
     }
 
     private async Task RefreshHudAsync(string? arenaPhase)

@@ -86,13 +86,32 @@ public sealed class SnapshotBuffer
         ProtocolMessage message,
         DateTime receivedAt)
     {
-        if (current is not null && message.Tick is int incoming && current.Message.Tick is int held && incoming < held)
+        if (current is not null && message.Tick is int incoming && current.Message.Tick is int held)
         {
-            return;
+            if (incoming < held)
+            {
+                return;
+            }
+
+            if (incoming == held)
+            {
+                current = new TimedSnapshot(MergeSnapshot(current.Message, message), current.ReceivedAt);
+                return;
+            }
         }
 
         previous = current;
         current = new TimedSnapshot(message, receivedAt);
+    }
+
+    private static ProtocolMessage MergeSnapshot(ProtocolMessage held, ProtocolMessage incoming)
+    {
+        if (incoming.Type == MessageTypes.Combat && held.Type == MessageTypes.Arena)
+        {
+            incoming.Type = MessageTypes.Arena;
+        }
+
+        return incoming;
     }
 
     private static Dictionary<int, MapPoint> InterpolatePlayers(
