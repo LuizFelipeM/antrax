@@ -74,7 +74,7 @@ The online server requires a join code.
 
 A refused connection does not join. The client opens a new connection for each retry.
 
-The TCP connection is not encrypted. The join code keeps out people who find the server address. It does not protect against someone who can read the network traffic.
+The live windowed client still uses TCP. That TCP connection is not encrypted. The join code keeps out people who find the server address. It does not protect against someone who can read the TCP traffic. The same server also accepts encrypted UDP RPC. The windowed client has not switched to that path.
 
 ## Lobby view
 

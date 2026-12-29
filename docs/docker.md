@@ -17,8 +17,8 @@ Before building the image, install Docker. The image build uses a .NET 10 SDK in
 | Windows server | Out of this step |
 | Local tag | `antrax-server` |
 | Join code | Passed in at start with `--join-code` / `-jc`. Never baked into the image |
-| Listen address | `0.0.0.0:17777` inside the container |
-| Host port | `17777`, the existing default |
+| Listen address | `0.0.0.0:17777` inside the container, TCP and UDP |
+| Host port | `17777`, the existing default. The published mapping stays TCP |
 
 The container binds beyond loopback so the published host port can reach the server. A server bound that way refuses to start without a join code of at least 8 characters. See [Client lobby](client-lobby.md).
 

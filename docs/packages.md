@@ -28,7 +28,7 @@ The packaged server is a self-contained `linux-x64` build for Ubuntu. It needs n
 
 This step does not ship a Windows server package. This step does not ship an Alpine or musl server package. Alpine uses musl, so it would need a separate `linux-musl-x64` build. That choice is left for later.
 
-The packaged server listens on `127.0.0.1:17777` unless `ANTRAX_HOST` or `ANTRAX_PORT` override those values. A server bound beyond loopback needs a join code. Developer starts use `--host`, `--port`, and `--join-code`. See [Client lobby](client-lobby.md) and [Developer CLI](cli.md).
+The packaged server listens on `127.0.0.1:17777` unless `ANTRAX_HOST` or `ANTRAX_PORT` override those values. That process binds TCP and UDP on the same port. Packaged clients still join over TCP. A server bound beyond loopback needs a join code. Developer starts use `--host`, `--port`, and `--join-code`. See [Client lobby](client-lobby.md) and [Developer CLI](cli.md).
 
 ## Join screen
 
