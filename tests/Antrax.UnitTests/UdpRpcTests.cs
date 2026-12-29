@@ -86,6 +86,16 @@ public sealed class UdpRpcTests
     }
 
     [Fact]
+    public void TruncatedClientHelloDoesNotThrow()
+    {
+        var truncated = new byte[RpcProtocol.PrefixSize];
+        RpcProtocol.Magic.CopyTo(truncated);
+        truncated[4] = 1;
+        truncated[6] = (byte)RpcPacketKind.ClientHello;
+        Assert.False(RpcServerHandshake.TryReadHello(truncated, out _, out _, out _, out _));
+    }
+
+    [Fact]
     public void TruncatedUnknownAndWrongVersionFramesFail()
     {
         var payload = RpcCodec.EncodePayload(new ProtocolMessage { Type = MessageTypes.Ping, Id = "probe" }, out var method, out _);

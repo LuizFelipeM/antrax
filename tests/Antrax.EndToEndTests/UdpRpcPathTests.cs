@@ -3,6 +3,7 @@ using System.Net.Sockets;
 using System.Text;
 using Antrax.Protocol;
 using Antrax.Rpc;
+using LiteNetLib;
 
 namespace Antrax.EndToEndTests;
 
@@ -101,6 +102,15 @@ public sealed class UdpRpcPathTests
     }
 
     [Fact]
+    public async Task TruncatedHelloDoesNotStopALaterUdpJoin()
+    {
+        await using var server = await TestServer.StartAsync();
+        await SendTruncatedHelloAsync(server.Port);
+        await using var client = await UdpProtocolClient.JoinAsync(server.Port, server.Fingerprint, "ada");
+        Assert.True(client.PlayerId > 0);
+    }
+
+    [Fact]
     public async Task CapturedJoinDatagramsDoNotContainTheJoinCodeOrName()
     {
         await using var server = await TestServer.StartAsync(joinCode: "throwaway");
@@ -115,6 +125,52 @@ public sealed class UdpRpcPathTests
         Assert.DoesNotContain("joinCode", Encoding.UTF8.GetString(blob), StringComparison.Ordinal);
         Assert.DoesNotContain("ciphername01", Encoding.UTF8.GetString(blob), StringComparison.Ordinal);
         Assert.DoesNotContain("throwaway", server.Log.ToString(), StringComparison.Ordinal);
+    }
+
+    private static async Task SendTruncatedHelloAsync(int port)
+    {
+        var events = new EventBasedNetListener();
+        var manager = new NetManager(events)
+        {
+            IPv6Enabled = false,
+            ChannelsCount = 3,
+        };
+        Assert.True(manager.Start());
+        var connected = new TaskCompletionSource<NetPeer>(TaskCreationOptions.RunContinuationsAsynchronously);
+        events.PeerConnectedEvent += peer => connected.TrySetResult(peer);
+        using var pollCts = new CancellationTokenSource();
+        var poll = Task.Run(() =>
+        {
+            while (!pollCts.IsCancellationRequested && manager.IsRunning)
+            {
+                manager.PollEvents();
+                Thread.Sleep(10);
+            }
+        });
+        try
+        {
+            manager.Connect(new IPEndPoint(IPAddress.Loopback, port), "");
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            var peer = await connected.Task.WaitAsync(timeout.Token);
+            var truncated = new byte[RpcProtocol.PrefixSize];
+            "ANRX"u8.CopyTo(truncated);
+            truncated[4] = 1;
+            truncated[6] = (byte)RpcPacketKind.ClientHello;
+            peer.Send(truncated, 0, DeliveryMethod.ReliableOrdered);
+            await Task.Delay(100);
+        }
+        finally
+        {
+            pollCts.Cancel();
+            manager.Stop();
+            try
+            {
+                await poll.WaitAsync(TimeSpan.FromSeconds(1));
+            }
+            catch (Exception)
+            {
+            }
+        }
     }
 
     private static async Task WaitForPhaseAsync(UdpProtocolClient client, string phase, TimeSpan timeout)

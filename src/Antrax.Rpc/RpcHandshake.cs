@@ -169,20 +169,31 @@ internal sealed class RpcServerHandshake
             return false;
         }
 
-        var reader = new ByteReader(body);
-        nonce = reader.ReadBytes(RpcProtocol.NonceSize).ToArray();
-        if (reader.ReadBool())
+        try
         {
-            cookie = reader.ReadBytes(RpcProtocol.CookieSize).ToArray();
-        }
+            var reader = new ByteReader(body);
+            nonce = reader.ReadBytes(RpcProtocol.NonceSize).ToArray();
+            if (reader.ReadBool())
+            {
+                cookie = reader.ReadBytes(RpcProtocol.CookieSize).ToArray();
+            }
 
-        if (reader.Remaining > 0 && reader.ReadBool())
+            if (reader.Remaining > 0 && reader.ReadBool())
+            {
+                var length = reader.ReadByte();
+                ephemeral = reader.ReadBytes(length).ToArray();
+            }
+
+            return true;
+        }
+        catch (InvalidDataException)
         {
-            var length = reader.ReadByte();
-            ephemeral = reader.ReadBytes(length).ToArray();
+            version = 0;
+            nonce = [];
+            cookie = null;
+            ephemeral = null;
+            return false;
         }
-
-        return true;
     }
 
     public byte[] BuildCookie(string remote, ReadOnlySpan<byte> helloFrame, ReadOnlySpan<byte> nonce)

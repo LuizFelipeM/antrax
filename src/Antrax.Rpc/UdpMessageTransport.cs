@@ -115,8 +115,16 @@ public sealed class UdpMessageListener : IMessageListener
     {
         while (!cancellationToken.IsCancellationRequested)
         {
-            _manager.PollEvents();
-            ExpirePending();
+            try
+            {
+                _manager.PollEvents();
+                ExpirePending();
+            }
+            catch (Exception)
+            {
+                // Keep polling after a bad packet or a disconnect race.
+            }
+
             Thread.Sleep(10);
         }
     }
@@ -124,7 +132,7 @@ public sealed class UdpMessageListener : IMessageListener
     private void ExpirePending()
     {
         var now = DateTime.UtcNow;
-        foreach (var pair in _peers)
+        foreach (var pair in _peers.ToArray())
         {
             if (!pair.Value.Admitted
                 && now - pair.Value.Handshake.StartedAt > TimeSpan.FromMilliseconds(RpcProtocol.AuthTimeoutMilliseconds))
@@ -164,14 +172,21 @@ public sealed class UdpMessageListener : IMessageListener
             return;
         }
 
-        var bytes = reader.GetRemainingBytes();
-        if (!state.Admitted)
+        try
         {
-            HandleHandshake(peer, state, bytes);
-            return;
-        }
+            var bytes = reader.GetRemainingBytes();
+            if (!state.Admitted)
+            {
+                HandleHandshake(peer, state, bytes);
+                return;
+            }
 
-        state.Channel?.ReceivePacket(bytes);
+            state.Channel?.ReceivePacket(bytes);
+        }
+        catch (Exception)
+        {
+            Console.WriteLine($"HANDSHAKE_FAIL remote={peer} reason=truncated");
+        }
     }
 
     private void HandleHandshake(NetPeer peer, UdpPeerState state, byte[] packet)
@@ -181,6 +196,7 @@ public sealed class UdpMessageListener : IMessageListener
         {
             if (!RpcServerHandshake.TryReadHello(packet, out var version, out var nonce, out var cookie, out var ephemeral))
             {
+                Console.WriteLine($"HANDSHAKE_FAIL remote={remote} reason=truncated");
                 return;
             }
 

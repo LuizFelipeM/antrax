@@ -964,10 +964,7 @@ static bool JoinCodeMatches(string expected, string? offered, bool fixedTime)
 
     var expectedBytes = System.Text.Encoding.UTF8.GetBytes(expected);
     var offeredBytes = System.Text.Encoding.UTF8.GetBytes(trimmed);
-    if (expectedBytes.Length != offeredBytes.Length)
-    {
-        return false;
-    }
-
-    return System.Security.Cryptography.CryptographicOperations.FixedTimeEquals(expectedBytes, offeredBytes);
+    var expectedHash = System.Security.Cryptography.SHA256.HashData(expectedBytes);
+    var offeredHash = System.Security.Cryptography.SHA256.HashData(offeredBytes);
+    return System.Security.Cryptography.CryptographicOperations.FixedTimeEquals(expectedHash, offeredHash);
 }
