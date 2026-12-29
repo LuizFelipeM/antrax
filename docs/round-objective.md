@@ -17,7 +17,7 @@ The bomb is played during live rounds on the shared [Isometric arena](isometric-
 | Hold C | `bomb_use` | Plant while carrying the bomb on a site, or defuse as protect |
 | Tap G | `bomb_throw` | Throw the carried bomb toward the mouse |
 
-LMB, RMB, Q, E, R, and F stay with combat. Gamepad button names are not chosen yet.
+LMB, RMB, Q, E, SPACE, and F stay with combat. Gamepad button names are not chosen yet.
 
 ## Sites and spawn
 
@@ -61,13 +61,15 @@ Any of these resets a plant or defuse to zero:
 - Any movement input
 - The player's position changing, or the player leaving the site or defuse range
 - An accepted basic attack by that player
+- Casting a skill, or a refused skill press
+- Crowd control from a skill, except snare and root
 - Throwing the bomb, for a plant
 - Death or disconnect of that player
 - A crowd-control effect on that player, such as stun or knock up
 
 Taking damage does not interrupt. After an interrupt, the player must release C and press it again.
 
-Crowd-control effects and skills with an effect do not exist yet. `GameSession.ApplyCrowdControl` is the hook a future crowd-control effect calls on the affected player. A future skill with an effect interrupts its user through `InterruptBombAction`. The reserved skill inputs have no effect today and do not interrupt.
+Crowd-control effects call `GameSession.ApplyCrowdControl` on the affected player. Casting a skill, including a refused skill, interrupts that player's plant or defuse through `InterruptBombAction`. Snare and root do not interrupt. See [Character skills](character-skills.md).
 
 ## Death and disconnect
 
@@ -151,7 +153,7 @@ The arena client draws flat site discs labeled A and B and a bomb marker. The ma
 
 ## Open details
 
-- Crowd-control effects and skill effects
+- Crowd-control effects from skills are recorded in [Character skills](character-skills.md)
 - Gamepad button names
 - Final art
 

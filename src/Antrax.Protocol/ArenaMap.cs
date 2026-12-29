@@ -16,7 +16,7 @@ public static class ArenaMap
     public const double CoverHalfSizeMeters = CoverSizeMeters / 2;
     public const double WallThicknessMeters = 0.4;
     public const double WallHalfThicknessMeters = WallThicknessMeters / 2;
-    public const double CollisionRadiusMeters = Characters.HitboxRadiusMeters;
+    public static double CollisionRadiusMeters => Characters.HitboxRadiusMeters;
     public const double CameraYawDegrees = 45;
     public const double CameraPitchDownDegrees = 30;
     public const double CameraHeightMeters = 18;
@@ -118,6 +118,11 @@ public static class ArenaMap
         }
 
         return (fromX, fromY);
+    }
+
+    public static bool CircleFitsInsideWallsPublic(double x, double y)
+    {
+        return CircleFitsInsideWalls(x, y);
     }
 
     private static bool CircleFitsInsideWalls(double x, double y)

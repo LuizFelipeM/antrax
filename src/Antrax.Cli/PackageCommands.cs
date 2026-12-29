@@ -138,6 +138,9 @@ internal static class PackageCommands
         RequireFile(Path.Combine(stage, "linux-x64", "Antrax.x86_64"), logDir);
         RequireFile(Path.Combine(stage, "linux-x64", "Antrax.pck"), logDir);
         RequireFile(Path.Combine(stage, "server-linux-x64", "Antrax.Server"), logDir);
+        File.Copy(RepoPaths.Combine("playtest-numbers.json"), Path.Combine(stage, "server-linux-x64", "playtest-numbers.json"), overwrite: true);
+        File.Copy(RepoPaths.Combine("playtest-numbers.json"), Path.Combine(stage, "windows-x64", "playtest-numbers.json"), overwrite: true);
+        File.Copy(RepoPaths.Combine("playtest-numbers.json"), Path.Combine(stage, "linux-x64", "playtest-numbers.json"), overwrite: true);
         if (Directory.GetDirectories(Path.Combine(stage, "windows-x64"), "data_Antrax.Client_*").Length == 0
             && Directory.GetFiles(Path.Combine(stage, "windows-x64"), "data_Antrax.Client_*").Length == 0)
         {

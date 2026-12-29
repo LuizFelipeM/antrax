@@ -31,7 +31,7 @@ public partial class ArenaPlay : Node3D
     private static readonly TimeSpan InterpolationDelay = TimeSpan.FromMilliseconds(20);
     private bool _attackQueued;
     private string? _pickQueued;
-    private readonly Queue<string> _skillsQueued = new();
+    private readonly Queue<(string Slot, bool? Held)> _skillsQueued = new();
     private readonly BombInput _bombInput = new();
     private BombView? _bombView;
     private ProtocolMessage? _bomb;
@@ -125,8 +125,12 @@ public partial class ArenaPlay : Node3D
         {
             if (@event.IsActionPressed($"skill_{slot}"))
             {
-                _skillsQueued.Enqueue(slot);
+                _skillsQueued.Enqueue((slot, slot == "f" ? true : null));
                 _hud.NoteLocalPress("skill", _state, _bomb, _playerId);
+            }
+            else if (slot == "f" && @event.IsActionReleased("skill_f"))
+            {
+                _skillsQueued.Enqueue(("f", false));
             }
         }
 
@@ -269,9 +273,16 @@ public partial class ArenaPlay : Node3D
                 new ProtocolMessage { Type = MessageTypes.Attack, AimX = aim.X, AimY = aim.Z });
         }
 
-        while (_skillsQueued.TryDequeue(out var slot))
+        while (_skillsQueued.TryDequeue(out var skill))
         {
-            await _session.SendIntentAsync(new ProtocolMessage { Type = MessageTypes.Skill, Slot = slot });
+            await _session.SendIntentAsync(new ProtocolMessage
+            {
+                Type = MessageTypes.Skill,
+                Slot = skill.Slot,
+                AimX = aim.X,
+                AimY = aim.Z,
+                Held = skill.Held,
+            });
         }
     }
 

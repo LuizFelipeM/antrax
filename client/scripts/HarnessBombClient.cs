@@ -343,9 +343,14 @@ internal sealed class HarnessBombClient : IDisposable
         Require(started.BombAction == action && started.ActorId == actor.Id, $"{action} did not start");
         await Task.Delay(100, _token);
         Require((await BombAsync(bystander)).ProgressMs > 0, $"{action} progress was not reported");
-        await SendAsync(actor, new ProtocolMessage { Type = MessageTypes.Skill, Slot = "q" }, MessageTypes.Combat);
         await AimAsync(actor, 0, 0);
-        Require((await BombAsync(actor)).BombAction == action, $"A reserved skill or aiming interrupted the {action}");
+        Require((await BombAsync(actor)).BombAction == action, $"Aiming interrupted the {action}");
+        await SendAsync(actor, new ProtocolMessage { Type = MessageTypes.Skill, Slot = "q" }, MessageTypes.Combat);
+        Require((await BombAsync(actor)).BombAction == BombActions.None, $"A skill did not interrupt the {action}");
+        await ExpectErrorAsync(actor, Hold(type, true), "release before restarting");
+        await ReleaseAsync(actor, type);
+        var restarted = await StartHoldAsync(actor, type);
+        Require(restarted.BombAction == action, $"{action} did not restart after the skill interrupt");
         var otherType = type == MessageTypes.BombPlant ? MessageTypes.BombDefuse : MessageTypes.BombPlant;
         var otherAction = action == BombActions.Plant ? BombActions.Defuse : BombActions.Plant;
         await ExpectErrorAsync(actor, Hold(otherType, false), $"not holding {otherAction}");

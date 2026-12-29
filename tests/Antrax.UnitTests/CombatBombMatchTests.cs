@@ -172,7 +172,8 @@ public sealed class CombatBombMatchTests
         Assert.Equal(reach, Distance(end.X, end.Y, target.X ?? 0, target.Y ?? 0), 5);
         Assert.True((driver.Body(protect).Health ?? 0) < before);
         driver.Tick(1, 0.02);
-        Assert.Equal(before - Characters.Vexa.Damage, driver.Body(protect).Health);
+        Assert.True((driver.Body(protect).Health ?? 0) <= before - Characters.Vexa.Damage);
+        Assert.True((driver.Body(protect).Health ?? 0) >= before - Characters.Vexa.Damage - PlaytestNumbers.Current.Passives.IgniteDamage);
         Assert.Empty(driver.Session.ArenaSnapshot().Projectiles);
     }
 
@@ -213,11 +214,11 @@ public sealed class CombatBombMatchTests
         driver.WalkToward(conquer, 0, 0, 0.8);
         driver.WalkToward(protect, 1.2, 0, 0.8);
 
-        for (var shot = 0; shot < 8 && driver.Session.PhaseSnapshot().Phase == MatchPhases.RoundLive; shot++)
+        for (var shot = 0; shot < 24 && driver.Session.PhaseSnapshot().Phase == MatchPhases.RoundLive; shot++)
         {
             driver.Session.TryAttack(conquer, driver.Body(protect).X, driver.Body(protect).Y, out _);
             driver.Tick(24);
-            Thread.Sleep(1100);
+            Thread.Sleep(300);
             driver.Tick();
         }
 
@@ -325,11 +326,11 @@ public sealed class CombatBombMatchTests
         Assert.Equal(conquer, driver.Session.BombSnapshot().CarrierId);
 
         driver.WalkToward(protect, driver.Body(conquer).X ?? 0, (driver.Body(conquer).Y ?? 0) + 1.2, 0.8);
-        for (var shot = 0; shot < 8 && driver.Body(conquer).Alive == true; shot++)
+        for (var shot = 0; shot < 24 && driver.Body(conquer).Alive == true; shot++)
         {
             driver.Session.TryAttack(protect, driver.Body(conquer).X, driver.Body(conquer).Y, out _);
             driver.Tick(24);
-            Thread.Sleep(1100);
+            Thread.Sleep(300);
             driver.Tick();
         }
 
@@ -470,11 +471,11 @@ public sealed class CombatBombMatchTests
 
     private static void Kill(SessionDriver driver, int attacker, int target)
     {
-        for (var shot = 0; shot < 8 && driver.Body(target).Alive == true && driver.Session.PhaseSnapshot().Phase == MatchPhases.RoundLive; shot++)
+        for (var shot = 0; shot < 24 && driver.Body(target).Alive == true && driver.Session.PhaseSnapshot().Phase == MatchPhases.RoundLive; shot++)
         {
             Assert.True(driver.Session.TryAttack(attacker, driver.Body(target).X, driver.Body(target).Y, out var error), error);
             driver.Tick(24);
-            Thread.Sleep(1100);
+            Thread.Sleep(300);
             driver.Tick();
         }
     }

@@ -4,7 +4,7 @@
 
 This page records the isometric arena slice for Antrax. The shared map, role spawns, WASD movement, mouse aim, and the required isometric camera are built.
 
-The isometric camera is required before the first playable match. There is no placeholder camera. Each player's camera is semi-fixed. It follows that player's character, and it also moves toward the mouse direction, up to a maximum distance where the player's character is still visible on one edge of the camera. This is exactly how Battlerite does it. Players share one map. Spawns are fixed per role. After the side swap, spawns follow the new role. Movement is screen-relative WASD, so W moves up the screen. Aim is the mouse. Controls are Battlerite-style and gamepad-portable. LMB is the basic attack. RMB, Q, E, R, and F are reserved skill inputs. Combat, input, and death are recorded in [Combat, input, and death](combat-input-death.md). Skill effects stay open. Each character moves at its own speed. The server stays authoritative. Clients send intent.
+The isometric camera is required before the first playable match. There is no placeholder camera. Each player's camera is semi-fixed. It follows that player's character, and it also moves toward the mouse direction, up to a maximum distance where the player's character is still visible on one edge of the camera. This is exactly how Battlerite does it. Players share one map. Spawns are fixed per role. After the side swap, spawns follow the new role. Movement is screen-relative WASD, so W moves up the screen. Aim is the mouse. Controls are Battlerite-style and gamepad-portable. LMB is the basic attack. RMB, Q, E, SPACE, and F are skill inputs. Combat, input, and death are recorded in [Combat, input, and death](combat-input-death.md). Skill effects are recorded in [Character skills](character-skills.md). Each character moves at its own speed. The server stays authoritative. Clients send intent.
 
 Before any harness run of this slice, install a .NET 10 SDK. A `dotnet` runtime alone is not enough, because `global.json` requires SDK 10.0.100. Godot .NET is required to run the client.
 
@@ -14,7 +14,7 @@ The lobby puts joined players on a 3v3 lobby, has the server assign conquer or p
 
 The phase machine takes over after that lobby start: match start, live rounds, round end, intermission, side swap, late join, match end, and return to lobby. See [Match and round phases](match-and-round-phases.md).
 
-This slice adds the shared arena those live rounds use: the required isometric camera, the semi-fixed camera that follows the player's character and moves toward the mouse direction, one shared map, role spawns, WASD movement, mouse aim, and the reserved skill input map. Combat, input, and death are recorded in [Combat, input, and death](combat-input-death.md). Skill effects stay open. The bomb plant is recorded in [Round objective](round-objective.md). Crystal claim is no longer the settled objective.
+This slice adds the shared arena those live rounds use: the required isometric camera, the semi-fixed camera that follows the player's character and moves toward the mouse direction, one shared map, role spawns, WASD movement, mouse aim, and the reserved skill input map. Combat, input, and death are recorded in [Combat, input, and death](combat-input-death.md). Skill effects are recorded in [Character skills](character-skills.md). The bomb plant is recorded in [Round objective](round-objective.md). Crystal claim is no longer the settled objective.
 
 ## Starting point
 
@@ -60,7 +60,7 @@ This slice covers:
 - After the side swap, spawns that follow the new role
 - Screen-relative WASD movement
 - Mouse aim
-- Battlerite-style, gamepad-portable controls, with LMB as the basic attack and RMB, Q, E, R, and F as reserved skill inputs
+- Battlerite-style, gamepad-portable controls, with LMB as the basic attack and RMB, Q, E, SPACE, and F as skill inputs
 - Server authority, with clients sending intent
 - The existing one-client, two-player, six-client, lobby, and phase harnesses remaining green
 
@@ -83,7 +83,7 @@ The dedicated C# server stays authoritative. Clients send intent.
 
 The server owns who is in the match, side assignment, which role a player currently holds, where a player may spawn for that role, player positions, and whether a player may play.
 
-A client does not set another player's position, choose a spawn, assign a side, or declare that a late joiner may play during the current round. The client sends movement intent from WASD and aim intent from the mouse. The reserved skill inputs stay on the client input map. Combat is applied by the rules in [Combat, input, and death](combat-input-death.md). The server applies movement and aim under the current phase and role rules.
+A client does not set another player's position, choose a spawn, assign a side, or declare that a late joiner may play during the current round. The client sends movement intent from WASD and aim intent from the mouse. The skill inputs stay on the client input map. Combat is applied by the rules in [Combat, input, and death](combat-input-death.md). The server applies movement and aim under the current phase and role rules.
 
 ## Isometric camera
 
@@ -161,12 +161,12 @@ Controls are Battlerite-style and gamepad-portable.
 | RMB | Skill input |
 | Q | Skill input |
 | E | Skill input |
-| R | Skill input |
+| SPACE | Skill input |
 | F | Skill input |
 
-LMB is the basic attack. RMB, Q, E, R, and F are skill inputs.
+LMB is the basic attack. RMB, Q, E, SPACE, and F are skill inputs.
 
-Combat, input, and death are recorded in [Combat, input, and death](combat-input-death.md). The first kit is one basic attack. The other skill slots are the input map, not a full kit yet. The combat slice applies the basic attack.
+Combat, input, and death are recorded in [Combat, input, and death](combat-input-death.md). Skill effects are recorded in [Character skills](character-skills.md).
 
 Gamepad-portable means the same control roles must be portable to a gamepad. This page does not name gamepad buttons.
 
@@ -256,7 +256,7 @@ The headless harness proves all of the following, with no editor and no human at
 7. Players in that live round share one map.
 8. Playing players spawn on the spawn side for the current role. After the side swap, they spawn for the new role.
 9. Movement intent is screen-relative WASD, and W moves the character upward on screen. Aim intent is the mouse. The server stays authoritative. Clients send intent. Outer walls and cover blocks stop movement.
-10. LMB is the basic-attack input. RMB, Q, E, R, and F are skill inputs. Combat, input, and death are recorded in [Combat, input, and death](combat-input-death.md).
+10. LMB is the basic-attack input. RMB, Q, E, SPACE, and F are skill inputs. Combat, input, and death are recorded in [Combat, input, and death](combat-input-death.md).
 11. A late join fills the smaller side, or either open side on a tie, and cannot play until the next round. A 1v1 start plus one late join is 2v1, and that 2v1 is correct.
 12. A disconnect after match start holds that player. The match continues short-handed. Remaining players keep their sides.
 13. Conventional Commits stay enforced, and the harness docs describe the new check. The .NET 10 SDK prerequisite stays visible.
@@ -267,7 +267,7 @@ The camera proof runs the Godot client headless and checks the classic isometric
 
 These stay open. This slice does not treat them as settled rules:
 
-- Skill effects, which stay open on [Combat, input, and death](combat-input-death.md)
+- Skill effects are recorded in [Character skills](character-skills.md)
 - Gamepad button names
 - Final map art
 

@@ -177,7 +177,12 @@ internal sealed partial class ArenaSimulation
                 continue;
             }
 
-            var step = Characters.SpeedFor(body.Character?.Id) * deltaSeconds;
+            if (body.BlocksMove(_now))
+            {
+                continue;
+            }
+
+            var step = Characters.SpeedFor(body.Character?.Id) * body.MoveScale(_now) * deltaSeconds;
 
             var (dx, dy) = ArenaMap.ScreenRelativeMove(body.W, body.A, body.S, body.D);
             if (dx == 0 && dy == 0)
@@ -215,6 +220,13 @@ internal sealed partial class ArenaSimulation
                     Alive = body.OnMap ? body.Alive : null,
                     Cooldown = body.OnMap && body.Character is not null ? CooldownLeft(body) : null,
                     AttackCount = body.OnMap && body.Character is not null ? body.AttackCount : null,
+                    SkillRmb = body.OnMap && body.Character is not null ? SkillCooldownLeft(body, "rmb") : null,
+                    SkillQ = body.OnMap && body.Character is not null ? SkillCooldownLeft(body, "q") : null,
+                    SkillE = body.OnMap && body.Character is not null ? SkillCooldownLeft(body, "e") : null,
+                    SkillSpace = body.OnMap && body.Character is not null ? SkillCooldownLeft(body, "space") : null,
+                    SkillF = body.OnMap && body.Character is not null ? SkillCooldownLeft(body, "f") : null,
+                    Charges = body.OnMap && body.Character is not null ? body.Charges : null,
+                    Shield = body.OnMap && body.Character is not null ? body.Shield : null,
                 };
             })
             .OrderBy(player => player.PlayerId)
@@ -268,5 +280,97 @@ internal sealed partial class ArenaSimulation
         public double FacingX { get; set; } = 1;
 
         public double FacingY { get; set; }
+
+        public Dictionary<string, DateTime> SkillReadyAt { get; } = new(StringComparer.Ordinal);
+
+        public int Charges { get; set; }
+
+        public int Shield { get; set; }
+
+        public DateTime ShieldUntil { get; set; }
+
+        public DateTime StunUntil { get; set; }
+
+        public DateTime RootUntil { get; set; }
+
+        public DateTime SnareUntil { get; set; }
+
+        public double SnareScale { get; set; } = 1;
+
+        public DateTime ImmaterialUntil { get; set; }
+
+        public DateTime JumpUntil { get; set; }
+
+        public DateTime BulwarkUntil { get; set; }
+
+        public DateTime IgniteUntil { get; set; }
+
+        public DateTime IgniteStarted { get; set; }
+
+        public int IgniteTicksDone { get; set; }
+
+        public int? IgniteOwnerId { get; set; }
+
+        public DateTime MarkUntil { get; set; }
+
+        public int? MarkOwnerId { get; set; }
+
+        public CastState? Cast { get; set; }
+
+        public DashState? Dash { get; set; }
+
+        public JumpState? Jump { get; set; }
+
+        public PullState? Pull { get; set; }
+
+        public bool BlocksMove(DateTime now)
+        {
+            return now < StunUntil
+                || now < RootUntil
+                || Dash is not null
+                || Jump is not null
+                || Pull is not null
+                || Cast is { LocksMove: true };
+        }
+
+        public double MoveScale(DateTime now)
+        {
+            return now < SnareUntil ? SnareScale : 1;
+        }
+
+        public bool Untargetable(DateTime now)
+        {
+            return now < ImmaterialUntil || now < JumpUntil;
+        }
+
+        public void ClearSkillEffects()
+        {
+            Shield = 0;
+            ShieldUntil = DateTime.MinValue;
+            StunUntil = DateTime.MinValue;
+            RootUntil = DateTime.MinValue;
+            SnareUntil = DateTime.MinValue;
+            SnareScale = 1;
+            ImmaterialUntil = DateTime.MinValue;
+            JumpUntil = DateTime.MinValue;
+            BulwarkUntil = DateTime.MinValue;
+            IgniteUntil = DateTime.MinValue;
+            IgniteStarted = DateTime.MinValue;
+            IgniteTicksDone = 0;
+            IgniteOwnerId = null;
+            MarkUntil = DateTime.MinValue;
+            MarkOwnerId = null;
+            Cast = null;
+            Dash = null;
+            Jump = null;
+            Pull = null;
+        }
+
+        public void ResetSkills()
+        {
+            SkillReadyAt.Clear();
+            Charges = 0;
+            ClearSkillEffects();
+        }
     }
 }

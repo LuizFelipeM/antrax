@@ -194,6 +194,15 @@ public static class RpcCodec
                 break;
             case RpcMethodId.Skill:
                 writer.WriteByte(SkillByte(message.Slot));
+                var skillAim = message.AimX is not null && message.AimY is not null;
+                writer.WriteBool(skillAim);
+                if (skillAim)
+                {
+                    writer.WriteSingle(ToF32(message.AimX));
+                    writer.WriteSingle(ToF32(message.AimY));
+                }
+
+                writer.WriteBool(message.Held == true);
                 break;
             case RpcMethodId.BombPlant:
             case RpcMethodId.BombDefuse:
@@ -282,6 +291,17 @@ public static class RpcCodec
                 break;
             case RpcMethodId.Skill:
                 message.Slot = SkillName(reader.ReadByte());
+                if (reader.ReadBool())
+                {
+                    message.AimX = reader.ReadSingle();
+                    message.AimY = reader.ReadSingle();
+                }
+
+                if (reader.ReadBool())
+                {
+                    message.Held = true;
+                }
+
                 break;
             case RpcMethodId.BombPlant:
             case RpcMethodId.BombDefuse:
@@ -584,6 +604,19 @@ public static class RpcCodec
         }
 
         WriteOptionalUInt16(ref writer, player.AttackCount);
+        var skills = player.SkillRmb is not null;
+        writer.WriteBool(skills);
+        if (skills)
+        {
+            writer.WriteUInt16((ushort)Math.Clamp((int)Math.Round(player.SkillRmb!.Value * 1000), 0, ushort.MaxValue));
+            writer.WriteUInt16((ushort)Math.Clamp((int)Math.Round((player.SkillQ ?? 0) * 1000), 0, ushort.MaxValue));
+            writer.WriteUInt16((ushort)Math.Clamp((int)Math.Round((player.SkillE ?? 0) * 1000), 0, ushort.MaxValue));
+            writer.WriteUInt16((ushort)Math.Clamp((int)Math.Round((player.SkillSpace ?? 0) * 1000), 0, ushort.MaxValue));
+            writer.WriteUInt16((ushort)Math.Clamp((int)Math.Round((player.SkillF ?? 0) * 1000), 0, ushort.MaxValue));
+        }
+
+        WriteOptionalUInt16(ref writer, player.Charges);
+        WriteOptionalUInt16(ref writer, player.Shield);
     }
 
     private static SessionPlayer ReadArenaPlayer(ref ByteReader reader)
@@ -617,6 +650,17 @@ public static class RpcCodec
         }
 
         player.AttackCount = ReadOptionalUInt16(ref reader);
+        if (reader.ReadBool())
+        {
+            player.SkillRmb = reader.ReadUInt16() / 1000.0;
+            player.SkillQ = reader.ReadUInt16() / 1000.0;
+            player.SkillE = reader.ReadUInt16() / 1000.0;
+            player.SkillSpace = reader.ReadUInt16() / 1000.0;
+            player.SkillF = reader.ReadUInt16() / 1000.0;
+        }
+
+        player.Charges = ReadOptionalUInt16(ref reader);
+        player.Shield = ReadOptionalUInt16(ref reader);
         return player;
     }
 
@@ -776,7 +820,7 @@ public static class RpcCodec
         "rmb" => 1,
         "q" => 2,
         "e" => 3,
-        "r" => 4,
+        "space" => 4,
         "f" => 5,
         _ => throw new InvalidDataException("skill slot is malformed"),
     };
@@ -786,7 +830,7 @@ public static class RpcCodec
         1 => "rmb",
         2 => "q",
         3 => "e",
-        4 => "r",
+        4 => "space",
         5 => "f",
         _ => throw new InvalidDataException("skill slot is malformed"),
     };

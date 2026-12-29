@@ -25,30 +25,26 @@ public sealed record Character(
     double ProjectileRadiusMeters = 0);
 
 /// <summary>
-/// Approved first combat roster, shared by the server and the client.
+/// Settled combat roster, shared by the server and the client.
+/// Values come from <see cref="PlaytestNumbers"/> so they can change without a rebuild.
 /// </summary>
 public static class Characters
 {
-    public const double HitboxRadiusMeters = 0.4;
+    public static double HitboxRadiusMeters => PlaytestNumbers.Current.HitboxRadiusMeters;
 
-    public static readonly Character Brakk = new(
-        "brakk", "Brakk", "Breaker", 160, 6.8, "Drill-hammer swing", AttackKind.Melee, 24, 0.6, 2.0, ArcDegrees: 100);
+    public static Character Brakk => From("brakk", "Brakk", "Breaker", AttackKind.Melee);
 
-    public static readonly Character Vexa = new(
-        "vexa", "Vexa", "Skirmisher", 120, 6.0, "Carbine bolt", AttackKind.Projectile, 15, 0.5, 8,
-        ProjectileSpeedMetersPerSecond: 20, ProjectileRadiusMeters: 0.2);
+    public static Character Vexa => From("vexa", "Vexa", "Skirmisher", AttackKind.Projectile);
 
-    public static readonly Character Oryn = new(
-        "oryn", "Oryn", "Marksman", 100, 5.4, "Shard shot", AttackKind.Projectile, 28, 1.0, 12,
-        ProjectileSpeedMetersPerSecond: 30, ProjectileRadiusMeters: 0.15);
+    public static Character Oryn => From("oryn", "Oryn", "Marksman", AttackKind.Projectile);
 
     /// <summary>Pick order shown to players: keys 1, 2, and 3.</summary>
-    public static IReadOnlyList<Character> All { get; } = [Brakk, Vexa, Oryn];
+    public static IReadOnlyList<Character> All => [Brakk, Vexa, Oryn];
 
     /// <summary>Order the server uses when it assigns a free character.</summary>
-    public static IReadOnlyList<Character> FallbackOrder { get; } = [Vexa, Brakk, Oryn];
+    public static IReadOnlyList<Character> FallbackOrder => [Vexa, Brakk, Oryn];
 
-    public static IReadOnlyList<string> SkillSlots { get; } = ["rmb", "q", "e", "r", "f"];
+    public static IReadOnlyList<string> SkillSlots { get; } = ["rmb", "q", "e", "space", "f"];
 
     public static Character? Find(string? id)
     {
@@ -61,5 +57,24 @@ public static class Characters
     public static double SpeedFor(string? id)
     {
         return (Find(id) ?? FallbackOrder[0]).SpeedMetersPerSecond;
+    }
+
+    private static Character From(string id, string name, string role, AttackKind attack)
+    {
+        var numbers = PlaytestNumbers.Current.Character(id);
+        return new Character(
+            id,
+            name,
+            role,
+            numbers.Health,
+            numbers.SpeedMetersPerSecond,
+            numbers.AttackName,
+            attack,
+            numbers.Damage,
+            numbers.CooldownSeconds,
+            numbers.RangeMeters,
+            numbers.ArcDegrees,
+            numbers.ProjectileSpeedMetersPerSecond,
+            numbers.ProjectileRadiusMeters);
     }
 }

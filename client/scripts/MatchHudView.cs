@@ -1,3 +1,4 @@
+using Antrax.Protocol;
 using Godot;
 
 namespace Antrax.Client;
@@ -28,6 +29,8 @@ internal sealed partial class MatchHudView : CanvasLayer
     private Label? _yourMarkers;
     private Label? _enemyMarkers;
     private Label? _bombArrow;
+    private readonly List<Label> _skillIcons = [];
+    private Label? _passiveIcon;
     private Control? _root;
     private Control? _layout;
 
@@ -67,6 +70,7 @@ internal sealed partial class MatchHudView : CanvasLayer
         _healthBar = AddBar(new Vector2(440, 642), new Vector2(400, 14));
         _cooldown = AddBar(new Vector2(440, 660), new Vector2(400, 10));
         _bombArrow = AddRootLabel(Vector2.Zero, new Vector2(24, 24), 20, HorizontalAlignment.Center);
+        BuildSkillBar();
         Visible = false;
     }
 
@@ -105,6 +109,7 @@ internal sealed partial class MatchHudView : CanvasLayer
         _health!.Text = hud.HealthText;
         _healthBar!.Value = hud.HealthFraction;
         _cooldown!.Value = hud.CooldownFraction;
+        ApplySkillBar(hud);
         _character.Visible = hud.LocalBarsVisible;
         _health.Visible = hud.LocalBarsVisible;
         _healthBar.Visible = hud.LocalBarsVisible;
@@ -191,6 +196,60 @@ internal sealed partial class MatchHudView : CanvasLayer
         };
         label.AddThemeFontSizeOverride("font_size", fontSize);
         return label;
+    }
+
+    private void BuildSkillBar()
+    {
+        _passiveIcon = MakeIcon(new Vector2(250, 668), new Vector2(36, 36), 11);
+        var labels = new[] { "LMB", "RMB", "Q", "E", "SP", "F" };
+        for (var i = 0; i < labels.Length; i++)
+        {
+            _skillIcons.Add(MakeIcon(new Vector2(300 + (i * 70), 662), new Vector2(64, 48), 12));
+            _skillIcons[i].Text = labels[i];
+        }
+    }
+
+    private Label MakeIcon(Vector2 position, Vector2 size, int fontSize)
+    {
+        var label = CreateLabel(position, size, fontSize, HorizontalAlignment.Center);
+        label.VerticalAlignment = VerticalAlignment.Center;
+        label.MouseFilter = Control.MouseFilterEnum.Pass;
+        _layout!.AddChild(label);
+        return label;
+    }
+
+    private void ApplySkillBar(MatchHudModel hud)
+    {
+        var shown = hud.LocalBarsVisible;
+        if (_passiveIcon is not null)
+        {
+            _passiveIcon.Visible = shown;
+            _passiveIcon.Text = Skills.PassiveName(hud.LocalCharacterId);
+            _passiveIcon.TooltipText = Skills.PassiveHover(hud.LocalCharacterId);
+            _passiveIcon.Modulate = hud.LocalCharges > 0 ? Colors.White : new Color(0.85f, 0.85f, 0.85f);
+        }
+
+        var names = new[] { "lmb", "rmb", "q", "e", "space", "f" };
+        for (var i = 0; i < _skillIcons.Count; i++)
+        {
+            var icon = _skillIcons[i];
+            icon.Visible = shown;
+            if (i == 0)
+            {
+                var character = Characters.Find(hud.LocalCharacterId);
+                icon.Text = hud.LocalAttackCooldown > 0.05 ? $"{hud.LocalAttackCooldown:0.0}" : "LMB";
+                icon.TooltipText = character is null ? "Basic attack" : $"{character.AttackName}. {character.Damage} damage.";
+                icon.Modulate = hud.LocalAttackCooldown > 0.05 ? new Color(0.55f, 0.55f, 0.55f) : Colors.White;
+                continue;
+            }
+
+            var slot = names[i];
+            var left = hud.LocalSkillCooldowns[i - 1];
+            var skill = Skills.For(hud.LocalCharacterId, slot);
+            icon.Text = left > 0.05 ? $"{left:0.0}" : skill.Name;
+            icon.TooltipText = Skills.Hover(hud.LocalCharacterId, slot);
+            icon.Modulate = left > 0.05 ? new Color(0.55f, 0.55f, 0.55f) : Colors.White;
+        }
     }
 
     private ProgressBar AddBar(Vector2 position, Vector2 size)

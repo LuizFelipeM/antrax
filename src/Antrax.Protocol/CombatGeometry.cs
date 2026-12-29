@@ -21,7 +21,7 @@ public static class CombatGeometry
         var dx = targetX - fromX;
         var dy = targetY - fromY;
         var distance = Math.Sqrt((dx * dx) + (dy * dy));
-        const double hitbox = Characters.HitboxRadiusMeters;
+        var hitbox = Characters.HitboxRadiusMeters;
         if (distance > range + hitbox)
         {
             return false;

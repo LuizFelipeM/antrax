@@ -58,6 +58,14 @@ internal sealed class MatchHudModel
 
     public bool LocalBarsVisible { get; private set; }
 
+    public string? LocalCharacterId { get; private set; }
+
+    public double LocalAttackCooldown { get; private set; }
+
+    public IReadOnlyList<double> LocalSkillCooldowns { get; private set; } = [0, 0, 0, 0, 0];
+
+    public int LocalCharges { get; private set; }
+
     public string? Banner { get; private set; }
 
     public string? IntermissionPanel { get; private set; }
@@ -295,6 +303,7 @@ internal sealed class MatchHudModel
             "release before restarting" => "Release C and press it again",
             "only the carrier can plant" or "only the carrier can throw the bomb" => "You are not carrying the bomb",
             "bomb is not planted" => "There is no planted bomb",
+            "skill on cooldown" => null,
             "cannot play until the next round" => "You can play from the next round",
             "cannot use the bomb while dead" => "You are dead until the next round",
             _ when requestType is MessageTypes.Character or MessageTypes.BombPlant or MessageTypes.BombDefuse or MessageTypes.BombThrow
@@ -313,7 +322,7 @@ internal sealed class MatchHudModel
 
         if (press is "skill")
         {
-            return "Skills are not available yet";
+            return null;
         }
 
         var live = arena?.Phase == MatchPhases.RoundLive;
@@ -483,6 +492,17 @@ internal sealed class MatchHudModel
             ? 0
             : 1 - Math.Clamp((self?.Cooldown ?? 0) / character.CooldownSeconds, 0, 1);
         LocalBarsVisible = !_watching && self is { OnMap: true } && arena.Phase == MatchPhases.RoundLive && self.Alive == true;
+        LocalCharacterId = self?.Character;
+        LocalAttackCooldown = self?.Cooldown ?? 0;
+        LocalSkillCooldowns =
+        [
+            self?.SkillRmb ?? 0,
+            self?.SkillQ ?? 0,
+            self?.SkillE ?? 0,
+            self?.SkillSpace ?? 0,
+            self?.SkillF ?? 0,
+        ];
+        LocalCharges = self?.Charges ?? 0;
     }
 
     private void ApplyMarkers(ProtocolMessage arena, SessionPlayer? self)

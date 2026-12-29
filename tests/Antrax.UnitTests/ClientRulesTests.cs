@@ -241,8 +241,8 @@ public sealed class ClientRulesTests
             X = 0,
             Y = 0,
             Character = "vexa",
-            Health = alive ? 120 : 0,
-            MaxHealth = 120,
+            Health = alive ? 210 : 0,
+            MaxHealth = 210,
             Alive = alive,
             CanPlay = true,
         };
