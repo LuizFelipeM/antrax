@@ -17,7 +17,6 @@ public sealed class AntraxRpcFacadeTests
         facade.Aim(1.5f, -2f);
         facade.Attack(0.25f, 0.5f);
         facade.Rpc(MessageTypes.Ready);
-        facade.Rpc(MessageTypes.Move);
 
         Assert.Equal(AntraxRpcDelivery.Reliable, AntraxRpcFacade.DeliveryFor(MessageTypes.Join));
         Assert.Equal(AntraxRpcDelivery.UnreliableOrdered, AntraxRpcFacade.DeliveryFor(MessageTypes.Move));
@@ -31,9 +30,9 @@ public sealed class AntraxRpcFacadeTests
                 "aim:1.5,-2",
                 "attack:0.25,0.5",
                 "rpc:ready:Reliable",
-                "rpc:move:UnreliableOrdered",
             ],
             peer.Calls);
+        Assert.Equal("playtest-code", peer.LastJoinCode);
         Assert.DoesNotContain("playtest-code", string.Join('\n', peer.Calls), StringComparison.Ordinal);
     }
 
@@ -44,8 +43,11 @@ public sealed class AntraxRpcFacadeTests
         var facade = new AntraxRpcFacade();
         facade.Bind(peer);
 
-        var delivery = Assert.Throws<InvalidOperationException>(() => facade.Rpc(MessageTypes.Move, AntraxRpcDelivery.Reliable));
-        Assert.Equal("move must use unreliable ordered", delivery.Message);
+        var arguments = Assert.Throws<InvalidOperationException>(() => facade.Rpc(MessageTypes.Move));
+        Assert.Equal("move needs its named arguments", arguments.Message);
+
+        var delivery = Assert.Throws<InvalidOperationException>(() => facade.Rpc(MessageTypes.Ready, AntraxRpcDelivery.UnreliableOrdered));
+        Assert.Equal("ready must use reliable", delivery.Message);
 
         var unknown = Assert.Throws<InvalidOperationException>(() => facade.Rpc("explode"));
         Assert.Equal("unknown or refused method explode", unknown.Message);
@@ -116,6 +118,8 @@ public sealed class AntraxRpcFacadeTests
     {
         public List<string> Calls { get; } = [];
 
+        public string? LastJoinCode { get; private set; }
+
         public int UniqueId { get; init; } = 2;
 
         public bool IsServer { get; init; }
@@ -126,7 +130,11 @@ public sealed class AntraxRpcFacadeTests
 
         public int GetRemoteSenderId() => RemoteSenderId;
 
-        public void Join(string name, string? joinCode) => Calls.Add($"join:{name}");
+        public void Join(string name, string? joinCode)
+        {
+            LastJoinCode = joinCode;
+            Calls.Add($"join:{name}");
+        }
 
         public void Ping(string probeId) => Calls.Add($"ping:{probeId}");
 

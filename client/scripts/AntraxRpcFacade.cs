@@ -112,6 +112,11 @@ internal sealed class AntraxRpcFacade
             throw new InvalidOperationException("clients send calls to the server");
         }
 
+        if (!AntraxRpcMethods.HasEmptyPayload(method) && AntraxRpcMethods.IsClientMethod(method))
+        {
+            throw new InvalidOperationException($"{method} needs its named arguments");
+        }
+
         if (!AntraxRpcMethods.TryPinnedDelivery(method, delivery, out var pinned, out var error))
         {
             throw new InvalidOperationException(error);

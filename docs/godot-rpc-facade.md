@@ -23,12 +23,12 @@ Game scripts can call named remote methods, choose reliable, unreliable, or unre
 | Server peer id 1 | `AntraxRpcNode.ServerPeerId` |
 | `CallLocal` | Always false. Clients talk to the server |
 
-Move and aim use unreliable ordered delivery. Every other current client call uses reliable delivery. A caller that asks for a different mode on a pinned method is refused.
+Move and aim use unreliable ordered delivery. Every other current client call uses reliable delivery. A caller that asks for a different mode on a pinned method is refused. `CallRemote` sends only methods with an empty payload. Join, move, aim, attack, and the other argument calls use the named methods.
 
 `GetRemoteSenderId()` returns the transport peer id of the current inbound call. It is not an Antrax `playerId`.
 
 ## Live client
 
-`ClientLobbySession` and `ArenaPlay` still construct `TcpGameClient`. The join screen, lobby, and arena scenes do not instance `AntraxRpcNode`. Default tests still start the C# server on TCP and do not start Godot.
+`ClientLobbySession` still constructs `TcpGameClient`. `ArenaPlay` still sends intent through that session. The join screen, lobby, and arena scenes do not instance `AntraxRpcNode`. Default tests still start the C# server on TCP and do not start Godot.
 
 The facade does not listen on UDP, does not run the auth handshake, and does not encrypt. Those pieces belong to the shared RPC project and a later live-path cutover.

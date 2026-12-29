@@ -51,6 +51,22 @@ internal static class AntraxRpcMethods
             or MessageTypes.Error;
     }
 
+    public static bool HasEmptyPayload(string method)
+    {
+        return method is MessageTypes.Session
+            or MessageTypes.Ready
+            or MessageTypes.Unready
+            or MessageTypes.Lobby
+            or MessageTypes.Phase
+            or MessageTypes.Timer
+            or MessageTypes.Sides
+            or MessageTypes.Score
+            or MessageTypes.Arena
+            or MessageTypes.Combat
+            or MessageTypes.Bomb
+            or MessageTypes.BombThrow;
+    }
+
     public static AntraxRpcDelivery DeliveryFor(string method)
     {
         return method is MessageTypes.Move or MessageTypes.Aim

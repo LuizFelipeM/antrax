@@ -87,6 +87,17 @@ internal sealed class AntraxRpcPeerBinding : IAntraxRpcPeer
             throw new InvalidOperationException(error);
         }
 
+        if (!toDefaultRemote && !IsServer && peerId != ServerPeerId)
+        {
+            throw new InvalidOperationException("clients send calls to the server");
+        }
+
+        if (!toDefaultRemote && peerId != ServerPeerId && IsServer)
+        {
+            SendServerNamed(peerId, method);
+            return;
+        }
+
         switch (method)
         {
             case "session":
@@ -128,6 +139,12 @@ internal sealed class AntraxRpcPeerBinding : IAntraxRpcPeer
             default:
                 throw new InvalidOperationException($"{method} needs its named arguments");
         }
+    }
+
+    private void SendServerNamed(int peerId, string method)
+    {
+        _ = peerId;
+        throw new InvalidOperationException($"{method} needs AntraxRpcPeer.RpcId for peer {peerId}");
     }
 
     private void OnPeerCall(RpcCall call)
