@@ -16,7 +16,7 @@ Before building the image, install Docker. The image build uses a .NET 10 SDK in
 | Alpine | Out of this step |
 | Windows server | Out of this step |
 | Local tag | `antrax-server` |
-| Join code | Passed in at start with `ANTRAX_JOIN_CODE`. Never baked into the image |
+| Join code | Passed in at start with `--join-code` / `-jc`. Never baked into the image |
 | Listen address | `0.0.0.0:17777` inside the container |
 | Host port | `17777`, the existing default |
 
@@ -39,7 +39,7 @@ The build publishes the Ubuntu server with the same `linux-x64` self-contained s
 Pass the join code at start. The local start command maps host port `17777` to container port `17777`:
 
 ```bash
-ANTRAX_JOIN_CODE='replace-with-your-code' ./scripts/docker/start-server.sh
+dotnet run --project src/Antrax.Cli -- docker-start --join-code 'replace-with-your-code'
 ```
 
 That command builds `antrax-server` if the local image is missing, then runs it in the foreground. Stop it with Ctrl+C.
@@ -63,7 +63,7 @@ A missing or short join code refuses the start. The start command does not print
 The image check builds the image, proves it is Ubuntu and not Alpine, proves the join code is not in the image, proves a start without a code is refused, starts the image with a throwaway code, and proves a matching join is accepted while a missing or wrong code is refused:
 
 ```bash
-./scripts/docker/run-image-check.sh
+dotnet run --project src/Antrax.Cli -- docker-check
 ```
 
 A passing run prints `DOCKER_SERVER_CHECK_OK`. Ordinary checks stay [Tests](tests.md) plus analysis. Do not run this image check, or the full harness, unless someone asks, or unless this Docker step needs that extra proof.

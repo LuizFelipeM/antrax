@@ -35,15 +35,15 @@ See [Architecture](architecture.md), [Harness](harness.md), [Session up to 3v3](
 - Empty slots stay empty. The session view does not list bots
 - A seventh concurrent join is refused. See [Lobby](lobby.md)
 - Lobby start is recorded in [Lobby](lobby.md)
-- One-client check: `./scripts/harness/run-check.sh`
-- Two-player session check: `./scripts/harness/run-session-check.sh`
-- Six-client roster check: `./scripts/harness/run-roster-check.sh`
-- Lobby check: `./scripts/harness/run-lobby-check.sh`
-- Phase check: `./scripts/harness/run-phase-check.sh`
-- Arena check: `./scripts/harness/run-arena-check.sh`
-- Combat check: `./scripts/harness/run-combat-check.sh`
-- Bomb check: `./scripts/harness/run-bomb-check.sh`
-- Match check: `./scripts/harness/run-match-check.sh`
+- One-client check: `dotnet run --project src/Antrax.Cli -- check`
+- Two-player session check: `dotnet run --project src/Antrax.Cli -- session-check`
+- Six-client roster check: `dotnet run --project src/Antrax.Cli -- roster-check`
+- Lobby check: `dotnet run --project src/Antrax.Cli -- lobby-check`
+- Phase check: `dotnet run --project src/Antrax.Cli -- phase-check`
+- Arena check: `dotnet run --project src/Antrax.Cli -- arena-check`
+- Combat check: `dotnet run --project src/Antrax.Cli -- combat-check`
+- Bomb check: `dotnet run --project src/Antrax.Cli -- bomb-check`
+- Match check: `dotnet run --project src/Antrax.Cli -- match-check`
 
 The live loop includes the lobby, these phases, the isometric arena, combat, and the bomb plant.
 
@@ -303,19 +303,19 @@ A client that has not joined does not take match actions. The server replies wit
 
 ## Compatibility with the current harness
 
-`./scripts/harness/run-check.sh` still succeeds and prints `HARNESS_CHECK_OK`.
+`dotnet run --project src/Antrax.Cli -- check` still succeeds and prints `HARNESS_CHECK_OK`.
 
-`./scripts/harness/run-session-check.sh` still succeeds and prints `HARNESS_SESSION_CHECK_OK`.
+`dotnet run --project src/Antrax.Cli -- session-check` still succeeds and prints `HARNESS_SESSION_CHECK_OK`.
 
-`./scripts/harness/run-roster-check.sh` still succeeds and prints `HARNESS_ROSTER_CHECK_OK`.
+`dotnet run --project src/Antrax.Cli -- roster-check` still succeeds and prints `HARNESS_ROSTER_CHECK_OK`.
 
 That check still means: the one-client check stays green, two headless clients join the same server at once, both receive different `playerId` values, both stay connected, both read the same session view, and one disconnect leaves the other client able to ping/pong. A passing run prints `HARNESS_SESSION_CHECK_OK`.
 
-`./scripts/harness/run-roster-check.sh` must still succeed after this slice is implemented.
+`dotnet run --project src/Antrax.Cli -- roster-check` must still succeed after this slice is implemented.
 
 That check still means: the one-client and two-player checks stay green, six headless clients join the same server at once, all six receive different `playerId` values, all six stay connected, all six read the same session view of those six players, and one disconnect leaves the other five connected. A passing run prints `HARNESS_ROSTER_CHECK_OK`.
 
-`./scripts/harness/run-lobby-check.sh` must still succeed after this slice is implemented.
+`dotnet run --project src/Antrax.Cli -- lobby-check` must still succeed after this slice is implemented.
 
 That check still means: even-side start, smaller-side late join, 2v1 after a 1v1 start plus one late join, and short-handed disconnect after match start. A passing run prints `HARNESS_LOBBY_CHECK_OK`.
 
@@ -346,7 +346,7 @@ This page still records the settled bomb-plant and combat round-end rules: a rou
 Run that proof with:
 
 ```bash
-./scripts/harness/run-phase-check.sh
+dotnet run --project src/Antrax.Cli -- phase-check
 ```
 
 A passing run prints `HARNESS_PHASE_CHECK_OK`. The earlier checks still print their own success lines.

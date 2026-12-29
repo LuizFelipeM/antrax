@@ -194,7 +194,7 @@ This slice adds no message and no field.
 
 ## Harness
 
-`./scripts/harness/run-match-hud-check.sh` is chained into `./scripts/harness/run-all-checks.sh`. Run that suite only when someone explicitly asks for the full harness. Ordinary checks use [Tests](tests.md). A passing HUD harness run prints `HARNESS_MATCH_HUD_CHECK_OK`. That check proves:
+`dotnet run --project src/Antrax.Cli -- match-hud-check` is chained into `dotnet run --project src/Antrax.Cli -- all-checks`. Run that suite only when someone explicitly asks for the full harness. Ordinary checks use [Tests](tests.md). A passing HUD harness run prints `HARNESS_MATCH_HUD_CHECK_OK`. That check proves:
 
 1. Round end lasts 5 seconds and match end lasts 10 seconds on the server clock.
 2. The player's team score stays on the left across the side swap.

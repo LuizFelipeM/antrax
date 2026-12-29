@@ -8,26 +8,26 @@ The harness lets an agent build, run, and test the client-server loop with no ed
 
 Before running the harness, install a .NET 10 SDK. A `dotnet` runtime alone is not enough, because `global.json` requires SDK 10.0.100. Godot .NET is required to run the client.
 
-`./scripts/harness/ensure-tools.sh` can install missing tools on this Linux path. That helper still needs the SDK, not only a runtime.
+`dotnet run --project src/Antrax.Cli -- ensure-tools` can install missing tools on this Linux path. That helper still needs the SDK, not only a runtime.
 
-Static analysis for the C# projects is a separate command: `./scripts/analysis/run-analysis.sh`. See [Code review](code-review.md).
+Static analysis for the C# projects is a separate command: `dotnet run --project src/Antrax.Cli -- analysis`. See [Code review](code-review.md).
 
 ## All checks
 
 CI and ordinary review do not run this suite. Run it only when someone explicitly asks for the full harness:
 
 ```bash
-./scripts/harness/run-all-checks.sh
+dotnet run --project src/Antrax.Cli -- all-checks
 ```
 
-That command runs `./scripts/harness/run-match-hud-check.sh` once. Each check in the chain runs the check before it, so the one-client, two-player, six-client, lobby, phase, arena, combat, bomb, match, client-lobby, and match-HUD checks each run one time. The command then requires every check's success line and prints `HARNESS_ALL_CHECKS_OK`.
+That command runs `dotnet run --project src/Antrax.Cli -- match-hud-check` once. Each check in the chain runs the check before it, so the one-client, two-player, six-client, lobby, phase, arena, combat, bomb, match, client-lobby, and match-HUD checks each run one time. The command then requires every check's success line and prints `HARNESS_ALL_CHECKS_OK`.
 
 ## One command
 
 From the repo root:
 
 ```bash
-./scripts/harness/run-check.sh
+dotnet run --project src/Antrax.Cli -- check
 ```
 
 That command:
@@ -49,12 +49,12 @@ This command still covers one client. Keep it as the connectivity smoke check.
 From the repo root:
 
 ```bash
-./scripts/harness/run-session-check.sh
+dotnet run --project src/Antrax.Cli -- session-check
 ```
 
 That command:
 
-1. Runs `./scripts/harness/run-check.sh` and requires `HARNESS_CHECK_OK`
+1. Runs `dotnet run --project src/Antrax.Cli -- check` and requires `HARNESS_CHECK_OK`
 2. Starts one dedicated server
 3. Launches two headless Godot clients at once, named `harness-client-a` and `harness-client-b`
 4. Requires both `join_ack` messages to carry different `playerId` values
@@ -68,7 +68,7 @@ A passing run prints `HARNESS_SESSION_CHECK_OK` and exits `0`.
 The one-client command remains:
 
 ```bash
-./scripts/harness/run-check.sh
+dotnet run --project src/Antrax.Cli -- check
 ```
 
 See [Two-player session](two-player-session.md) for the connectivity rules this check proves.
@@ -78,12 +78,12 @@ See [Two-player session](two-player-session.md) for the connectivity rules this 
 From the repo root:
 
 ```bash
-./scripts/harness/run-roster-check.sh
+dotnet run --project src/Antrax.Cli -- roster-check
 ```
 
 That command:
 
-1. Runs `./scripts/harness/run-session-check.sh`, which runs the one-client check
+1. Runs `dotnet run --project src/Antrax.Cli -- session-check`, which runs the one-client check
 2. Requires `HARNESS_CHECK_OK` and `HARNESS_SESSION_CHECK_OK`
 3. Starts one dedicated server
 4. Launches six headless Godot clients at once, named `harness-client-1` through `harness-client-6`
@@ -98,8 +98,8 @@ A passing run prints `HARNESS_ROSTER_CHECK_OK` and exits `0`.
 The one-client and two-player commands remain:
 
 ```bash
-./scripts/harness/run-check.sh
-./scripts/harness/run-session-check.sh
+dotnet run --project src/Antrax.Cli -- check
+dotnet run --project src/Antrax.Cli -- session-check
 ```
 
 See [Session up to 3v3](session-up-to-3v3.md) for the connectivity rules this check proves. This roster check does not prove seventh-join refusal. The settled rule is that a seventh concurrent join is refused. The lobby check proves that refusal.
@@ -109,12 +109,12 @@ See [Session up to 3v3](session-up-to-3v3.md) for the connectivity rules this ch
 From the repo root:
 
 ```bash
-./scripts/harness/run-lobby-check.sh
+dotnet run --project src/Antrax.Cli -- lobby-check
 ```
 
 That command:
 
-1. Runs `./scripts/harness/run-roster-check.sh`, which runs the earlier checks
+1. Runs `dotnet run --project src/Antrax.Cli -- roster-check`, which runs the earlier checks
 2. Requires `HARNESS_CHECK_OK` and `HARNESS_SESSION_CHECK_OK`
 3. Requires `HARNESS_ROSTER_CHECK_OK`
 4. Starts one dedicated server
@@ -134,9 +134,9 @@ A passing run prints `HARNESS_LOBBY_CHECK_OK` and exits `0`.
 The earlier commands remain:
 
 ```bash
-./scripts/harness/run-check.sh
-./scripts/harness/run-session-check.sh
-./scripts/harness/run-roster-check.sh
+dotnet run --project src/Antrax.Cli -- check
+dotnet run --project src/Antrax.Cli -- session-check
+dotnet run --project src/Antrax.Cli -- roster-check
 ```
 
 See [Lobby](lobby.md) for the lobby rules this check proves.
@@ -146,12 +146,12 @@ See [Lobby](lobby.md) for the lobby rules this check proves.
 From the repo root:
 
 ```bash
-./scripts/harness/run-phase-check.sh
+dotnet run --project src/Antrax.Cli -- phase-check
 ```
 
 That command:
 
-1. Runs `./scripts/harness/run-lobby-check.sh` and requires `HARNESS_LOBBY_CHECK_OK`
+1. Runs `dotnet run --project src/Antrax.Cli -- lobby-check` and requires `HARNESS_LOBBY_CHECK_OK`
 2. Starts one dedicated server
 3. Requires a duplicate display name to be refused, and requires a reconnect to receive a new player id
 4. Starts a new server, joins one idle client, and requires the 2-minute idle timeout to close that connection
@@ -165,10 +165,10 @@ A passing run prints `HARNESS_PHASE_CHECK_OK` and exits `0`.
 The earlier commands remain:
 
 ```bash
-./scripts/harness/run-check.sh
-./scripts/harness/run-session-check.sh
-./scripts/harness/run-roster-check.sh
-./scripts/harness/run-lobby-check.sh
+dotnet run --project src/Antrax.Cli -- check
+dotnet run --project src/Antrax.Cli -- session-check
+dotnet run --project src/Antrax.Cli -- roster-check
+dotnet run --project src/Antrax.Cli -- lobby-check
 ```
 
 See [Match and round phases](match-and-round-phases.md) for the phase rules this check proves. The phase check proves the timer end. The bomb is built.
@@ -178,12 +178,12 @@ See [Match and round phases](match-and-round-phases.md) for the phase rules this
 From the repo root:
 
 ```bash
-./scripts/harness/run-arena-check.sh
+dotnet run --project src/Antrax.Cli -- arena-check
 ```
 
 That command:
 
-1. Runs `./scripts/harness/run-phase-check.sh` and requires `HARNESS_PHASE_CHECK_OK`
+1. Runs `dotnet run --project src/Antrax.Cli -- phase-check` and requires `HARNESS_PHASE_CHECK_OK`
 2. Runs a headless Godot client that proves the classic isometric camera, the semi-fixed follow, and a stable camera while a slightly off-center cursor is held
 3. Starts one dedicated server, starts a 1v1 match, and requires both players to spawn on the shared map for the current role, move with screen-relative WASD so W moves up the screen, aim with the mouse, stop at cover and at the outer walls, and reject a client-set position
 4. Starts a new server, starts a 1v1 match, late-joins a third client, requires that late join to stay off the map until the next round, then requires that player to spawn on the next round
@@ -196,11 +196,11 @@ A passing run prints `HARNESS_ARENA_CHECK_OK` and exits `0`.
 The earlier commands remain:
 
 ```bash
-./scripts/harness/run-check.sh
-./scripts/harness/run-session-check.sh
-./scripts/harness/run-roster-check.sh
-./scripts/harness/run-lobby-check.sh
-./scripts/harness/run-phase-check.sh
+dotnet run --project src/Antrax.Cli -- check
+dotnet run --project src/Antrax.Cli -- session-check
+dotnet run --project src/Antrax.Cli -- roster-check
+dotnet run --project src/Antrax.Cli -- lobby-check
+dotnet run --project src/Antrax.Cli -- phase-check
 ```
 
 See [Isometric arena](isometric-arena.md) for the arena rules this check proves. The camera proof runs the Godot client headless and checks yaw 45 degrees, 30 degrees down, height 18 meters, character follow, mouse follow up to the edge-visibility limit for the whole body, and a still cursor that settles short of the edge. The bomb is built.
@@ -210,12 +210,12 @@ See [Isometric arena](isometric-arena.md) for the arena rules this check proves.
 From the repo root:
 
 ```bash
-./scripts/harness/run-combat-check.sh
+dotnet run --project src/Antrax.Cli -- combat-check
 ```
 
 That command:
 
-1. Runs `./scripts/harness/run-arena-check.sh` and requires `HARNESS_ARENA_CHECK_OK`
+1. Runs `dotnet run --project src/Antrax.Cli -- arena-check` and requires `HARNESS_ARENA_CHECK_OK`
 2. Starts one dedicated server and one headless Godot client that opens four connections for a 2v2 match
 3. Requires the server to reject unjoined and client-set combat state
 4. Proves character picks, the duplicate refusal, the fallback and late-join assignments, and the reserved skill inputs
@@ -230,12 +230,12 @@ A passing run prints `HARNESS_COMBAT_CHECK_OK` and exits `0`. See [Combat, input
 From the repo root:
 
 ```bash
-./scripts/harness/run-bomb-check.sh
+dotnet run --project src/Antrax.Cli -- bomb-check
 ```
 
 That command:
 
-1. Runs `./scripts/harness/run-combat-check.sh` and requires `HARNESS_COMBAT_CHECK_OK`
+1. Runs `dotnet run --project src/Antrax.Cli -- combat-check` and requires `HARNESS_COMBAT_CHECK_OK`
 2. Starts one dedicated server and one headless Godot client that opens four connections for a 2v2 match
 3. Requires the server to reject unjoined and client-set bomb state
 4. Proves the bomb spawn, the C and G inputs, pickup, throw range, handoff, the thrower's re-pickup lock, and cover stopping a throw
@@ -252,12 +252,12 @@ A passing run prints `HARNESS_BOMB_CHECK_OK` and exits `0`. See [Round objective
 From the repo root:
 
 ```bash
-./scripts/harness/run-match-check.sh
+dotnet run --project src/Antrax.Cli -- match-check
 ```
 
 That command:
 
-1. Runs `./scripts/harness/run-bomb-check.sh` and requires `HARNESS_BOMB_CHECK_OK`
+1. Runs `dotnet run --project src/Antrax.Cli -- bomb-check` and requires `HARNESS_BOMB_CHECK_OK`
 2. Starts one dedicated server and one headless Godot client that opens two connections for a 1v1 match
 3. Requires a clean lobby, rejects client-set match state, and starts an even match with character picks
 4. Plays three rounds: a secure win on site A, an elimination win, and a defuse win on site B after the side swap
@@ -276,12 +276,12 @@ A passing run prints `HARNESS_MATCH_CHECK_OK` and exits `0`. See [Match and roun
 From the repo root:
 
 ```bash
-./scripts/harness/run-client-lobby-check.sh
+dotnet run --project src/Antrax.Cli -- client-lobby-check
 ```
 
 That command:
 
-1. Runs `./scripts/harness/run-match-check.sh` and requires `HARNESS_MATCH_CHECK_OK`
+1. Runs `dotnet run --project src/Antrax.Cli -- match-check` and requires `HARNESS_MATCH_CHECK_OK`
 2. Requires a loopback server to refuse a join code shorter than 8 characters, and a server bound beyond loopback to refuse to start without a join code
 3. Starts one loopback server without a join code and drives `ClientLobbySession` through join-screen validation, an unreachable server, the lobby roster and status lines, ready and unready, overlapping lobby refresh and ready, a full lobby, a taken name, and retry
 4. Starts a scaled server and proves the switch from the lobby to the arena, a late join going straight to the arena, and the return to the lobby
@@ -289,19 +289,19 @@ That command:
 6. Starts a loopback server with a throwaway join code and proves a missing or wrong code is refused, the right code is accepted, and `joinCode` is refused on any other message
 7. Stops the server
 
-A passing run prints `HARNESS_CLIENT_LOBBY_CHECK_OK` and exits `0`. The existing checks clear any inherited `ANTRAX_JOIN_CODE`. See [Client lobby](client-lobby.md) for the rules this check proves.
+A passing run prints `HARNESS_CLIENT_LOBBY_CHECK_OK` and exits `0`. The existing checks clear any inherited join code. See [Client lobby](client-lobby.md) for the rules this check proves.
 
 ## Match HUD check
 
 From the repo root:
 
 ```bash
-./scripts/harness/run-match-hud-check.sh
+dotnet run --project src/Antrax.Cli -- match-hud-check
 ```
 
 That command:
 
-1. Runs `./scripts/harness/run-client-lobby-check.sh` and requires `HARNESS_CLIENT_LOBBY_CHECK_OK`
+1. Runs `dotnet run --project src/Antrax.Cli -- client-lobby-check` and requires `HARNESS_CLIENT_LOBBY_CHECK_OK`
 2. Starts one dedicated server and one headless Godot client that opens connections for a 2v2 match
 3. Requires round end to last 5 seconds and match end to last 10 seconds on the server clock
 4. Requires the player's team score to stay on the left across the side swap
@@ -318,19 +318,19 @@ A passing run prints `HARNESS_MATCH_HUD_CHECK_OK` and exits `0`. See [Match HUD]
 
 The phase, arena, combat, bomb, match, client-lobby, and match-HUD checks speed up the server clock in scenarios that wait through match phases or the idle timeout. Game timings stay the same in game seconds: match start is still 30, a live round 180, round end 5, intermission 30, match end 10, and the idle timeout 120.
 
-| Variable | Effect | Harness default |
+| Flag | Effect | Harness default |
 | --- | --- | --- |
-| `ANTRAX_HARNESS_CLOCK_SCALE` | Speeds up the match phase clock and the plant, defuse, and secure timers | 10 |
-| `ANTRAX_HARNESS_IDLE_SCALE` | Speeds up the idle timeout | 20 |
+| `--clock-scale`, `-cs` | Speeds up the match phase clock and the plant, defuse, and secure timers on `start-server` | unset, real time |
+| `--idle-scale`, `-is` | Speeds up the idle timeout on `start-server` | unset, real time |
 
-Only a Debug server build honors these variables. Without them the server runs in real time, and a Release build ignores them. A scaled server prints `HARNESS_CLOCK`. Arena movement and combat always run in real time, and the arena movement scenario uses the default real-time clock. The combat check uses a phase scale of 4, overridable with `ANTRAX_HARNESS_COMBAT_SCALE`. The bomb check uses 4 for its main match and 10 for its timer match, overridable with `ANTRAX_HARNESS_BOMB_SCALE` and `ANTRAX_HARNESS_BOMB_TIMER_SCALE`. The bomb throw runs in real time. The match check uses 6, overridable from 1 to 8 with `ANTRAX_HARNESS_MATCH_SCALE`. The client lobby check uses 10 for the return-to-lobby scenario, overridable with `ANTRAX_HARNESS_TEST_SCALE`. The match HUD check uses 10, overridable from 1 to 20 with `ANTRAX_HARNESS_HUD_SCALE`.
+Only a Debug server build honors these flags. Without them the server runs in real time, and a Release build ignores them. A scaled server prints `HARNESS_CLOCK`. Arena movement and combat always run in real time, and the arena movement scenario uses the default real-time clock. The combat check uses a phase scale of 4, overridable with `--combat-scale`. The bomb check uses 4 for its main match and 10 for its timer match, overridable with `--bomb-scale` and `--bomb-timer-scale`. The bomb throw runs in real time. The match check uses 6, overridable from 1 to 8 with `--match-scale`. The client lobby check uses 10 for the return-to-lobby scenario, overridable with `--test-scale`. The match HUD check uses 10, overridable from 1 to 20 with `--hud-scale`.
 
-Override the defaults with `ANTRAX_HARNESS_TEST_SCALE` and `ANTRAX_HARNESS_TEST_IDLE_SCALE`. Set both to `1` to run in real time.
+Override the phase defaults with `--test-scale` and `--test-idle-scale`. Set both to `1` to run in real time.
 
 ## Install tools only
 
 ```bash
-./scripts/harness/ensure-tools.sh
+dotnet run --project src/Antrax.Cli -- ensure-tools
 ```
 
 Recorded versions used for the first harness:
@@ -338,12 +338,12 @@ Recorded versions used for the first harness:
 - Godot `4.8.stable.mono.official`
 - .NET SDK `10.0.116`
 
-`ensure-tools.sh` puts Godot at `~/.local/opt/godot-4.8/` and links `~/.local/bin/godot`. Override the binary with the `GODOT` environment variable.
+`ensure-tools` puts Godot at `~/.local/opt/godot-4.8/` and links `~/.local/bin/godot`. Override the binary with `--godot`.
 
 ## Start the server
 
 ```bash
-./scripts/harness/start-server.sh
+dotnet run --project src/Antrax.Cli -- start-server
 ```
 
 The server listens on `127.0.0.1:17777` by default. It prints `SERVER_READY` when it is accepting connections.
@@ -351,7 +351,7 @@ The server listens on `127.0.0.1:17777` by default. It prints `SERVER_READY` whe
 Stop it with:
 
 ```bash
-./scripts/harness/stop-server.sh
+dotnet run --project src/Antrax.Cli -- stop-server
 ```
 
 ## Run the client check
@@ -359,7 +359,7 @@ Stop it with:
 Start the server first, then:
 
 ```bash
-./scripts/harness/run-client.sh
+dotnet run --project src/Antrax.Cli -- run-client
 ```
 
 The client runs as:
@@ -368,7 +368,7 @@ The client runs as:
 godot --headless --path client
 ```
 
-It prints `HARNESS_OK` after a successful join ack and pong. `run-client.sh` fails if that marker is missing or Godot exits non-zero.
+It prints `HARNESS_OK` after a successful join ack and pong. `run-client` fails if that marker is missing or Godot exits non-zero.
 
 ## Logs
 
@@ -376,17 +376,17 @@ Harness logs go to `logs/harness/`:
 
 | File | Contents |
 | --- | --- |
-| `logs/harness/check.log` | Full `run-check.sh` output |
-| `logs/harness/session-check.log` | Full `run-session-check.sh` output |
-| `logs/harness/roster-check.log` | Full `run-roster-check.sh` output |
-| `logs/harness/lobby-check.log` | Full `run-lobby-check.sh` output |
-| `logs/harness/phase-check.log` | Full `run-phase-check.sh` output |
-| `logs/harness/arena-check.log` | Full `run-arena-check.sh` output |
-| `logs/harness/combat-check.log` | Full `run-combat-check.sh` output |
-| `logs/harness/bomb-check.log` | Full `run-bomb-check.sh` output |
-| `logs/harness/match-check.log` | Full `run-match-check.sh` output |
-| `logs/harness/client-lobby-check.log` | Full `run-client-lobby-check.sh` output |
-| `logs/harness/match-hud-check.log` | Full `run-match-hud-check.sh` output |
+| `logs/harness/check.log` | Full `check` output |
+| `logs/harness/session-check.log` | Full `session-check` output |
+| `logs/harness/roster-check.log` | Full `roster-check` output |
+| `logs/harness/lobby-check.log` | Full `lobby-check` output |
+| `logs/harness/phase-check.log` | Full `phase-check` output |
+| `logs/harness/arena-check.log` | Full `arena-check` output |
+| `logs/harness/combat-check.log` | Full `combat-check` output |
+| `logs/harness/bomb-check.log` | Full `bomb-check` output |
+| `logs/harness/match-check.log` | Full `match-check` output |
+| `logs/harness/client-lobby-check.log` | Full `client-lobby-check` output |
+| `logs/harness/match-hud-check.log` | Full `match-hud-check` output |
 | `logs/harness/client-match-hud.log` | Headless Godot match HUD client |
 | `logs/harness/server-match-hud.log` | Server log from the match HUD check |
 | `logs/harness/server.log` | Dedicated server stdout/stderr |
@@ -438,20 +438,21 @@ Harness logs go to `logs/harness/`:
 
 `logs/` is gitignored.
 
-## Environment variables
+## Flags
 
-| Variable | Default | Meaning |
+Developer harness commands take flags. See [Developer CLI](cli.md).
+
+| Flag | Default | Meaning |
 | --- | --- | --- |
-| `ANTRAX_HOST` | `127.0.0.1` | Server bind / client connect host |
-| `ANTRAX_PORT` | `17777` | TCP port |
-| `ANTRAX_LOG_DIR` | `logs/harness` | Log directory |
-| `GODOT` | unset | Optional path to the Godot .NET binary |
-| `ANTRAX_TOOLS_DIR` | `~/.local` | Where `ensure-tools.sh` installs Godot |
-| `ANTRAX_CLIENT_NAME` | `harness-client` | Join name. The session check sets `harness-client-a` and `harness-client-b`. The roster check sets `harness-client-1` through `harness-client-6`. The lobby check sets names such as `harness-lobby-a` |
-| `ANTRAX_JOIN_CODE` | unset | Server join code. Required when the server is bound beyond loopback. Existing harness checks clear an inherited value |
-| `ANTRAX_HARNESS_MODE` | unset | Set to `session` for the two-player path, `roster` for the six-client path, `lobby` for the lobby path, `phase` for the phase path, `arena` for the arena path, `combat` for the combat path, `bomb` and `bomb-timer` for the bomb paths, `match-1v1` and `match-3v3` for the match paths, `client-lobby` for the client lobby path, or `match-hud` for the match HUD path |
-| `ANTRAX_HARNESS_ROLE` | unset | `a` or `b` when `ANTRAX_HARNESS_MODE=session`; `1` through `6` when `ANTRAX_HARNESS_MODE=roster`; lobby roles such as `start-a`, `odd-1`, `odd5-1`, `quad-1`, `hex-1`, `cap-7`, `hold-a`, `late-1`, `late-7`, `dropstart-b`, or `drop-b` when `ANTRAX_HARNESS_MODE=lobby`; phase roles such as `clock-a`, `clock-b`, `late-1`, `name-a`, `name-b`, `id-a`, `idle-a`, `drop-a`, or `drop-b` when `ANTRAX_HARNESS_MODE=phase`; arena roles such as `play-a`, `play-b`, `camera`, `late-hold-a`, `late-hold-b`, `late-1`, `swap-a`, `swap-b`, `drop-a`, or `drop-b` when `ANTRAX_HARNESS_MODE=arena` |
-| `ANTRAX_RENDEZVOUS_DIR` | unset | Directory the session, roster, or lobby clients use to wait for each other |
+| `--host` | `127.0.0.1` | Server bind / client connect host |
+| `--port`, `-p` | `17777` | TCP port |
+| `--log-dir`, `-ld` | `logs/harness` | Log directory |
+| `--godot`, `-g` | unset | Optional path to the Godot .NET binary |
+| `--tools-dir`, `-td` | `~/.local` | Where `ensure-tools` installs Godot |
+| `--client-name`, `-cn` | `harness-client` | Join name for `run-client`. The session check sets `harness-client-a` and `harness-client-b`. The roster check sets `harness-client-1` through `harness-client-6`. The lobby check sets names such as `harness-lobby-a` |
+| `--join-code`, `-jc` | unset | Server join code. Required when the server is bound beyond loopback. Existing harness checks clear an inherited value. The CLI never prints the code |
+
+The harness checks set the headless client mode, role, and rendezvous directory themselves. Those are not developer flags.
 
 ## Failure checks
 
@@ -559,7 +560,7 @@ The bomb check also fails if:
 The match check also fails if:
 
 - The bomb check does not print `HARNESS_BOMB_CHECK_OK`
-- `ANTRAX_HARNESS_MATCH_SCALE` is not a whole number from 1 to 8
+- `--match-scale` is not a whole number from 1 to 8
 - A round starts with the wrong spawns, health, characters, or bomb
 - Players see different match state
 - A round ends with the wrong winner, cause, or score
@@ -583,7 +584,7 @@ The client lobby check also fails if:
 The match HUD check also fails if:
 
 - The client lobby check does not print `HARNESS_CLIENT_LOBBY_CHECK_OK`
-- `ANTRAX_HARNESS_HUD_SCALE` is not a whole number from 1 to 20
+- `--hud-scale` is not a whole number from 1 to 20
 - Round end does not last 5 seconds or match end does not last 10 seconds on the server clock
 - The player's team score does not stay on the left across the side swap
 - The round label or timer is wrong in a phase, including the secure countdown after a plant
@@ -595,11 +596,11 @@ The match HUD check also fails if:
 ## Manual loop
 
 ```bash
-./scripts/install-git-hooks.sh
-./scripts/harness/ensure-tools.sh
-./scripts/harness/start-server.sh
-./scripts/harness/run-client.sh
-./scripts/harness/stop-server.sh
+dotnet run --project src/Antrax.Cli -- install-git-hooks
+dotnet run --project src/Antrax.Cli -- ensure-tools
+dotnet run --project src/Antrax.Cli -- start-server
+dotnet run --project src/Antrax.Cli -- run-client
+dotnet run --project src/Antrax.Cli -- stop-server
 ```
 
-Prefer `./scripts/tests/run-tests.sh` for ordinary checks. Use `./scripts/harness/run-check.sh` for the one-client path, `./scripts/harness/run-session-check.sh` when proving the two-player session, `./scripts/harness/run-roster-check.sh` when proving the six-client roster, `./scripts/harness/run-lobby-check.sh` when proving the lobby, `./scripts/harness/run-phase-check.sh` when proving match and round phases, `./scripts/harness/run-arena-check.sh` when proving the isometric arena, `./scripts/harness/run-combat-check.sh` when proving combat, `./scripts/harness/run-bomb-check.sh` when proving the bomb, `./scripts/harness/run-match-check.sh` when proving a full match, `./scripts/harness/run-client-lobby-check.sh` when proving the client lobby, `./scripts/harness/run-match-hud-check.sh` when proving the match HUD, and `./scripts/harness/run-all-checks.sh` to run every check once when someone explicitly asks.
+Prefer `dotnet run --project src/Antrax.Cli -- tests` for ordinary checks. Use `dotnet run --project src/Antrax.Cli -- check` for the one-client path, `dotnet run --project src/Antrax.Cli -- session-check` when proving the two-player session, `dotnet run --project src/Antrax.Cli -- roster-check` when proving the six-client roster, `dotnet run --project src/Antrax.Cli -- lobby-check` when proving the lobby, `dotnet run --project src/Antrax.Cli -- phase-check` when proving match and round phases, `dotnet run --project src/Antrax.Cli -- arena-check` when proving the isometric arena, `dotnet run --project src/Antrax.Cli -- combat-check` when proving combat, `dotnet run --project src/Antrax.Cli -- bomb-check` when proving the bomb, `dotnet run --project src/Antrax.Cli -- match-check` when proving a full match, `dotnet run --project src/Antrax.Cli -- client-lobby-check` when proving the client lobby, `dotnet run --project src/Antrax.Cli -- match-hud-check` when proving the match HUD, and `dotnet run --project src/Antrax.Cli -- all-checks` to run every check once when someone explicitly asks.

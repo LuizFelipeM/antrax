@@ -22,8 +22,8 @@ See [Architecture](architecture.md) and [Harness](harness.md).
 - `join_ack` returns a server-assigned `playerId`
 - One dedicated server process is one session of currently joined players
 - Two clients can stay connected at once and read the same session view
-- One-client check: `./scripts/harness/run-check.sh`
-- Two-player session check: `./scripts/harness/run-session-check.sh`
+- One-client check: `dotnet run --project src/Antrax.Cli -- check`
+- Two-player session check: `dotnet run --project src/Antrax.Cli -- session-check`
 
 The live loop includes this two-player session. The one-client harness remains the first check.
 
@@ -133,7 +133,7 @@ This spec uses a request/reply for the session view so the current one-client ha
 
 ## Compatibility with the one-client harness
 
-`./scripts/harness/run-check.sh` still succeeds.
+`dotnet run --project src/Antrax.Cli -- check` still succeeds.
 
 That check still means: one client connects, receives `join_ack`, completes ping/pong, and the run prints `HARNESS_CHECK_OK`.
 
@@ -156,7 +156,7 @@ A passing two-client run is the proof that this connectivity slice is done. Lobb
 Run that proof with:
 
 ```bash
-./scripts/harness/run-session-check.sh
+dotnet run --project src/Antrax.Cli -- session-check
 ```
 
 A passing run prints `HARNESS_SESSION_CHECK_OK`. The one-client check still prints `HARNESS_CHECK_OK`.

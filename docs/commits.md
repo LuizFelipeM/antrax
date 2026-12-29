@@ -49,10 +49,10 @@ Git-generated `Merge ...` and `Revert ...` subjects are allowed so ordinary `git
 From the repo root:
 
 ```bash
-./scripts/install-git-hooks.sh
+dotnet run --project src/Antrax.Cli -- install-git-hooks
 ```
 
-That sets `core.hooksPath` to `.githooks`, which is tracked in the repo. `./scripts/harness/run-check.sh`, `./scripts/harness/run-session-check.sh`, `./scripts/harness/run-roster-check.sh`, `./scripts/harness/run-lobby-check.sh`, `./scripts/harness/run-phase-check.sh`, `./scripts/harness/run-arena-check.sh`, and `./scripts/analysis/run-analysis.sh` also install the hook, so the normal agent harness and analysis paths cannot skip it.
+That sets `core.hooksPath` to `.githooks`, which is tracked in the repo. `dotnet run --project src/Antrax.Cli -- check`, `dotnet run --project src/Antrax.Cli -- session-check`, `dotnet run --project src/Antrax.Cli -- roster-check`, `dotnet run --project src/Antrax.Cli -- lobby-check`, `dotnet run --project src/Antrax.Cli -- phase-check`, `dotnet run --project src/Antrax.Cli -- arena-check`, and `dotnet run --project src/Antrax.Cli -- analysis` also install the hook, so the normal agent harness and analysis paths cannot skip it.
 
 Confirm it is active:
 

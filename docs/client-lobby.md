@@ -166,7 +166,7 @@ The server remains the source of membership, ready state, sides, and match start
 
 ## Harness
 
-The lobby logic lives in `ClientLobbySession`, which both the windowed client and the headless check drive. Run `./scripts/harness/run-client-lobby-check.sh`. That check proves:
+The lobby logic lives in `ClientLobbySession`, which both the windowed client and the headless check drive. Run `dotnet run --project src/Antrax.Cli -- client-lobby-check`. That check proves:
 
 1. Joining from the join screen values, and rejecting an empty or too-long name and an invalid port.
 2. The roster, ready flags, and each status line.
@@ -177,7 +177,7 @@ The lobby logic lives in `ClientLobbySession`, which both the windowed client an
 7. A full lobby, a taken name, an unreachable server, and a lost connection each return to the join screen with the right message.
 8. A retry after a failure joins again.
 
-The check is chained into `./scripts/harness/run-all-checks.sh`. Run that suite only when someone explicitly asks for the full harness. A passing run prints `HARNESS_CLIENT_LOBBY_CHECK_OK`. Ordinary checks use [Tests](tests.md). The existing checks keep passing because their servers listen on loopback without a join code. Those checks clear any inherited `ANTRAX_JOIN_CODE`. See [Harness](harness.md).
+The check is chained into `dotnet run --project src/Antrax.Cli -- all-checks`. Run that suite only when someone explicitly asks for the full harness. A passing run prints `HARNESS_CLIENT_LOBBY_CHECK_OK`. Ordinary checks use [Tests](tests.md). The existing checks keep passing because their servers listen on loopback without a join code. Those checks clear any inherited join code. See [Harness](harness.md).
 
 ## Open details
 

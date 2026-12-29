@@ -144,7 +144,7 @@ The arena client draws flat site discs labeled A and B and a bomb marker. The ma
 
 ## Harness
 
-`./scripts/harness/run-bomb-check.sh` runs the earlier checks and then proves spawn, pickup, throw, plant on both sites, defuse, interrupts, death and disconnect drops, elimination after a plant, secure, and the round timer around a plant. A passing run prints `HARNESS_BOMB_CHECK_OK`. See [Harness](harness.md).
+`dotnet run --project src/Antrax.Cli -- bomb-check` runs the earlier checks and then proves spawn, pickup, throw, plant on both sites, defuse, interrupts, death and disconnect drops, elimination after a plant, secure, and the round timer around a plant. A passing run prints `HARNESS_BOMB_CHECK_OK`. See [Harness](harness.md).
 
 ## Open details
 

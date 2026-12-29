@@ -37,15 +37,15 @@ Read this against the live lobby, the six-client session, and the recorded match
 - Empty slots stay empty. The session view does not list bots
 - Lobby is recorded in [Lobby](lobby.md). It is built on master
 - Match and round phases are recorded in [Match and round phases](match-and-round-phases.md). They are implemented
-- One-client check: `./scripts/harness/run-check.sh`
-- Two-player session check: `./scripts/harness/run-session-check.sh`
-- Six-client roster check: `./scripts/harness/run-roster-check.sh`
-- Lobby check: `./scripts/harness/run-lobby-check.sh`
-- Phase check: `./scripts/harness/run-phase-check.sh`
-- Arena check: `./scripts/harness/run-arena-check.sh`
-- Combat check: `./scripts/harness/run-combat-check.sh`
-- Bomb check: `./scripts/harness/run-bomb-check.sh`
-- Match check: `./scripts/harness/run-match-check.sh`
+- One-client check: `dotnet run --project src/Antrax.Cli -- check`
+- Two-player session check: `dotnet run --project src/Antrax.Cli -- session-check`
+- Six-client roster check: `dotnet run --project src/Antrax.Cli -- roster-check`
+- Lobby check: `dotnet run --project src/Antrax.Cli -- lobby-check`
+- Phase check: `dotnet run --project src/Antrax.Cli -- phase-check`
+- Arena check: `dotnet run --project src/Antrax.Cli -- arena-check`
+- Combat check: `dotnet run --project src/Antrax.Cli -- combat-check`
+- Bomb check: `dotnet run --project src/Antrax.Cli -- bomb-check`
+- Match check: `dotnet run --project src/Antrax.Cli -- match-check`
 
 The live loop includes the lobby, match and round phases, this arena, combat, and the bomb plant.
 
@@ -227,17 +227,17 @@ A client that has not joined does not take arena actions. The server replies wit
 
 ## Compatibility with the current harness
 
-`./scripts/harness/run-check.sh` still succeeds and prints `HARNESS_CHECK_OK`.
+`dotnet run --project src/Antrax.Cli -- check` still succeeds and prints `HARNESS_CHECK_OK`.
 
-`./scripts/harness/run-session-check.sh` still succeeds and prints `HARNESS_SESSION_CHECK_OK`.
+`dotnet run --project src/Antrax.Cli -- session-check` still succeeds and prints `HARNESS_SESSION_CHECK_OK`.
 
-`./scripts/harness/run-roster-check.sh` still succeeds and prints `HARNESS_ROSTER_CHECK_OK`.
+`dotnet run --project src/Antrax.Cli -- roster-check` still succeeds and prints `HARNESS_ROSTER_CHECK_OK`.
 
-`./scripts/harness/run-lobby-check.sh` still succeeds and prints `HARNESS_LOBBY_CHECK_OK`.
+`dotnet run --project src/Antrax.Cli -- lobby-check` still succeeds and prints `HARNESS_LOBBY_CHECK_OK`.
 
-`./scripts/harness/run-phase-check.sh` still succeeds and prints `HARNESS_PHASE_CHECK_OK`.
+`dotnet run --project src/Antrax.Cli -- phase-check` still succeeds and prints `HARNESS_PHASE_CHECK_OK`.
 
-`./scripts/harness/run-arena-check.sh` keeps those checks green, then proves the arena slice. A passing run prints `HARNESS_ARENA_CHECK_OK`.
+`dotnet run --project src/Antrax.Cli -- arena-check` keeps those checks green, then proves the arena slice. A passing run prints `HARNESS_ARENA_CHECK_OK`.
 
 The harness remains a development harness. It is not an in-game bot.
 

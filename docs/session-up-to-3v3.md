@@ -27,9 +27,9 @@ See [Architecture](architecture.md) and [Harness](harness.md).
 - A two-client join still works
 - `session_state` lists each joined player's `playerId` and `name`
 - Empty slots stay empty. The session view does not list bots
-- One-client check: `./scripts/harness/run-check.sh`
-- Two-player session check: `./scripts/harness/run-session-check.sh`
-- Six-client roster check: `./scripts/harness/run-roster-check.sh`
+- One-client check: `dotnet run --project src/Antrax.Cli -- check`
+- Two-player session check: `dotnet run --project src/Antrax.Cli -- session-check`
+- Six-client roster check: `dotnet run --project src/Antrax.Cli -- roster-check`
 
 The live loop includes this six-client session. The one-client harness remains the first check. The two-player session check remains the short-handed join check.
 
@@ -170,11 +170,11 @@ An implementation may also push `session_state` when membership changes, if the 
 
 ## Compatibility with the current harness
 
-`./scripts/harness/run-check.sh` still succeeds.
+`dotnet run --project src/Antrax.Cli -- check` still succeeds.
 
 That check still means: one client connects, receives `join_ack`, completes ping/pong, and the run prints `HARNESS_CHECK_OK`.
 
-`./scripts/harness/run-session-check.sh` still succeeds.
+`dotnet run --project src/Antrax.Cli -- session-check` still succeeds.
 
 That check still means: the one-client check stays green, two headless clients join the same server at once, both receive different `playerId` values, both stay connected, both read the same session view, and one disconnect leaves the other client able to ping/pong. A passing run prints `HARNESS_SESSION_CHECK_OK`.
 
@@ -199,7 +199,7 @@ A passing two-client run plus a passing six-client run is the proof that this se
 Run that proof with:
 
 ```bash
-./scripts/harness/run-roster-check.sh
+dotnet run --project src/Antrax.Cli -- roster-check
 ```
 
 A passing run prints `HARNESS_ROSTER_CHECK_OK`. The one-client check still prints `HARNESS_CHECK_OK`. The two-player session check still prints `HARNESS_SESSION_CHECK_OK`.
