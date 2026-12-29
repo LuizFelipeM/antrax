@@ -5,7 +5,7 @@ alwaysApply: true
 
 Before opening a pull request, or before pushing commits that update an existing pull request:
 
-1. Delegate the review to the `code-review` agent. The author of the change must not score the change.
+1. Delegate the review to the `code-review` agent with no model override. The author of the change must not score the change. A review produced on any model other than Composer 2.5 standard (`composer-2.5[fast=false]`) is not a valid last review and does not allow the pull request to open or update.
 2. Read the gate results, the 13 category scores or `N/A` marks, the cited evidence, whether each citation is inside the diff against the base branch, the overall score, and the findings.
 3. Proceed only when every gate is `PASS`, there are no critical findings, every applicable scored category is at least 4 out of 5, every numeric score has the required citation, and every score of 5 cites only evidence inside the diff, or uses the written docs-only meaning of 5 for `logic_edge_cases`. `N/A` is allowed only when `.cursor/skills/code-review/SKILL.md` allows it, and `N/A` does not fail the pass bar. The overall average is reported and does not replace the requirement that every applicable category score at least 4. A skipped analysis gate or tests gate counts as `PASS` only when `.cursor/skills/code-review/SKILL.md` allows that skip: the unit and end-to-end tests are skipped when the diff touches none of `src/`, `client/`, `tests/`, `Antrax.slnx`, `Directory.Build.props`, or `global.json`, and analysis is skipped only when the task is a specification task and the diff changes no code file.
 4. If any finding is critical, or any category scores 1 or 2, treat that as far from good enough. Fix it, then run the review loop again.

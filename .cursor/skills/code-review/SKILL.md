@@ -7,6 +7,8 @@ description: Reviews an Antrax change before a pull request is opened or updated
 
 Only the `code-review` agent may run this skill and score the change. The author of the change must not score their own work.
 
+The `code-review` agent is pinned to Composer 2.5 standard (`composer-2.5[fast=false]`). Do not launch it with a model override. If the reviewer runs on any other model, the run is invalid. It must not score the change and must not count as the last review for a pull request.
+
 Review the diff against the pull request base, usually `origin/master`. Every score is about that diff. Score from the diff plus just enough surrounding context in the files the diff touches. Read a named spec or contract page when the task cites it. Leave unrelated unchanged files out of scoring. Do not open or update a pull request from this skill.
 
 The last run of this skill is the review whose results must be copied into the pull request description. That copy is required.
