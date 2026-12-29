@@ -33,12 +33,16 @@ No paid analysis service is used. The tools come with the .NET 10 SDK.
 | Piece | Path | Role |
 | --- | --- | --- |
 | Skill | `.cursor/skills/code-review/SKILL.md` | Defines the gates, the diff rule, the 13 categories, N/A, the citation rule, the overall score, and the pass bar |
-| Agent | `.cursor/agents/code-review.md` | The only reviewer that may score the change |
+| Agent | `.cursor/agents/code-review.md` | The only reviewer that may score the change; pinned to Composer 2.5 standard (`composer-2.5[fast=false]`) and does not inherit the parent model |
 | Rule | `.cursor/rules/pre-pr-review.mdc` | Forces the `code-review` agent to run before a pull request is opened or updated, and requires the last review results in the pull request description |
 
 The author of the change must not score their own work. The skill is the source of the rubric and the pass bar. The agent must follow the skill. The rule tells every agent to withhold the pull request until the bar is met, and to put the last review run into the pull request description.
 
-The reviewer is a leaf. It scores the change itself, stays read-only, and does not open or update a pull request.
+The reviewer is a leaf. It scores the change itself, stays read-only, and does not open or update a pull request. Its model is fixed in agent frontmatter. Parents must delegate without overriding that model. A review run on another model is invalid.
+
+## Model
+
+The code-review agent uses Composer 2.5 standard, not Fast. The frontmatter value is `composer-2.5[fast=false]`. That pin replaces `inherit`, so the reviewer does not follow the parent agent’s model. Launch the `code-review` agent without a model parameter. A scoring report from any other model cannot satisfy the pre-PR rule.
 
 ## Task kind
 
