@@ -22,6 +22,7 @@ Start here, then follow the page that matches the job.
 | [Isometric arena](isometric-arena.md) | Shared 40 by 24 meter map, role spawns, screen-relative WASD, mouse aim, the isometric semi-fixed camera, and reserved skill inputs |
 | [Round objective](round-objective.md) | Bomb sites, pickup, throw, 3.2-second plant, 40-second secure, 10-second defuse, interrupts, and round-end order |
 | [Combat, input, and death](combat-input-death.md) | Brakk, Vexa, and Oryn, character picks, basic attacks, hit detection, cover, death, and elimination |
+| [Economy and item store](economy-and-item-store.md) | Cyber credits, the buy phase, the shared catalog, item effects, and `playtest.json` |
 | [Match HUD](match-hud.md) | Score, timer, round and match results, team identification, refused-action feedback, the waiting view, and window size |
 | [Tests](tests.md) | Default unit and end-to-end tests, what they cover, and the explicit full-harness command |
 | [Harness](harness.md) | How an agent builds, starts the server, runs the one-client, two-player, six-client, lobby, phase, arena, combat, bomb, match, client-lobby, and match-HUD checks, and finds logs |
