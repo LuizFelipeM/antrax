@@ -42,9 +42,15 @@ public static class ProtocolDefaults
     public const int MatchEndSeconds = 10;
 
     /// <summary>
-    /// A connection that sends no protocol message for 2 minutes is idle.
+    /// A connection that sends no protocol message for 3 minutes is idle.
     /// </summary>
-    public const int IdleTimeoutSeconds = 120;
+    public const int IdleTimeoutSeconds = 180;
+
+    /// <summary>
+    /// Starting cash stub for a match player and a late joiner.
+    /// Earnings and the item store are not built yet.
+    /// </summary>
+    public const int StartingCash = 400;
 
     public const int WinsToTakeMatch = 3;
     public const int RoundsBeforeSwap = 2;

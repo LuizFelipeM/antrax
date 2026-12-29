@@ -136,8 +136,9 @@ After a failure the client closes the connection, clears the previous match from
 
 - A connection is lost when the socket closes or fails, when a reply cannot be read, or when a request gets no reply within 5 seconds.
 - The server closes an idle connection without a separate message, so an idle timeout shows the lost-connection message.
-- A retry is a new join with a new `playerId`. If a match is running, the player returns as a late joiner and plays from the next round.
-- If the server has not yet noticed an earlier connection drop, a quick retry can be refused with `name already in use`. The player can wait and retry, or change the name.
+- After a lobby disconnect, a retry is a new join with a new `playerId`.
+- After a match disconnect, a retry that still has the saved `reconnectToken` reconnects as the same player and resumes from the next round. A retry without that token is a late join when a non-reserved slot is open. See [Match reconnect](reconnect.md).
+- If the server has not yet noticed an earlier connection drop, a quick retry can be refused with `name already in use`. During a match the reserved name stays taken until the match ends. The player can wait and retry with `reconnectToken`, or change the name for a late join when a slot is open.
 
 ## Moving between lobby and match
 
@@ -156,8 +157,8 @@ This slice uses the live UDP RPC path and adds no message types.
 
 | Message | Use |
 | --- | --- |
-| `join` | Join with `name` and the new optional `joinCode` field |
-| `join_ack` | Learn the local `playerId` |
+| `join` | Join with `name`, the optional `joinCode` field, and optional `reconnectToken` |
+| `join_ack` | Learn the local `playerId` and `reconnectToken` |
 | `lobby` and `lobby_state` | Read the roster, ready flags, and whether a match has started |
 | `ready` and `unready` | Set or clear the local player's ready flag |
 | `arena` | Its existing `phase` shows when a match has returned to the lobby |
@@ -190,6 +191,7 @@ The check is chained into `dotnet run --project src/Antrax.Cli -- all-checks`. R
 ## Related pages
 
 - [Lobby](lobby.md)
+- [Match reconnect](reconnect.md)
 - [Match and round phases](match-and-round-phases.md)
 - [Isometric arena](isometric-arena.md)
 - [Combat, input, and death](combat-input-death.md)

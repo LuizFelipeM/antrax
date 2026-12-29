@@ -6,7 +6,8 @@ namespace Antrax.Server;
 /// One dedicated server process owns one session of currently joined players.
 /// The lobby holds a full 3v3 roster of six joined clients and still holds
 /// a two-client join. Empty places stay empty. A seventh concurrent join is refused.
-/// Display names must be unique. Player ids are not reused.
+/// Display names must be unique. A lobby disconnect still issues a new id.
+/// During a match the old player id stays reserved until the match ends.
 /// After lobby start the server runs match start, live rounds, round end,
 /// intermission, match end, and return to lobby. Round end lasts 5 seconds
 /// and match end lasts 10 seconds on the phase clock.
@@ -54,7 +55,7 @@ public sealed class GameSession
         {
             lock (_gate)
             {
-                return _players.Count;
+                return _players.Values.Count(player => player.Connected);
             }
         }
     }
@@ -89,7 +90,7 @@ public sealed class GameSession
                 return JoinAttempt.NameTaken;
             }
 
-            var player = new MatchPlayer(name);
+            var player = new MatchPlayer(name, NewReconnectToken());
             if (MatchPhases.IsMatchInProgress(_phase))
             {
                 if (!TryAssignLateSideLocked(out var side))
@@ -100,8 +101,11 @@ public sealed class GameSession
                 player.Side = side;
                 player.Team = TeamForCurrentSideLocked(side);
                 player.CanPlay = false;
+                player.Cash = ProtocolDefaults.StartingCash;
                 _arena.MarkWaiting(playerId);
-                _arena.SetCharacter(playerId, FreeCharacterLocked(player.Team));
+                var character = FreeCharacterLocked(player.Team);
+                _arena.SetCharacter(playerId, character);
+                player.CharacterId = character.Id;
             }
 
             _players[playerId] = player;
@@ -114,32 +118,117 @@ public sealed class GameSession
         }
     }
 
-    public bool Remove(int playerId)
+    public bool TryReconnect(string? reconnectToken, out int playerId, out JoinAttempt attempt)
     {
+        playerId = 0;
+        attempt = JoinAttempt.AlreadyJoined;
+        if (string.IsNullOrWhiteSpace(reconnectToken))
+        {
+            return false;
+        }
+
         lock (_gate)
         {
-            if (!_players.Remove(playerId))
+            if (!MatchPhases.IsMatchInProgress(_phase))
             {
                 return false;
             }
 
-            _arena.Remove(playerId);
-            _economy.Remove(playerId);
-
-            if (_players.Count == 0)
+            foreach (var pair in _players)
             {
-                ResetToLobbyLocked();
+                if (!TokenEquals(pair.Value.ReconnectToken, reconnectToken))
+                {
+                    continue;
+                }
+
+                if (pair.Value.Connected)
+                {
+                    attempt = JoinAttempt.AlreadyJoined;
+                    return true;
+                }
+
+                pair.Value.Connected = true;
+                pair.Value.CanPlay = false;
+                pair.Value.Cash = _economy.CreditsOf(pair.Key);
+                pair.Value.HeldCash = 0;
+                _arena.MarkWaiting(pair.Key);
+                if (pair.Value.CharacterId is { } characterId && Characters.Find(characterId) is { } character)
+                {
+                    _arena.SetCharacter(pair.Key, character);
+                }
+
+                ApplyLoadoutLocked(pair.Key, refillHealth: false);
+                playerId = pair.Key;
+                attempt = JoinAttempt.Joined;
+                return true;
+            }
+
+            return false;
+        }
+    }
+
+    public string? TokenOf(int playerId)
+    {
+        lock (_gate)
+        {
+            return _players.TryGetValue(playerId, out var player) ? player.ReconnectToken : null;
+        }
+    }
+
+    public int CashOf(int playerId)
+    {
+        lock (_gate)
+        {
+            if (!_players.TryGetValue(playerId, out var player))
+            {
+                return 0;
+            }
+
+            if (!MatchPhases.IsMatchInProgress(_phase))
+            {
+                return 0;
+            }
+
+            return _economy.CreditsOf(playerId);
+        }
+    }
+
+    public bool IsReserved(int playerId)
+    {
+        lock (_gate)
+        {
+            return _players.TryGetValue(playerId, out var player) && !player.Connected && MatchPhases.IsMatchInProgress(_phase);
+        }
+    }
+
+    public bool Remove(int playerId)
+    {
+        lock (_gate)
+        {
+            if (!_players.TryGetValue(playerId, out var player) || !player.Connected)
+            {
                 return false;
             }
 
             if (MatchPhases.IsMatchInProgress(_phase))
             {
+                HoldDisconnectedLocked(playerId, player);
                 if (_phase == MatchPhases.RoundLive)
                 {
                     TickBombLocked(0, Clock.PhaseNow());
+                    EndRoundIfEliminatedLocked();
                 }
 
-                EndRoundIfEliminatedLocked();
+                return false;
+            }
+
+            _players.Remove(playerId);
+            _arena.Remove(playerId);
+            _economy.Remove(playerId);
+
+            if (CountLocked() == 0)
+            {
+                ResetToLobbyLocked();
                 return false;
             }
 
@@ -152,7 +241,7 @@ public sealed class GameSession
         lock (_gate)
         {
             started = false;
-            if (!_players.TryGetValue(playerId, out var player))
+            if (!TryGetConnectedLocked(playerId, out var player))
             {
                 error = "join required before ready";
                 return false;
@@ -218,7 +307,7 @@ public sealed class GameSession
     {
         lock (_gate)
         {
-            if (!_players.TryGetValue(playerId, out var player))
+            if (!TryGetConnectedLocked(playerId, out var player))
             {
                 error = "join required before character";
                 return false;
@@ -244,6 +333,7 @@ public sealed class GameSession
             }
 
             _arena.SetCharacter(playerId, character);
+            player.CharacterId = character.Id;
             ApplyLoadoutLocked(playerId, refillHealth: true);
             error = "";
             return true;
@@ -254,7 +344,7 @@ public sealed class GameSession
     {
         lock (_gate)
         {
-            if (!_players.ContainsKey(playerId))
+            if (!TryGetConnectedLocked(playerId, out _))
             {
                 error = "join required before attack";
                 return false;
@@ -268,7 +358,7 @@ public sealed class GameSession
     {
         lock (_gate)
         {
-            if (!_players.ContainsKey(playerId))
+            if (!TryGetConnectedLocked(playerId, out _))
             {
                 error = "join required before skill";
                 return false;
@@ -291,7 +381,7 @@ public sealed class GameSession
     {
         lock (_gate)
         {
-            if (!_players.ContainsKey(playerId))
+            if (!TryGetConnectedLocked(playerId, out _))
             {
                 error = "join required before bomb_throw";
                 return false;
@@ -305,7 +395,7 @@ public sealed class GameSession
     {
         lock (_gate)
         {
-            if (!_players.ContainsKey(playerId))
+            if (!TryGetConnectedLocked(playerId, out _))
             {
                 error = "join required before bomb";
                 return false;
@@ -343,7 +433,7 @@ public sealed class GameSession
     {
         lock (_gate)
         {
-            if (!_players.ContainsKey(playerId))
+            if (!TryGetConnectedLocked(playerId, out _))
             {
                 error = "join required before move";
                 return false;
@@ -357,7 +447,7 @@ public sealed class GameSession
     {
         lock (_gate)
         {
-            if (!_players.ContainsKey(playerId))
+            if (!TryGetConnectedLocked(playerId, out _))
             {
                 error = "join required before aim";
                 return false;
@@ -371,8 +461,8 @@ public sealed class GameSession
     {
         lock (_gate)
         {
-            var names = _players.ToDictionary(pair => pair.Key, pair => pair.Value.Name);
-            var players = _arena.Snapshot(names);
+            var names = _players.Where(pair => pair.Value.Connected).ToDictionary(pair => pair.Key, pair => pair.Value.Name);
+            var players = _arena.Snapshot(names).Where(entry => names.ContainsKey(entry.PlayerId)).ToList();
             foreach (var entry in players)
             {
                 entry.Side = _players.TryGetValue(entry.PlayerId, out var owner) ? owner.Side : null;
@@ -395,6 +485,7 @@ public sealed class GameSession
         lock (_gate)
         {
             return _players
+                .Where(pair => pair.Value.Connected)
                 .Select(pair => new SessionPlayer { PlayerId = pair.Key, Name = pair.Value.Name })
                 .OrderBy(player => player.PlayerId)
                 .ToList();
@@ -605,18 +696,18 @@ public sealed class GameSession
             return false;
         }
 
-        var count = _players.Count;
+        var count = CountLocked();
         if (count < ProtocolDefaults.MinPlayersToStart || count % 2 != 0)
         {
             return false;
         }
 
-        if (_players.Values.Any(player => !player.Ready))
+        if (_players.Values.Where(player => player.Connected).Any(player => !player.Ready))
         {
             return false;
         }
 
-        var ids = _players.Keys.ToArray();
+        var ids = _players.Where(pair => pair.Value.Connected).Select(pair => pair.Key).ToArray();
         Random.Shared.Shuffle(ids);
         var half = ids.Length / 2;
         for (var i = 0; i < ids.Length; i++)
@@ -625,6 +716,8 @@ public sealed class GameSession
             _players[ids[i]].Side = side;
             _players[ids[i]].Team = side;
             _players[ids[i]].CanPlay = true;
+            _players[ids[i]].Cash = ProtocolDefaults.StartingCash;
+            _players[ids[i]].HeldCash = 0;
         }
 
         PlacePlayingPlayersLocked();
@@ -646,14 +739,23 @@ public sealed class GameSession
     {
         foreach (var player in _players.Values)
         {
-            player.CanPlay = true;
+            player.CanPlay = player.Connected;
         }
 
         foreach (var (playerId, player) in _players.OrderBy(pair => pair.Key))
         {
+            if (!player.Connected)
+            {
+                continue;
+            }
+
             if (_arena.CharacterOf(playerId) is null)
             {
-                _arena.SetCharacter(playerId, FreeCharacterLocked(player.Team));
+                var character = player.CharacterId is { } stored && Characters.Find(stored) is { } found
+                    ? found
+                    : FreeCharacterLocked(player.Team);
+                _arena.SetCharacter(playerId, character);
+                player.CharacterId = character.Id;
             }
             else if (Characters.Find(_arena.CharacterOf(playerId)!.Id) is { } refreshed)
             {
@@ -727,7 +829,7 @@ public sealed class GameSession
     {
         return _players
             .Where(pair => pair.Value.Team == team)
-            .Select(pair => _arena.CharacterOf(pair.Key))
+            .Select(pair => _arena.CharacterOf(pair.Key) ?? Characters.Find(pair.Value.CharacterId))
             .OfType<Character>()
             .ToHashSet();
     }
@@ -811,12 +913,21 @@ public sealed class GameSession
         _objectiveWinner = null;
         _lastRoundWinner = null;
         _lastRoundEndCause = null;
+        foreach (var playerId in _players.Where(pair => !pair.Value.Connected).Select(pair => pair.Key).ToArray())
+        {
+            _players.Remove(playerId);
+            _arena.Remove(playerId);
+        }
+
         foreach (var player in _players.Values)
         {
             player.Ready = false;
             player.Side = null;
             player.Team = null;
             player.CanPlay = false;
+            player.Cash = 0;
+            player.HeldCash = 0;
+            player.CharacterId = null;
         }
 
         _arena.Clear();
@@ -828,7 +939,7 @@ public sealed class GameSession
     private void PlacePlayingPlayersLocked()
     {
         var playing = _players
-            .Where(pair => pair.Value.CanPlay && pair.Value.Side is not null)
+            .Where(pair => pair.Value.Connected && pair.Value.CanPlay && pair.Value.Side is not null)
             .Select(pair => (pair.Key, pair.Value.Side!))
             .ToList();
         _arena.PlacePlayingPlayers(playing);
@@ -938,6 +1049,7 @@ public sealed class GameSession
     private List<SessionPlayer> SnapshotPlayersLocked()
     {
         return _players
+            .Where(pair => pair.Value.Connected)
             .Select(pair => new SessionPlayer
             {
                 PlayerId = pair.Key,
@@ -950,9 +1062,58 @@ public sealed class GameSession
             .ToList();
     }
 
-    private sealed class MatchPlayer(string name)
+    private void HoldDisconnectedLocked(int playerId, MatchPlayer player)
+    {
+        player.Connected = false;
+        player.CanPlay = false;
+        player.HeldCash = _economy.CreditsOf(playerId);
+        player.Cash = player.HeldCash;
+        if (_phase == MatchPhases.RoundLive)
+        {
+            _arena.MarkDisconnectDeath(playerId);
+            _economy.ClearItems(playerId);
+            _arena.SetLoadout(playerId, ItemLoadout.Empty);
+        }
+        else
+        {
+            _arena.TakeOffMap(playerId);
+        }
+    }
+
+    private bool TryGetConnectedLocked(int playerId, out MatchPlayer player)
+    {
+        return _players.TryGetValue(playerId, out player!) && player.Connected;
+    }
+
+    private int CountLocked()
+    {
+        return _players.Values.Count(player => player.Connected);
+    }
+
+    private static string NewReconnectToken()
+    {
+        return Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32)).ToLowerInvariant();
+    }
+
+    private static bool TokenEquals(string expected, string offered)
+    {
+        var expectedBytes = System.Text.Encoding.UTF8.GetBytes(expected);
+        var offeredBytes = System.Text.Encoding.UTF8.GetBytes(offered.Trim());
+        if (expectedBytes.Length != offeredBytes.Length)
+        {
+            return false;
+        }
+
+        return System.Security.Cryptography.CryptographicOperations.FixedTimeEquals(expectedBytes, offeredBytes);
+    }
+
+    private sealed class MatchPlayer(string name, string reconnectToken)
     {
         public string Name { get; } = name;
+
+        public string ReconnectToken { get; } = reconnectToken;
+
+        public bool Connected { get; set; } = true;
 
         public bool Ready { get; set; }
 
@@ -961,6 +1122,12 @@ public sealed class GameSession
         public string? Team { get; set; }
 
         public bool CanPlay { get; set; }
+
+        public string? CharacterId { get; set; }
+
+        public int Cash { get; set; }
+
+        public int HeldCash { get; set; }
     }
 }
 

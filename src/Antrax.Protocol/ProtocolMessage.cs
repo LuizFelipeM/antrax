@@ -13,6 +13,9 @@ public sealed class ProtocolMessage
     [JsonPropertyName("joinCode")]
     public string? JoinCode { get; set; }
 
+    [JsonPropertyName("reconnectToken")]
+    public string? ReconnectToken { get; set; }
+
     [JsonPropertyName("ok")]
     public bool? Ok { get; set; }
 

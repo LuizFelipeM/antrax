@@ -8,7 +8,7 @@ Before any harness run, install a .NET 10 SDK. A `dotnet` runtime alone is not e
 
 ## Purpose
 
-The [match phases](match-and-round-phases.md) already run match start and intermission for 30 seconds. This slice turns those two phases into the buy phase, adds personal cyber credits, and sells the approved shared catalog. Combat, input, and death stay on [Combat, input, and death](combat-input-death.md). Character skills and reconnect stay later slices.
+The [match phases](match-and-round-phases.md) already run match start and intermission for 30 seconds. This slice turns those two phases into the buy phase, adds personal cyber credits, and sells the approved shared catalog. Combat, input, and death stay on [Combat, input, and death](combat-input-death.md). Character skills stay a later slice. Match reconnect is recorded in [Match reconnect](reconnect.md). A reconnect restores the held cyber credits. A live-round disconnect is a death, so those items are lost.
 
 ## Playtest numbers
 
@@ -41,7 +41,7 @@ Cash is personal. Protocol name: `cyber credits`. Starting cash is 400. Late joi
 
 A win resets that team's loss streak. Selling does not create the save bonus. The store shows current cash and the cash the player keeps into the next round if they save, plus the save bonus that save would earn with that round's result.
 
-This slice does not hold cash across a disconnect. Reconnect stays a later slice. A disconnect still removes the player.
+A match disconnect holds the player's cyber credits. Reconnect restores that held amount. A live-round disconnect clears items. A player who never returns loses the held credits when the match ends.
 
 ## Store
 
@@ -78,7 +78,6 @@ The server refuses a purchase outside the buy phase, a second copy of the same i
 
 ## What this slice does not do
 
-- Reconnect, held disconnect cash, or a reconnect token
 - Character skills, skill damage, or energy
 - Bomb explosion damage
 - New items or price changes

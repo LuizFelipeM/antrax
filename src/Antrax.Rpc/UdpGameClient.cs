@@ -129,7 +129,7 @@ public sealed class UdpGameClient : IGameClient
         _pump = Task.Run(() => PumpAsync(_pumpCts.Token), CancellationToken.None);
     }
 
-    public async Task<JoinResult> JoinAsync(string name, string? joinCode, CancellationToken cancellationToken)
+    public async Task<JoinResult> JoinAsync(string name, string? joinCode, CancellationToken cancellationToken, string? reconnectToken = null)
     {
         try
         {
@@ -137,6 +137,11 @@ public sealed class UdpGameClient : IGameClient
             if (!string.IsNullOrWhiteSpace(joinCode))
             {
                 join.JoinCode = joinCode;
+            }
+
+            if (!string.IsNullOrWhiteSpace(reconnectToken))
+            {
+                join.ReconnectToken = reconnectToken;
             }
 
             var reply = await RequestAsync(join, cancellationToken).ConfigureAwait(false);
@@ -151,7 +156,7 @@ public sealed class UdpGameClient : IGameClient
             }
 
             _playerId = reply.PlayerId.Value;
-            return JoinResult.Accepted(_playerId);
+            return JoinResult.Accepted(_playerId, reply.ReconnectToken);
         }
         catch (Exception ex) when (ex is IOException or ObjectDisposedException or OperationCanceledException or InvalidDataException)
         {
@@ -470,6 +475,12 @@ public sealed class UdpGameClient : IGameClient
         if (message.JoinCode is not null && message.Type != MessageTypes.Join)
         {
             refusal.Error = "joinCode is only allowed on join";
+            return true;
+        }
+
+        if (message.ReconnectToken is not null && message.Type != MessageTypes.Join)
+        {
+            refusal.Error = "reconnectToken is only allowed on join";
             return true;
         }
 

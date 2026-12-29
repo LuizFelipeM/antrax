@@ -162,11 +162,12 @@ public sealed class ProtocolPathTests
     }
 
     [Fact]
-    public async Task PlayerIdsAreNotReusedAndALostConnectionLeavesTheOtherPlayer()
+    public async Task LobbyDisconnectIssuesANewPlayerIdAndALostConnectionLeavesTheOtherPlayer()
     {
         await using var server = await TestServer.StartAsync();
         var ada = await ProtocolClient.JoinAsync(server.Port, server.Fingerprint, "ada");
         var firstId = ada.PlayerId;
+        var token = ada.ReconnectToken;
         await ada.DisposeAsync();
 
         await using var beau = await ProtocolClient.JoinAsync(server.Port, server.Fingerprint, "beau");
@@ -175,6 +176,48 @@ public sealed class ProtocolPathTests
         var session = await beau.RequestAsync(new ProtocolMessage { Type = MessageTypes.Session });
         Assert.Equal(2, session.Players?.Count);
         Assert.DoesNotContain(session.Players!, player => player.PlayerId == firstId);
+
+        var stale = await ProtocolClient.TryJoinAsync(server.Port, server.Fingerprint, "ada", reconnectToken: token);
+        Assert.Null(stale.Error);
+        Assert.NotEqual(firstId, stale.PlayerId);
+    }
+
+    [Fact]
+    public async Task MatchReconnectUsesTheTokenAndALateJoinCannotTakeTheReservedSlot()
+    {
+        await using var server = await TestServer.StartAsync();
+        var ada = await ProtocolClient.JoinAsync(server.Port, server.Fingerprint, "ada");
+        await using var beau = await ProtocolClient.JoinAsync(server.Port, server.Fingerprint, "beau");
+        Assert.False(string.IsNullOrWhiteSpace(ada.ReconnectToken));
+        var reservedId = ada.PlayerId;
+        var token = ada.ReconnectToken;
+
+        await ada.RequestAsync(new ProtocolMessage { Type = MessageTypes.Ready });
+        await beau.RequestAsync(new ProtocolMessage { Type = MessageTypes.Ready });
+        await WaitForPhaseAsync(beau, MatchPhases.MatchStart);
+        await ada.DisposeAsync();
+
+        var nameOnly = await ProtocolClient.TryJoinAsync(server.Port, server.Fingerprint, "ada");
+        Assert.Equal("name already in use", nameOnly.Error);
+
+        await using var late = await ProtocolClient.JoinAsync(server.Port, server.Fingerprint, "cam");
+        Assert.NotEqual(reservedId, late.PlayerId);
+
+        await using var returned = await ProtocolClient.JoinAsync(server.Port, server.Fingerprint, "ada", reconnectToken: token);
+        Assert.Equal(reservedId, returned.PlayerId);
+        var refusedToken = await returned.RequestAsync(new ProtocolMessage
+        {
+            Type = MessageTypes.Ping,
+            Id = "token-on-ping",
+            ReconnectToken = token,
+        });
+        Assert.Equal(MessageTypes.Error, refusedToken.Type);
+        Assert.Equal("reconnectToken is only allowed on join", refusedToken.Error);
+        var sides = await returned.RequestAsync(new ProtocolMessage { Type = MessageTypes.Sides });
+        var self = Assert.Single(sides.Players!, player => player.PlayerId == reservedId);
+        Assert.False(self.CanPlay);
+        var session = await beau.RequestAsync(new ProtocolMessage { Type = MessageTypes.Session });
+        Assert.Contains(session.Players!, player => player.PlayerId == reservedId);
     }
 
     [Fact]
@@ -182,7 +225,7 @@ public sealed class ProtocolPathTests
     {
         await using var server = await TestServer.StartAsync(idleScale: 60);
         await using var ada = await ProtocolClient.JoinAsync(server.Port, server.Fingerprint, "ada");
-        await Task.Delay(TimeSpan.FromSeconds(3));
+        await Task.Delay(TimeSpan.FromSeconds(5));
         await Assert.ThrowsAnyAsync<Exception>(() => ada.RequestAsync(new ProtocolMessage { Type = MessageTypes.Ping, Id = "idle" }));
     }
 
@@ -377,13 +420,15 @@ internal sealed class ProtocolClient : IAsyncDisposable
 
     public int PlayerId { get; }
 
+    public string? ReconnectToken { get; private init; }
+
     public SnapshotBuffer Snapshots => _channel.Snapshots;
 
     public string? Error { get; private init; }
 
-    public static async Task<ProtocolClient> JoinAsync(int port, string fingerprint, string name, string? joinCode = null)
+    public static async Task<ProtocolClient> JoinAsync(int port, string fingerprint, string name, string? joinCode = null, string? reconnectToken = null)
     {
-        var attempt = await ConnectAndJoinAsync(port, fingerprint, name, joinCode);
+        var attempt = await ConnectAndJoinAsync(port, fingerprint, name, joinCode, reconnectToken);
         if (attempt.Client is null)
         {
             throw new InvalidOperationException($"join failed: {attempt.Error}");
@@ -392,9 +437,9 @@ internal sealed class ProtocolClient : IAsyncDisposable
         return attempt.Client;
     }
 
-    public static async Task<(string? Error, int PlayerId)> TryJoinAsync(int port, string fingerprint, string name, string? joinCode = null)
+    public static async Task<(string? Error, int PlayerId)> TryJoinAsync(int port, string fingerprint, string name, string? joinCode = null, string? reconnectToken = null)
     {
-        var attempt = await ConnectAndJoinAsync(port, fingerprint, name, joinCode);
+        var attempt = await ConnectAndJoinAsync(port, fingerprint, name, joinCode, reconnectToken);
         if (attempt.Client is not null)
         {
             await attempt.Client.DisposeAsync();
@@ -427,10 +472,10 @@ internal sealed class ProtocolClient : IAsyncDisposable
         return await _channel.RequestAsync(message, timeout.Token);
     }
 
-    private static async Task<(ProtocolClient? Client, string? Error)> ConnectAndJoinAsync(int port, string fingerprint, string name, string? joinCode)
+    private static async Task<(ProtocolClient? Client, string? Error)> ConnectAndJoinAsync(int port, string fingerprint, string name, string? joinCode, string? reconnectToken = null)
     {
         var channel = await UdpGameClient.OpenAsync("127.0.0.1", port, fingerprint, CancellationToken.None);
-        var result = await channel.JoinAsync(name, joinCode, CancellationToken.None);
+        var result = await channel.JoinAsync(name, joinCode, CancellationToken.None, reconnectToken);
         if (result.ConnectionLost)
         {
             channel.Dispose();
@@ -443,6 +488,6 @@ internal sealed class ProtocolClient : IAsyncDisposable
             return (null, result.Error);
         }
 
-        return (new ProtocolClient(channel, result.PlayerId), null);
+        return (new ProtocolClient(channel, result.PlayerId) { ReconnectToken = result.ReconnectToken }, null);
     }
 }
