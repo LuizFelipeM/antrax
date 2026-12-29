@@ -38,7 +38,8 @@ The unit tests cover server and client rules without starting Godot and without 
 | Area | What the tests prove |
 | --- | --- |
 | Session and roster | Two players share a session, a disconnect removes only that player, six players fill the roster, a seventh join is refused, and names stay unique |
-| Lobby | Sides stay unassigned until start, ready can be cleared, odd counts stay in the lobby, even counts start, a late join fills a side and waits, and disconnects stay short-handed or in the lobby |
+| Lobby | Sides stay unassigned until start, ready can be cleared, odd counts stay in the lobby, even counts start, a late join fills a side and waits, a lobby disconnect removes that player, and a match disconnect holds the reserved slot |
+| Reconnect | A match reconnect with `reconnectToken` returns the reserved `playerId`, resumes from the next round, restores held cash, a name alone does not reconnect, a late join cannot take a reserved slot, a lobby disconnect still removes the player, and idle timeout is 3 minutes |
 | Phases | Match start leads into a live round, protect wins on timer expiry, sides swap after 2 rounds, first to 3 returns to the lobby, and round end lasts 5 seconds |
 | Arena | Role spawns, screen-relative WASD, the 0.4 m movement circle staying outside walls and cover, late-join wait, and spawns after the swap |
 | Combat | Character picks, fallback assignment, friendly fire off, cover blocking a shot, a walking shot launching from the resolve-tick pose, range staying measured from that launch point, a shot's final pose on the finishing snapshot, elimination, and the next-round health reset |
@@ -55,7 +56,7 @@ Protocol helpers for the map, characters, bomb sites, cover, and round-end order
 
 The end-to-end tests start the dedicated server and open the UDP RPC adapter. They do not start Godot.
 
-The default path covers join, ping/pong, session view, a refused client-set position, ready-up, match start, the first live round, a move, intent sent without waiting for the previous snapshot, bomb state, and score. It also covers a pushed arena and bomb snapshot without a poll. That check waits until a live-round push shows the bomb on the floor, because match-start pushes still carry `none`. It also covers a duplicate name, a seventh join, a join code, unused player ids after a disconnect, and the idle timeout.
+The default path covers join, ping/pong, session view, a refused client-set position, ready-up, match start, the first live round, a move, intent sent without waiting for the previous snapshot, bomb state, and score. It also covers a pushed arena and bomb snapshot without a poll. That check waits until a live-round push shows the bomb on the floor, because match-start pushes still carry `none`. It also covers a duplicate name, a seventh join, a join code, unused player ids after a lobby disconnect, match reconnect with `reconnectToken`, a reserved slot that a late join cannot take, and the 3-minute idle timeout.
 
 The same UDP suite also covers live move and aim without an arena reply, join-code refusal, a first handshake that accepts the server fingerprint, a later fingerprint change that never sends the join code, protocol version mismatch, a truncated hello that does not stop a later join, a dropped unreliable snapshot that does not stall a reliable attack, and a capture that the join code and display name are not on the wire.
 

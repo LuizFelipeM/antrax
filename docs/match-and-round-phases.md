@@ -4,11 +4,11 @@
 
 This page records the server-authoritative phase machine for Antrax. The lobby starts a match. The server then runs match start, live rounds, round end, intermission, match end, and return to lobby.
 
-The settled phases are lobby, match start, round live, round end, intermission, match end, and return to lobby. Match start lasts 30 seconds. Intermission lasts 30 seconds. A live round lasts 180 seconds. Protect wins if that timer expires before a successful plant is secured. A round also ends on the bomb objective or on full elimination. If the bomb is planted, the round continues until the 40-second secure finishes or protect defuses. Eliminating protect after a plant does not end the round. If round-end events happen together, objective wins, then elimination, then timer. The bomb plant is recorded in [Round objective](round-objective.md). Combat, input, and death are recorded in [Combat, input, and death](combat-input-death.md). Skill effects stay open. Friendly fire is off. During match start, round end, intermission, and match end, players may move and change ready, and may not fight. A disconnect after match start removes that player. The match continues short-handed. Remaining players keep their sides. There is no side reassignment. Sides swap after 2 rounds. Spawns follow the new role after the swap. Dead players stay dead until the round ends. The match is first to 3 round wins. After a match starts, a late joiner is accepted while fewer than six players are connected, assigned a side immediately, fills the smaller side or either open side on a tie, and cannot play until the next round. A 1v1 start plus one late join is 2v1, and that 2v1 is correct. A seventh concurrent join is refused. Crystal claim is no longer the settled objective. The bomb is built. The phase check proves the timer end.
+The settled phases are lobby, match start, round live, round end, intermission, match end, and return to lobby. Match start lasts 30 seconds. Intermission lasts 30 seconds. A live round lasts 180 seconds. Protect wins if that timer expires before a successful plant is secured. A round also ends on the bomb objective or on full elimination. If the bomb is planted, the round continues until the 40-second secure finishes or protect defuses. Eliminating protect after a plant does not end the round. If round-end events happen together, objective wins, then elimination, then timer. The bomb plant is recorded in [Round objective](round-objective.md). Combat, input, and death are recorded in [Combat, input, and death](combat-input-death.md). Skill effects stay open. Friendly fire is off. During match start, round end, intermission, and match end, players may move and change ready, and may not fight. A disconnect after match start holds that player. The match continues short-handed. Remaining players keep their sides. There is no side reassignment. The old `playerId` stays reserved until the match ends. Reconnect uses `reconnectToken` and resumes from the next round. See [Match reconnect](reconnect.md). Sides swap after 2 rounds. Spawns follow the new role after the swap. Dead players stay dead until the round ends. The match is first to 3 round wins. After a match starts, a late joiner is accepted while a non-reserved slot is open, assigned a side immediately, fills the smaller side or either open side on a tie, and cannot play until the next round. A late join cannot take a reserved slot. A 1v1 start plus one late join is 2v1, and that 2v1 is correct. A seventh concurrent join is refused. Crystal claim is no longer the settled objective. The bomb is built. The phase check proves the timer end.
 
-During match start, round end, intermission, and match end, players may move and change ready, and may not fight. A disconnect after match start removes that player. The match continues short-handed. Remaining players keep their sides. Sides swap after 2 rounds. The match is first to 3 round wins. After match end, players return to the lobby.
+During match start, round end, intermission, and match end, players may move and change ready, and may not fight. A disconnect after match start holds that player. The match continues short-handed. Remaining players keep their sides. Sides swap after 2 rounds. The match is first to 3 round wins. After match end, players return to the lobby.
 
-Player ids are not reused. Display names must be unique. Idle timeout is 2 minutes. Protocol message names are `phase`, `timer`, `sides`, and `score`.
+Display names must be unique. Idle timeout is 3 minutes. Protocol message names are `phase`, `timer`, `sides`, and `score`.
 
 Before any harness run of this slice, install a .NET 10 SDK. A `dotnet` runtime alone is not enough, because `global.json` requires SDK 10.0.100. Godot .NET is required to run the client.
 
@@ -61,17 +61,18 @@ This slice covers:
 - If the bomb is planted, the round continues until the 40-second secure finishes or protect defuses. Eliminating protect after a plant does not end the round
 - If round-end events happen together, objective wins, then elimination, then timer
 - Ready changes with no fighting during match start, round end, intermission, and match end
-- A disconnect after match start that removes that player, continues the match short-handed, and leaves remaining players on their current sides
+- A disconnect after match start that holds that player, continues the match short-handed, and leaves remaining players on their current sides
 - Sides swap after 2 rounds have been played
 - Spawns follow the new role after the swap
 - Dead players stay dead until the round ends
 - Friendly fire is off
 - During match start, round end, intermission, and match end, players may move and change ready, and may not fight
 - The match is first to 3 round wins, then return to lobby
-- A late joiner accepted while fewer than six players are connected, assigned immediately to the side with fewer players, random only on a tie, and unable to play until the next round
+- A late joiner accepted while a non-reserved slot is open, assigned immediately to the side with fewer players, random only on a tie, and unable to play until the next round
+- A late join cannot take a reserved slot
 - A 1v1 start plus one late join is 2v1, and that 2v1 is correct
 - A seventh concurrent join is refused
-- Unique display names, player ids that are not reused, and a 2-minute idle timeout
+- Unique display names and a 3-minute idle timeout
 - Protocol messages `phase`, `timer`, `sides`, and `score`
 - The existing one-client, two-player, six-client, and lobby harnesses remaining green
 
@@ -151,7 +152,7 @@ During a live round:
 - The conquer team tries to plant a bomb to gather the crystals. The protect team tries to stop that plant.
 - A dead player stays dead until the round ends.
 - A player may not change ready.
-- A disconnect removes that player. The round continues short-handed while that side still has a living player. Before a plant, a side emptied by disconnects loses by elimination. After a plant, emptying protect does not end the round. Remaining players keep their sides.
+- A disconnect is a death in the round. The bomb drops and items are lost. The player is held, and the old `playerId` stays reserved until the match ends. The round continues short-handed while that side still has a living player. Before a plant, a side emptied by disconnects loses by elimination. After a plant, emptying protect does not end the round. Remaining players keep their sides.
 - A player who joined after match start cannot play until the next round.
 
 How players move and aim is recorded in [Isometric arena](isometric-arena.md). Each player's camera is semi-fixed. It follows that player's character, and it also moves toward the mouse direction, up to a maximum distance where the player's character is still visible on one edge of the camera. This is exactly how Battlerite does it. How they fight, the first kit, friendly fire, and death are recorded in [Combat, input, and death](combat-input-death.md). Players may fight during a live round. Skill effects stay open. This phase records that a round is live, timed, and closed only by a settled round-end event. The bomb-plant method is recorded in [Round objective](round-objective.md). The first phase proof ends a live round when the 180-second timer expires. Elimination and objective ends are built.
@@ -226,9 +227,9 @@ When the round ends, the stay-dead rule for that round is over. At the next live
 
 ## Disconnect after match start
 
-A disconnect after match start removes that player. The match continues short-handed. Remaining players keep their sides.
+A disconnect after match start holds that player. The old `playerId` stays reserved until the match ends. The match continues short-handed. Remaining players keep their sides. Reconnect uses `reconnectToken` and resumes from the next round. See [Match reconnect](reconnect.md).
 
-That rule covers match start, round live, round end, intermission, and match end. The remaining connected players stay in the match. The match does not return to the lobby because one player dropped. The server does not add a bot to replace the disconnected player. The server does not move a remaining player to the other side.
+That rule covers match start, round live, round end, intermission, and match end. The remaining connected players stay in the match. The match does not return to the lobby because one player dropped. The server does not add a bot to replace the disconnected player. The server does not move a remaining player to the other side. A late join cannot take the reserved slot.
 
 During a live round, that live round still ends on the bomb objective, on full elimination, or on the 180-second timer. Protect still wins if the timer expires before a successful plant is secured. If the bomb is planted, the round continues until the 40-second secure finishes or protect defuses. Eliminating protect after a plant does not end the round. If round-end events happen together, objective wins, then elimination, then timer.
 
@@ -236,7 +237,7 @@ After match end, players return to the lobby. A lobby disconnect after that retu
 
 ## Late join
 
-After a match starts, a new join is accepted while fewer than six players are connected. The server assigns that player a side immediately. That player cannot play until the next round.
+After a match starts, a new join is accepted while a non-reserved slot is open. The server assigns that player a side immediately. That player cannot play until the next round. A late join cannot take a reserved slot.
 
 The late join goes to the side with fewer players. Only on a tie does the server pick randomly among sides that still have an open slot. Each side still has at most three slots. A 1v1 match plus one late join becomes 2v1 on the smaller side. That 2v1 is correct.
 
@@ -276,11 +277,11 @@ Round wins from that match do not carry into the next match. Ready flags clear. 
 
 ## Names, ids, and idle timeout
 
-Display names must be unique among currently joined players. A join that repeats a name already in the session is refused.
+Display names must be unique among currently joined players and reserved match holds. A join that repeats a name already in the session is refused.
 
-Player ids are not reused after a disconnect. The server assigns the next unused id.
+A lobby disconnect still issues a new `playerId` on the next join. During a match, the old `playerId` stays reserved until the match ends.
 
-A connection that sends no protocol message for 2 minutes is closed. The player is removed with the same disconnect rules as any other leave.
+A connection that sends no protocol message for 3 minutes is closed. A lobby idle timeout removes that player. A match idle timeout holds that player with the same rules as any other match disconnect.
 
 ## Protocol for this slice
 
@@ -336,11 +337,11 @@ The headless harness proves all of the following, with no editor and no human at
 5. After a legal lobby start, the server moves through match start into a live round.
 6. Match start lasts 30 seconds. Intermission lasts 30 seconds. A live round uses a 180-second timer. If that timer expires before a successful plant is secured, protect wins the round.
 7. During match start and intermission, a player may change ready. During a live round, ready is rejected. Fighting is not allowed outside a live round.
-8. A disconnect after match start removes that player. The match continues short-handed. Remaining players keep their sides. There is no side reassignment.
+8. A disconnect after match start holds that player. The match continues short-handed. Remaining players keep their sides. There is no side reassignment.
 9. After 2 rounds, sides swap.
 10. The match ends when one team reaches 3 round wins. Players then return to the lobby.
-11. After a match starts, a late joiner is accepted while fewer than six players are connected, assigned a side immediately, fills the smaller side or either open side on a tie, and cannot play until the next round. A 1v1 start plus one late join is 2v1, and that 2v1 is correct.
-12. Display names must be unique. Player ids are not reused. Idle timeout is 2 minutes.
+11. After a match starts, a late joiner is accepted while a non-reserved slot is open, assigned a side immediately, fills the smaller side or either open side on a tie, and cannot play until the next round. A 1v1 start plus one late join is 2v1, and that 2v1 is correct. A late join cannot take a reserved slot.
+12. Display names must be unique. Idle timeout is 3 minutes. During a match the old `playerId` stays reserved until the match ends.
 13. Conventional Commits stay enforced, and the harness docs describe the new check. The .NET 10 SDK prerequisite stays visible.
 
 This page still records the settled bomb-plant and combat round-end rules: a round also ends on the bomb objective or on full elimination; if the bomb is planted, the round continues until the 40-second secure finishes or protect defuses. Eliminating protect after a plant does not end the round; if round-end events happen together, objective wins, then elimination, then timer; a dead player stays dead until the round ends; friendly fire is off; spawns for the next round follow the new role; a seventh concurrent join is refused. Those rules stay. The bomb plant itself is recorded in [Round objective](round-objective.md). Combat, input, and death are recorded in [Combat, input, and death](combat-input-death.md). The phase check proves the timer end. The bomb is built.
@@ -365,12 +366,13 @@ These stay for later slices. This slice does not invent them:
 - Skills beyond the first basic attack, which stay open on [Combat, input, and death](combat-input-death.md)
 - Final map art, which stays open on [Isometric arena](isometric-arena.md)
 
-Match start lasting 30 seconds, intermission lasting 30 seconds, movement and ready changes with no fighting during match start, round end, intermission, and match end, protocol names `phase`, `timer`, `sides`, and `score`, unique display names, player ids that are not reused, and idle timeout of 2 minutes are settled. Later specs must ask for the still-open details before implementation. They do not change the 180-second timer, the protect win if that timer expires before a successful plant is secured, the planted-round continuation, the simultaneous-event order, the seventh-join refusal, the smaller-side late join, the 2v1 roster after a 1v1 start plus one late join, post-start disconnect removal with no side reassignment, friendly fire off, or the phase list on this page. Crystal claim is no longer the settled objective.
+Match start lasting 30 seconds, intermission lasting 30 seconds, movement and ready changes with no fighting during match start, round end, intermission, and match end, protocol names `phase`, `timer`, `sides`, and `score`, unique display names, a reserved match `playerId` until match end, and idle timeout of 3 minutes are settled. Later specs must ask for the still-open details before implementation. They do not change the 180-second timer, the protect win if that timer expires before a successful plant is secured, the planted-round continuation, the simultaneous-event order, the seventh-join refusal, the smaller-side late join, the 2v1 roster after a 1v1 start plus one late join, post-start disconnect hold with no side reassignment, friendly fire off, or the phase list on this page. Crystal claim is no longer the settled objective. Match reconnect is recorded in [Match reconnect](reconnect.md).
 
 A seventh concurrent join is refused. That rule is settled.
 
 ## Related pages
 
+- [Match reconnect](reconnect.md)
 - [Match HUD](match-hud.md)
 - [Round objective](round-objective.md)
 - [Combat, input, and death](combat-input-death.md)

@@ -214,6 +214,12 @@ static async Task HandleClientAsync(
                 continue;
             }
 
+            if (message.ReconnectToken is not null && message.Type != MessageTypes.Join)
+            {
+                await SendErrorAsync(channel, "reconnectToken is only allowed on join", cancellationToken).ConfigureAwait(false);
+                continue;
+            }
+
             switch (message.Type)
             {
                 case MessageTypes.Join:
@@ -233,7 +239,22 @@ static async Task HandleClientAsync(
                     }
 
                     var name = message.Name ?? "";
-                    playerIds.TryJoin(session, name, out var candidateId, out var joinAttempt);
+                    var joinAttempt = JoinAttempt.AlreadyJoined;
+                    var candidateId = 0;
+                    var reconnected = playerIds.TryReconnect(session, message.ReconnectToken, out candidateId, out joinAttempt);
+                    if (reconnected && joinAttempt == JoinAttempt.AlreadyJoined)
+                    {
+                        await SendErrorAsync(channel, "already connected", cancellationToken).ConfigureAwait(false);
+                        Console.WriteLine($"JOIN_REFUSED playerId={playerId} reason=connected count={session.Count}");
+                        Console.Out.Flush();
+                        break;
+                    }
+
+                    if (!reconnected)
+                    {
+                        playerIds.TryJoin(session, name, out candidateId, out joinAttempt);
+                    }
+
                     if (joinAttempt == JoinAttempt.Full)
                     {
                         await SendErrorAsync(channel, "lobby is full", cancellationToken).ConfigureAwait(false);
@@ -253,24 +274,34 @@ static async Task HandleClientAsync(
                     playerId = candidateId;
                     joined = true;
                     joinedClients.Add(playerId, channel);
+                    var ackName = session.Snapshot().Single(player => player.PlayerId == playerId).Name;
                     await channel.SendAsync(
                         new ProtocolMessage
                         {
                             Type = MessageTypes.JoinAck,
                             Ok = true,
                             PlayerId = playerId,
-                            Name = message.Name,
+                            Name = ackName,
+                            ReconnectToken = session.TokenOf(playerId),
                         },
                         cancellationToken).ConfigureAwait(false);
-                    Console.WriteLine($"JOIN_ACK playerId={playerId} name={name} count={session.Count}");
+                    Console.WriteLine($"JOIN_ACK playerId={playerId} name={ackName} count={session.Count}");
                     var afterJoin = session.LobbySnapshot();
                     if (afterJoin.Phase == LobbyPhases.Started)
                     {
                         var latePlayer = afterJoin.Players.Single(player => player.PlayerId == playerId);
                         var conquer = afterJoin.Players.Count(player => player.Side == LobbySides.Conquer);
                         var protect = afterJoin.Players.Count(player => player.Side == LobbySides.Protect);
-                        Console.WriteLine(
-                            $"LATE_JOIN playerId={playerId} side={latePlayer.Side} count={afterJoin.Players.Count} conquer={conquer} protect={protect} canPlay={latePlayer.CanPlay}");
+                        if (reconnected)
+                        {
+                            Console.WriteLine(
+                                $"RECONNECT playerId={playerId} side={latePlayer.Side} count={afterJoin.Players.Count} canPlay={latePlayer.CanPlay}");
+                        }
+                        else
+                        {
+                            Console.WriteLine(
+                                $"LATE_JOIN playerId={playerId} side={latePlayer.Side} count={afterJoin.Players.Count} conquer={conquer} protect={protect} canPlay={latePlayer.CanPlay}");
+                        }
                     }
 
                     Console.Out.Flush();
@@ -652,6 +683,11 @@ static async Task HandleClientAsync(
         {
             joinedClients.Remove(playerId);
             var startedOnLeave = session.Remove(playerId);
+            if (session.IsReserved(playerId))
+            {
+                Console.WriteLine($"SESSION_HOLD playerId={playerId} count={session.Count}");
+            }
+
             Console.WriteLine($"SESSION_LEAVE playerId={playerId} count={session.Count}");
             if (startedOnLeave)
             {

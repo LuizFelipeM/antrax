@@ -167,6 +167,7 @@ public static class RpcCodec
             case RpcMethodId.Join:
                 writer.WriteString((message.Name ?? "").Trim(), RpcProtocol.MaxNameBytes);
                 writer.WriteOptionalString(string.IsNullOrWhiteSpace(message.JoinCode) ? null : message.JoinCode.Trim(), RpcProtocol.MaxJoinCodeBytes);
+                writer.WriteOptionalString(string.IsNullOrWhiteSpace(message.ReconnectToken) ? null : message.ReconnectToken.Trim(), RpcProtocol.MaxReconnectTokenBytes);
                 break;
             case RpcMethodId.Ping:
                 writer.WriteString(message.Id ?? "", RpcProtocol.MaxProbeIdBytes);
@@ -201,6 +202,7 @@ public static class RpcCodec
             case RpcMethodId.JoinAck:
                 writer.WriteInt32(message.PlayerId ?? 0);
                 writer.WriteString(message.Name ?? "", RpcProtocol.MaxNameBytes);
+                writer.WriteOptionalString(string.IsNullOrWhiteSpace(message.ReconnectToken) ? null : message.ReconnectToken.Trim(), RpcProtocol.MaxReconnectTokenBytes);
                 break;
             case RpcMethodId.Pong:
                 writer.WriteString(message.Id ?? "", RpcProtocol.MaxProbeIdBytes);
@@ -255,6 +257,7 @@ public static class RpcCodec
             case RpcMethodId.Join:
                 message.Name = reader.ReadString(RpcProtocol.MaxNameBytes);
                 message.JoinCode = reader.ReadOptionalString(RpcProtocol.MaxJoinCodeBytes);
+                message.ReconnectToken = reader.ReadOptionalString(RpcProtocol.MaxReconnectTokenBytes);
                 break;
             case RpcMethodId.Ping:
                 message.Id = reader.ReadString(RpcProtocol.MaxProbeIdBytes);
@@ -288,6 +291,7 @@ public static class RpcCodec
                 message.Ok = true;
                 message.PlayerId = reader.ReadInt32();
                 message.Name = reader.ReadString(RpcProtocol.MaxNameBytes);
+                message.ReconnectToken = reader.ReadOptionalString(RpcProtocol.MaxReconnectTokenBytes);
                 break;
             case RpcMethodId.Pong:
                 message.Id = reader.ReadString(RpcProtocol.MaxProbeIdBytes);

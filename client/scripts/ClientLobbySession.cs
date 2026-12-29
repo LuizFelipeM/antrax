@@ -84,6 +84,8 @@ internal sealed class ClientLobbySession : IDisposable
 
     public int PlayerId { get; private set; }
 
+    public string? ReconnectToken { get; private set; }
+
     public LobbyView? Lobby { get; private set; }
 
     public bool ReadyPending => _readyPending;
@@ -209,7 +211,7 @@ internal sealed class ClientLobbySession : IDisposable
             _client = OpenGameClient(fingerprint);
             await _client.ConnectAsync(host, port, timeout.Token);
             RpcFingerprintPin.RememberHandshake(host, port, _client.ServerFingerprint);
-            var result = await _client.JoinAsync(name, joinCode.Length > 0 ? joinCode : null, timeout.Token);
+            var result = await _client.JoinAsync(name, joinCode.Length > 0 ? joinCode : null, timeout.Token, ReconnectToken);
             if (result.ConnectionLost)
             {
                 FailUnreachable(host, port);
@@ -223,6 +225,7 @@ internal sealed class ClientLobbySession : IDisposable
             }
 
             PlayerId = result.PlayerId;
+            ReconnectToken = result.ReconnectToken;
             Screen = ClientScreen.Lobby;
         }
         catch (Exception ex)

@@ -16,7 +16,7 @@ public sealed class UdpRpcTests
         Assert.Equal(48, (ushort)RpcMethodId.JoinAck);
         Assert.Equal(56, (ushort)RpcMethodId.ArenaState);
         Assert.Equal(59, (ushort)RpcMethodId.Refusal);
-        Assert.Equal(1, RpcProtocol.Version);
+        Assert.Equal(2, RpcProtocol.Version);
         Assert.Equal(1, (byte)RpcDelivery.Reliable);
         Assert.Equal(3, (byte)RpcDelivery.UnreliableOrdered);
     }
@@ -25,6 +25,7 @@ public sealed class UdpRpcTests
     public void EveryListedPayloadRoundTrips()
     {
         RoundTrip(new ProtocolMessage { Type = MessageTypes.Join, Name = "ada", JoinCode = "abcdefgh" });
+        RoundTrip(new ProtocolMessage { Type = MessageTypes.Join, Name = "ada", ReconnectToken = "ab" });
         RoundTrip(new ProtocolMessage { Type = MessageTypes.Join, Name = "ada" });
         RoundTrip(new ProtocolMessage { Type = MessageTypes.Ping, Id = "probe" });
         RoundTrip(new ProtocolMessage { Type = MessageTypes.Move, W = true, A = false, S = true, D = false });
@@ -34,7 +35,7 @@ public sealed class UdpRpcTests
         RoundTrip(new ProtocolMessage { Type = MessageTypes.Attack });
         RoundTrip(new ProtocolMessage { Type = MessageTypes.Skill, Slot = "q" });
         RoundTrip(new ProtocolMessage { Type = MessageTypes.BombPlant, Held = true });
-        RoundTrip(new ProtocolMessage { Type = MessageTypes.JoinAck, Ok = true, PlayerId = 7, Name = "ada" });
+        RoundTrip(new ProtocolMessage { Type = MessageTypes.JoinAck, Ok = true, PlayerId = 7, Name = "ada", ReconnectToken = "cd" });
         RoundTrip(new ProtocolMessage { Type = MessageTypes.Pong, Id = "probe", PlayerId = 7 });
         RoundTrip(new ProtocolMessage
         {
@@ -104,7 +105,7 @@ public sealed class UdpRpcTests
         Assert.Throws<InvalidDataException>(() => RpcCodec.DecodeRpc(frame.AsSpan(RpcProtocol.PrefixSize, 3)));
         Assert.Throws<InvalidDataException>(() => RpcCodec.DecodePayload(RpcMethodId.Ping, payload.AsSpan(0, 1)));
         Assert.Throws<InvalidDataException>(() => RpcCodec.DecodeRpc(new byte[] { 1, 0, 99, 0, 1, 0, 0, 0, 0, 0 }));
-        frame[4] = 2;
+        frame[4] = 99;
         Assert.True(RpcCodec.TryReadPrefix(frame, out _, out var version, out _));
         Assert.NotEqual(RpcProtocol.Version, version);
     }
@@ -118,7 +119,7 @@ public sealed class UdpRpcTests
         Assert.Equal((byte)'N', frame[1]);
         Assert.Equal((byte)'R', frame[2]);
         Assert.Equal((byte)'X', frame[3]);
-        Assert.Equal(1, frame[4] | (frame[5] << 8));
+        Assert.Equal(2, frame[4] | (frame[5] << 8));
         Assert.Equal((byte)RpcPacketKind.Rpc, frame[6]);
         Assert.Equal(16, frame[10] | (frame[11] << 8));
     }
@@ -266,6 +267,7 @@ public sealed class UdpRpcTests
         Assert.Equal(message.Type, restored.Type);
         Assert.Equal(message.Name, restored.Name);
         Assert.Equal(message.JoinCode, restored.JoinCode);
+        Assert.Equal(message.ReconnectToken, restored.ReconnectToken);
         Assert.Equal(message.Id, restored.Id);
         Assert.Equal(message.Error, restored.Error);
         Assert.Equal(message.PlayerId, restored.PlayerId);

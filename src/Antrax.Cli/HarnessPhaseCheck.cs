@@ -72,7 +72,7 @@ internal static class HarnessPhaseCheck
         runtime.WaitForServerOrFail(log, "Phase");
         var status = runtime.RunGodot(runtime.LogPath("client-phase-idle-a.log"), 160, PhaseEnv("idle-a", "harness-phase-idle", rendezvous, runtime.LogPath("godot-data-phase-idle-a")));
         RequireOk(runtime, log, "idle-a", status, runtime.LogPath("client-phase-idle-a.log"));
-        HarnessEarlyChecks.Require(log, runtime.LogPath("client-phase-idle-a.log"), "CLIENT_IDLE_TIMEOUT", "Idle client did not observe the 2-minute timeout");
+        HarnessEarlyChecks.Require(log, runtime.LogPath("client-phase-idle-a.log"), "CLIENT_IDLE_TIMEOUT", "Idle client did not observe the 3-minute timeout");
         HarnessEarlyChecks.Require(log, runtime.LogPath("server.log"), "IDLE_TIMEOUT", "Server log is missing IDLE_TIMEOUT");
         if (idleScale != "1" && !TextScan.Contains(runtime.LogPath("server.log"), $"HARNESS_CLOCK phaseScale=1 idleScale={idleScale}"))
         {

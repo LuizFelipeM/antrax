@@ -33,7 +33,7 @@ End-to-end tests and harness clients use `IGameClient` and open `UdpGameClient`.
 
 The server stays authoritative. A client still cannot set its own position. A `move` still carries WASD. An `aim` still carries aim. The server still refuses `client cannot set position` and the other current cheat strings.
 
-Join-code rules stay as they are. Transport connection identity stays separate from Antrax `playerId`. Player ids are still not reused.
+Join-code rules stay as they are. Transport connection identity stays separate from Antrax `playerId`. A lobby disconnect still issues a new `playerId` on the next join. During a match, the old `playerId` stays reserved until the match ends, and reconnect uses `reconnectToken`. See [Match reconnect](reconnect.md).
 
 ## Tick snapshots
 
@@ -61,7 +61,7 @@ The interpolation delay is 20 ms, one arena tick. The client does not predict th
 
 ## UDP RPC
 
-`Antrax.Server` binds UDP `17777`. A UDP client checks the server fingerprint before it sends the join code. The first successful handshake for a host and port saves that fingerprint. A later different fingerprint is refused. Loopback tests and a loopback join may read `SERVER_FINGERPRINT` from the local server start. Coordinates on the UDP wire are 32-bit floats. The idle timeout stays 2 minutes. The server assigns `playerId` only after a UDP join succeeds.
+`Antrax.Server` binds UDP `17777`. A UDP client checks the server fingerprint before it sends the join code. The first successful handshake for a host and port saves that fingerprint. A later different fingerprint is refused. Loopback tests and a loopback join may read `SERVER_FINGERPRINT` from the local server start. Coordinates on the UDP wire are 32-bit floats. The idle timeout is 3 minutes. The server assigns `playerId` only after a UDP join succeeds. A match reconnect returns the reserved `playerId` when `reconnectToken` matches a hold.
 
 The windowed Godot client, the CLI, and Docker use this UDP path.
 
