@@ -8,7 +8,7 @@ Before any harness run, install a .NET 10 SDK. A `dotnet` runtime alone is not e
 
 ## Purpose
 
-The old windowed loop sent `move`, waited for a snapshot, then sent `aim`, waited again, then polled `arena` and `bomb`. Bodies, projectiles, and the bomb jumped to each reply. The server still owns every position. The client now sends intent without waiting for the previous snapshot, the server pushes snapshots on its ~20 ms arena tick, and the client interpolates remote bodies, projectiles, and the bomb between those snapshots.
+The old windowed loop sent `move`, waited for a snapshot, then sent `aim`, waited again, then polled `arena` and `bomb`. Bodies, projectiles, and the bomb jumped to each reply. The server still owns every position. The client now sends intent without waiting for the previous snapshot, the server pushes snapshots on its ~20 ms arena tick, and the client draws the local body and that player's projectiles from the latest snapshot while interpolating remote bodies, other projectiles, and the bomb between those snapshots.
 
 ## Transport boundary
 
