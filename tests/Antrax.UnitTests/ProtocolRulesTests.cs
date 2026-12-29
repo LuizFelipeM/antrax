@@ -21,10 +21,15 @@ public sealed class ProtocolRulesTests
         Assert.False(ArenaMap.IsBlocked(0, 0));
         Assert.True(ArenaMap.IsInsideWalls(-20, 0));
         Assert.True(ArenaMap.IsBodyBlocked(-20, 0));
+        Assert.True(ArenaMap.IsBodyBlocked(-21.1, 0));
         Assert.True(ArenaMap.IsInsideCover(-8, 5));
         Assert.True(ArenaMap.IsBodyBlocked(-8, 5));
         Assert.False(ArenaMap.IsBodyBlocked(-19.4, 0));
         Assert.False(ArenaMap.IsBodyBlocked(-8, 4.6));
+        var jumpedWall = ArenaMap.ResolveMove(-19.4, 0, -21.1, 0);
+        Assert.Equal(-19.4, jumpedWall.X);
+        Assert.Equal(0, jumpedWall.Y);
+        Assert.False(ArenaMap.IsBodyBlocked(jumpedWall.X, jumpedWall.Y));
         var stopped = ArenaMap.ResolveMove(-8, 4, -8, 6);
         Assert.Equal(-8, stopped.X);
         Assert.Equal(4, stopped.Y);

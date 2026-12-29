@@ -91,12 +91,13 @@ public static class ArenaMap
     }
 
     /// <summary>
-    /// True when a movement circle of <see cref="CollisionRadiusMeters"/> overlaps a drawn outer wall or cover block.
+    /// True when a movement circle of <see cref="CollisionRadiusMeters"/> overlaps a drawn outer wall or cover block,
+    /// or when that circle is not on the interior side of the outer walls.
     /// Touching a face is allowed. The drawn walls are 0.4 m thick and centered on the map edge.
     /// </summary>
     public static bool IsBodyBlocked(double x, double y)
     {
-        return CircleOverlapsWalls(x, y) || CircleOverlapsCover(x, y);
+        return !CircleFitsInsideWalls(x, y) || CircleOverlapsCover(x, y);
     }
 
     public static (double X, double Y) ResolveMove(double fromX, double fromY, double toX, double toY)
@@ -119,16 +120,15 @@ public static class ArenaMap
         return (fromX, fromY);
     }
 
-    private static bool CircleOverlapsWalls(double x, double y)
+    private static bool CircleFitsInsideWalls(double x, double y)
     {
-        var outerX = HalfWidthMeters + WallHalfThicknessMeters;
-        var outerY = HalfDepthMeters + WallHalfThicknessMeters;
-        var innerX = HalfWidthMeters - WallHalfThicknessMeters;
-        var innerY = HalfDepthMeters - WallHalfThicknessMeters;
-        return CircleOverlapsBox(x, y, -outerX, -innerX, -outerY, outerY)
-            || CircleOverlapsBox(x, y, innerX, outerX, -outerY, outerY)
-            || CircleOverlapsBox(x, y, -outerX, outerX, -outerY, -innerY)
-            || CircleOverlapsBox(x, y, -outerX, outerX, innerY, outerY);
+        var insetX = HalfWidthMeters - WallHalfThicknessMeters - CollisionRadiusMeters;
+        var insetY = HalfDepthMeters - WallHalfThicknessMeters - CollisionRadiusMeters;
+        const double touchEpsilon = 1e-9;
+        return x >= -insetX - touchEpsilon
+            && x <= insetX + touchEpsilon
+            && y >= -insetY - touchEpsilon
+            && y <= insetY + touchEpsilon;
     }
 
     private static bool CircleOverlapsCover(double x, double y)
