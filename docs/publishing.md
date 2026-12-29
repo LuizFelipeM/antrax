@@ -19,10 +19,10 @@ The repository already has the wiki feature enabled. Publishing is a copy, not a
 1. Export wiki-shaped files:
 
    ```bash
-   ./scripts/docs/export-wiki.sh
+   dotnet run --project src/Antrax.Cli -- export-wiki
    ```
 
-   This writes `logs/wiki-export/`, including `Home.md` from `docs/index.md`. The script does not push.
+   This writes `logs/wiki-export/`, including `Home.md` from `docs/index.md`. The command does not push.
 
 2. When asked to publish, clone the wiki remote and copy the export:
 
@@ -65,6 +65,7 @@ nav:
   - Match HUD: match-hud.md
   - Harness: harness.md
   - Commit guardrails: commits.md
+  - Developer CLI: cli.md
   - Code review: code-review.md
   - Publishing: publishing.md
 ```

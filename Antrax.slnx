@@ -5,6 +5,7 @@
   <Folder Name="/src/">
     <Project Path="src/Antrax.Protocol/Antrax.Protocol.csproj" />
     <Project Path="src/Antrax.Server/Antrax.Server.csproj" />
+    <Project Path="src/Antrax.Cli/Antrax.Cli.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Antrax.UnitTests/Antrax.UnitTests.csproj" />

@@ -11,7 +11,7 @@ Before running analysis or the tests, install a .NET 10 SDK. A `dotnet` runtime 
 From the repo root:
 
 ```bash
-./scripts/analysis/run-analysis.sh
+dotnet run --project src/Antrax.Cli -- analysis
 ```
 
 That command:
@@ -48,25 +48,24 @@ An implementation task keeps the current analysis gate.
 
 ## Test scope
 
-The reviewer runs `./scripts/tests/run-tests.sh` when the diff touches server code, client code, test code, or the project files those checks build:
+The reviewer runs `dotnet run --project src/Antrax.Cli -- tests` when the diff touches server code, client code, test code, or the project files those checks build:
 
 - `src/`
 - `client/`
 - `tests/`
-- `scripts/tests/`
 - `Antrax.slnx`
 - `Directory.Build.props`
 - `global.json`
 
-`src/` holds the server and protocol sources and project files. `client/` holds the Godot client, `client/Antrax.Client.csproj`, and `client/Antrax.Client.sln`. Analysis builds `Antrax.slnx`. `Directory.Build.props` and `global.json` are the shared build files those checks use.
+`src/` holds the server, protocol, and developer CLI sources and project files. `client/` holds the Godot client, `client/Antrax.Client.csproj`, and `client/Antrax.Client.sln`. Analysis builds `Antrax.slnx`. `Directory.Build.props` and `global.json` are the shared build files those checks use.
 
-Everything else skips the tests, including workflow files, the CI classifier, review rules, review skills, the review agent, harness scripts, and documentation. If test-scope classification fails, the review runs the tests.
+Everything else skips the tests, including workflow files, review rules, review skills, the review agent, and documentation. The classifier lives in the CLI under `src/`, so a CLI change runs the tests. If test-scope classification fails, the review runs the tests.
 
 The local analysis skip stays a specification-task rule. The tests skip does not use that task kind.
 
 CI in `.github/workflows/harness.yml` classifies each pull request and push from the changed files only. It has no task prompt. CI runs the unit and end-to-end tests only when the diff touches a path in the list above. Every other change skips the tests, including workflow files, review rules, and documentation. A classifier failure still runs the tests. CI never runs the full harness. CI skips analysis only when the diff changes no code file. The Conventional Commits job still runs.
 
-Run `./scripts/harness/run-all-checks.sh` only when someone explicitly asks.
+Run `dotnet run --project src/Antrax.Cli -- all-checks` only when someone explicitly asks.
 
 ## Gates
 
@@ -74,8 +73,8 @@ Analysis, tests, docs, scope, and commits are pass or fail. They are not scored 
 
 | Gate | Pass means |
 | --- | --- |
-| `analysis` | On an implementation task, or whenever the diff changes a code file, `./scripts/analysis/run-analysis.sh` prints `ANALYSIS_OK`. On a specification task whose diff changes no code file, analysis is skipped and the gate is `PASS` with `skipped: specification task, diff changes no code` |
-| `tests` | When the diff touches `src/`, `client/`, `tests/`, `scripts/tests/`, `Antrax.slnx`, `Directory.Build.props`, or `global.json`, or when test-scope classification fails, `./scripts/tests/run-tests.sh` prints `UNIT_TESTS_OK`, `E2E_TESTS_OK`, and `TESTS_OK`. When the diff touches none of those paths, the tests are skipped and the gate is `PASS` with `skipped: diff touches no test path` |
+| `analysis` | On an implementation task, or whenever the diff changes a code file, `dotnet run --project src/Antrax.Cli -- analysis` prints `ANALYSIS_OK`. On a specification task whose diff changes no code file, analysis is skipped and the gate is `PASS` with `skipped: specification task, diff changes no code` |
+| `tests` | When the diff touches `src/`, `client/`, `tests/`, `Antrax.slnx`, `Directory.Build.props`, or `global.json`, or when test-scope classification fails, `dotnet run --project src/Antrax.Cli -- tests` prints `UNIT_TESTS_OK`, `E2E_TESTS_OK`, and `TESTS_OK`. When the diff touches none of those paths, the tests are skipped and the gate is `PASS` with `skipped: diff touches no test path` |
 | `docs` | Wiki-ready docs match the change, including the .NET 10 SDK prerequisite |
 | `scope` | The change stays inside the requested task |
 | `commits` | Conventional Commits hold, and the hook still rejects a bad message |

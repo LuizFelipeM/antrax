@@ -8,19 +8,21 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
       - name: Build packages
         run: |
-          chmod +x scripts/packages/*.sh scripts/harness/*.sh scripts/install-git-hooks.sh
-          ./scripts/packages/build-packages.sh
+          dotnet run --project src/Antrax.Cli -- build-packages
       - name: Check the exported Linux client
         run: |
           rm -rf dist/check-linux dist/check-server
           mkdir -p dist/check-linux dist/check-server
           tar -xzf dist/Antrax-linux-x64.tar.gz -C dist/check-linux
           tar -xzf dist/Antrax-server-linux-x64.tar.gz -C dist/check-server
-          ANTRAX_EXPORTED_CLIENT="$PWD/dist/check-linux/Antrax.x86_64" \
-            ANTRAX_PACKAGED_SERVER="$PWD/dist/check-server/Antrax.Server" \
-            ./scripts/packages/run-exported-client-check.sh
+          dotnet run --project src/Antrax.Cli -- exported-client-check \
+            --exported-client "$PWD/dist/check-linux/Antrax.x86_64" \
+            --packaged-server "$PWD/dist/check-server/Antrax.Server"
       - name: Upload packages
         uses: actions/upload-artifact@v4
         with:
@@ -61,6 +63,5 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          chmod +x scripts/packages/*.sh scripts/harness/*.sh
-          ANTRAX_EXPORTED_CLIENT="$PWD/dist/check-windows/Antrax.exe" \
-            ./scripts/packages/run-exported-client-check.sh
+          dotnet run --project src/Antrax.Cli -- exported-client-check \
+            --exported-client "$PWD/dist/check-windows/Antrax.exe"

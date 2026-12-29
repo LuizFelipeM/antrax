@@ -119,7 +119,7 @@ The arena client draws a health bar, the player name, and the character name abo
 
 ## Harness
 
-`./scripts/harness/run-combat-check.sh` runs the earlier checks and then proves picking, fallback assignment, late-join assignment, character speeds, each attack, range, cooldown, cover blocking, friendly fire off, death, elimination, the next-round reset, and disconnect elimination. A passing run prints `HARNESS_COMBAT_CHECK_OK`. See [Harness](harness.md).
+`dotnet run --project src/Antrax.Cli -- combat-check` runs the earlier checks and then proves picking, fallback assignment, late-join assignment, character speeds, each attack, range, cooldown, cover blocking, friendly fire off, death, elimination, the next-round reset, and disconnect elimination. A passing run prints `HARNESS_COMBAT_CHECK_OK`. See [Harness](harness.md).
 
 ## Open details
 

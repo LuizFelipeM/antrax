@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Reject commit messages that do not follow Conventional Commits.
-# Installed via: ./scripts/install-git-hooks.sh
+# Installed via: dotnet run --project src/Antrax.Cli -- install-git-hooks
 set -euo pipefail
 
 msg_file="${1:-}"

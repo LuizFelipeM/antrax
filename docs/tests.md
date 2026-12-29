@@ -8,14 +8,14 @@ Ordinary checks run static analysis plus the unit and end-to-end tests. The full
 
 Before running the tests, install a .NET 10 SDK. A `dotnet` runtime alone is not enough, because `global.json` requires SDK 10.0.100. The unit tests compile the Godot client, so Godot .NET must be present to build. The tests do not start Godot.
 
-`./scripts/harness/ensure-tools.sh` can install missing tools on this Linux path.
+`dotnet run --project src/Antrax.Cli -- ensure-tools` can install missing tools on this Linux path.
 
 ## Default command
 
 From the repo root:
 
 ```bash
-./scripts/tests/run-tests.sh
+dotnet run --project src/Antrax.Cli -- tests
 ```
 
 That command:
@@ -29,7 +29,7 @@ That command:
 
 A passing run exits `0`. Logs go to `logs/tests/tests.log`.
 
-CI and the code-review tests gate use this command when the diff touches `src/`, `client/`, `tests/`, `scripts/tests/`, `Antrax.slnx`, `Directory.Build.props`, or `global.json`. Every other change skips the tests, including workflow files, review rules, harness scripts, and documentation. A classifier failure still runs the tests. CI skips analysis only when the diff changes no code file. Conventional Commits still run. CI and ordinary review do not run `./scripts/harness/run-all-checks.sh`.
+CI and the code-review tests gate use this command when the diff touches `src/`, `client/`, `tests/`, `Antrax.slnx`, `Directory.Build.props`, or `global.json`. `src/` includes the developer CLI. Every other change skips the tests, including workflow files, review rules, and documentation. A classifier failure still runs the tests. CI skips analysis only when the diff changes no code file. Conventional Commits still run. CI and ordinary review do not run `dotnet run --project src/Antrax.Cli -- all-checks`.
 
 ## Unit tests
 
@@ -59,12 +59,12 @@ The end-to-end server uses the Debug clock speedup so match start stays short. P
 
 ## Full harness
 
-The Ubuntu server image check in [Server Docker image](docker.md) is also outside the default tests. Run `./scripts/docker/run-image-check.sh` when that image needs to be proved.
+The Ubuntu server image check in [Server Docker image](docker.md) is also outside the default tests. Run `dotnet run --project src/Antrax.Cli -- docker-check` when that image needs to be proved.
 
 Run the full harness only when someone explicitly asks:
 
 ```bash
-./scripts/harness/run-all-checks.sh
+dotnet run --project src/Antrax.Cli -- all-checks
 ```
 
 That command still runs every Godot harness check once and prints `HARNESS_ALL_CHECKS_OK`. See [Harness](harness.md).

@@ -2,7 +2,7 @@
 
 [Back to index](index.md)
 
-Antrax currently has three pieces: a Godot client, a dedicated C# server, and a shared C# protocol library.
+Antrax currently has a Godot client, a dedicated C# server, a shared C# protocol library, and a developer CLI.
 
 ## Language choices
 
@@ -23,7 +23,7 @@ Godot 4 C# client  -- TCP newline JSON -->  C# dedicated server
 
 Default endpoint: `127.0.0.1:17777`
 
-Override with `ANTRAX_HOST` and `ANTRAX_PORT`.
+A direct server start still reads `ANTRAX_HOST` and `ANTRAX_PORT`. Developer commands pass `--host` and `--port`. See [Developer CLI](cli.md).
 
 Portable Windows and Linux client packages, and the Ubuntu server package, are recorded in [Packages](packages.md). Players of those client packages do not install the .NET SDK or Godot. Local and online server starts use the Ubuntu-based Docker image in [Server Docker image](docker.md). The packaged server targets Ubuntu. Alpine is out of the current packaging step. The client is not containerized.
 

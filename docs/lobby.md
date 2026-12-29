@@ -40,10 +40,10 @@ See [Architecture](architecture.md), [Harness](harness.md), and [Session up to 3
 - Empty slots stay empty. The lobby view does not list bots
 - A lobby disconnect removes that player. The remaining players stay in the lobby
 - A disconnect after match start removes that player. The match continues short-handed. Sides are not reassigned
-- One-client check: `./scripts/harness/run-check.sh`
-- Two-player session check: `./scripts/harness/run-session-check.sh`
-- Six-client roster check: `./scripts/harness/run-roster-check.sh`
-- Lobby check: `./scripts/harness/run-lobby-check.sh`
+- One-client check: `dotnet run --project src/Antrax.Cli -- check`
+- Two-player session check: `dotnet run --project src/Antrax.Cli -- session-check`
+- Six-client roster check: `dotnet run --project src/Antrax.Cli -- roster-check`
+- Lobby check: `dotnet run --project src/Antrax.Cli -- lobby-check`
 
 The live loop includes this lobby. The one-client, two-player, and six-client harnesses remain the connectivity checks.
 
@@ -216,15 +216,15 @@ A seventh join receives `error` with `lobby is full`. That connection does not j
 
 ## Compatibility with the current harness
 
-`./scripts/harness/run-check.sh` still succeeds.
+`dotnet run --project src/Antrax.Cli -- check` still succeeds.
 
 That check still means: one client connects, receives `join_ack`, completes ping/pong, and the run prints `HARNESS_CHECK_OK`.
 
-`./scripts/harness/run-session-check.sh` still succeeds.
+`dotnet run --project src/Antrax.Cli -- session-check` still succeeds.
 
 That check still means: the one-client check stays green, two headless clients join the same server at once, both receive different `playerId` values, both stay connected, both read the same session view, and one disconnect leaves the other client able to ping/pong. A passing run prints `HARNESS_SESSION_CHECK_OK`.
 
-`./scripts/harness/run-roster-check.sh` still succeeds.
+`dotnet run --project src/Antrax.Cli -- roster-check` still succeeds.
 
 That check still means: the one-client and two-player checks stay green, six headless clients join the same server at once, all six receive different `playerId` values, all six stay connected, all six read the same session view of those six players, and one disconnect leaves the other five connected. A passing run prints `HARNESS_ROSTER_CHECK_OK`.
 
@@ -255,7 +255,7 @@ A passing even-side ready-up run, a late join after match start that fills the s
 Run that proof with:
 
 ```bash
-./scripts/harness/run-lobby-check.sh
+dotnet run --project src/Antrax.Cli -- lobby-check
 ```
 
 A passing run prints `HARNESS_LOBBY_CHECK_OK`. The one-client check still prints `HARNESS_CHECK_OK`. The two-player session check still prints `HARNESS_SESSION_CHECK_OK`. The six-client roster check still prints `HARNESS_ROSTER_CHECK_OK`.
