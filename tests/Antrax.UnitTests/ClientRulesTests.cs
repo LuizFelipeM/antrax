@@ -21,11 +21,11 @@ public sealed class ClientRulesTests
         Assert.True(session.TryValidate(out reason));
 
         session.Host = "203.0.113.10";
-        Assert.False(session.TryValidate(out reason));
-        Assert.Equal("Server fingerprint is required", reason);
-
-        session.Fingerprint = new string('a', 64);
         Assert.True(session.TryValidate(out reason));
+
+        session.Fingerprint = "not-a-fingerprint";
+        Assert.False(session.TryValidate(out reason));
+        Assert.Equal("Server fingerprint must be 64 hexadecimal characters", reason);
     }
 
     [Fact]

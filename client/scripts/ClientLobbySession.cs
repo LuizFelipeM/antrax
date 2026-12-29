@@ -18,7 +18,6 @@ internal enum JoinField
     Host,
     Port,
     JoinCode,
-    Fingerprint,
 }
 
 internal sealed class LobbyRow
@@ -156,16 +155,6 @@ internal sealed class ClientLobbySession : IDisposable
         if (!string.IsNullOrWhiteSpace(Fingerprint) && !RpcFingerprintPin.TryNormalize(Fingerprint, out _))
         {
             reason = "Server fingerprint must be 64 hexadecimal characters";
-            FocusField = JoinField.Fingerprint;
-            return false;
-        }
-
-        if (!RpcFingerprintPin.IsLoopbackHost(Host)
-            && !RpcFingerprintPin.TryNormalize(Fingerprint, out _)
-            && !RpcFingerprintPin.TryNormalize(Environment.GetEnvironmentVariable(RpcFingerprintPin.EnvironmentVariable), out _))
-        {
-            reason = "Server fingerprint is required";
-            FocusField = JoinField.Fingerprint;
             return false;
         }
 
@@ -195,11 +184,14 @@ internal sealed class ClientLobbySession : IDisposable
         }
         var name = Name.Trim();
         var joinCode = JoinCode.Trim();
-        if (!RpcFingerprintPin.TryResolve(host, Fingerprint, out var fingerprint, out var fingerprintReason))
+        string? fingerprint;
+        try
         {
-            Screen = ClientScreen.Join;
-            FailureMessage = fingerprintReason;
-            FocusField = JoinField.Fingerprint;
+            fingerprint = RpcFingerprintPin.ResolveExpected(host, port, Fingerprint);
+        }
+        catch (Exception ex) when (IsFingerprintStoreFailure(ex))
+        {
+            FailStore();
             return;
         }
 
@@ -207,7 +199,6 @@ internal sealed class ClientLobbySession : IDisposable
         Host = host;
         PortText = port.ToString(CultureInfo.InvariantCulture);
         JoinCode = joinCode;
-        Fingerprint = fingerprint;
         InvalidLaunchPort = null;
         Screen = ClientScreen.Connecting;
         await _io.WaitAsync();
@@ -217,6 +208,7 @@ internal sealed class ClientLobbySession : IDisposable
             using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(RequestTimeoutSeconds));
             _client = OpenGameClient(fingerprint);
             await _client.ConnectAsync(host, port, timeout.Token);
+            RpcFingerprintPin.RememberHandshake(host, port, _client.ServerFingerprint);
             var result = await _client.JoinAsync(name, joinCode.Length > 0 ? joinCode : null, timeout.Token);
             if (result.ConnectionLost)
             {
@@ -238,6 +230,12 @@ internal sealed class ClientLobbySession : IDisposable
             if (IsFingerprintMismatch(ex))
             {
                 FailFingerprint();
+                return;
+            }
+
+            if (IsFingerprintStoreFailure(ex))
+            {
+                FailStore();
                 return;
             }
 
@@ -512,7 +510,17 @@ internal sealed class ClientLobbySession : IDisposable
         ClearMatch();
         Screen = ClientScreen.Join;
         FailureMessage = "Server fingerprint does not match";
-        FocusField = JoinField.Fingerprint;
+        FocusField = null;
+        _readyPending = false;
+    }
+
+    private void FailStore()
+    {
+        CloseChannel();
+        ClearMatch();
+        Screen = ClientScreen.Join;
+        FailureMessage = "Could not read the saved server fingerprint";
+        FocusField = null;
         _readyPending = false;
     }
 
@@ -521,6 +529,19 @@ internal sealed class ClientLobbySession : IDisposable
         for (var current = ex; current is not null; current = current.InnerException)
         {
             if (current.Message.Contains(RpcAuthReasons.FingerprintMismatch, StringComparison.Ordinal))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static bool IsFingerprintStoreFailure(Exception ex)
+    {
+        for (var current = ex; current is not null; current = current.InnerException)
+        {
+            if (current.Message.Contains(RpcFingerprintStore.UnreadableMessage, StringComparison.Ordinal))
             {
                 return true;
             }
@@ -538,7 +559,7 @@ internal sealed class ClientLobbySession : IDisposable
 
     private readonly SnapshotBuffer _emptySnapshots = new();
 
-    private static UdpGameClient OpenGameClient(string fingerprint)
+    private static UdpGameClient OpenGameClient(string? fingerprint)
     {
         return new UdpGameClient(fingerprint) { QueueReplies = false };
     }

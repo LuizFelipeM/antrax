@@ -15,6 +15,8 @@ internal sealed class RpcClientHandshake
 
     public RpcSessionKeys Keys => _keys ?? throw new InvalidOperationException("handshake keys are not ready");
 
+    public string ServerFingerprint { get; private set; } = "";
+
     public byte[] BuildInitialHello(ushort version)
     {
         return BuildHello(version, cookie: default, includeKey: false);
@@ -27,7 +29,7 @@ internal sealed class RpcClientHandshake
         return _helloWithCookie;
     }
 
-    public void AcceptServerHello(ReadOnlySpan<byte> body, string expectedFingerprint)
+    public void AcceptServerHello(ReadOnlySpan<byte> body, string? expectedFingerprint)
     {
         var reader = new ByteReader(body);
         var nonce = reader.ReadBytes(RpcProtocol.NonceSize);
@@ -55,11 +57,13 @@ internal sealed class RpcClientHandshake
         }
 
         var fingerprint = RpcFingerprint.FromPublicKey(identity);
-        if (!RpcFingerprint.Matches(expectedFingerprint, fingerprint))
+        if (!string.IsNullOrWhiteSpace(expectedFingerprint)
+            && !RpcFingerprint.Matches(expectedFingerprint, fingerprint))
         {
             throw new InvalidDataException(RpcAuthReasons.FingerprintMismatch);
         }
 
+        ServerFingerprint = fingerprint;
         _keys = RpcHandshakeCrypto.Derive(_ephemeral, serverEph, transcript);
     }
 

@@ -14,7 +14,7 @@ The windowed client in `client/scripts/ArenaPlay.cs` opens on the join screen, w
 
 This slice covers:
 
-- A join screen for the display name, server address, port, join code, and server fingerprint
+- A join screen for the display name, server address, port, and join code
 - A join code that the server checks before accepting a join
 - A lobby view with the roster and ready flags
 - One control to ready up and clear ready
@@ -40,19 +40,19 @@ The windowed client always opens on the join screen. The join screen shows the c
 
 | Detail | Rule |
 | --- | --- |
-| Fields | Display name, server address, port, join code, and server fingerprint |
-| Prefill | `ANTRAX_CLIENT_NAME`, `ANTRAX_HOST`, `ANTRAX_PORT`, `ANTRAX_JOIN_CODE`, and `ANTRAX_FINGERPRINT` when set. Otherwise a random `player-` name, `127.0.0.1`, `17777`, an empty join code, and an empty fingerprint |
+| Fields | Display name, server address, port, and join code |
+| Prefill | `ANTRAX_CLIENT_NAME`, `ANTRAX_HOST`, `ANTRAX_PORT`, and `ANTRAX_JOIN_CODE` when set. Otherwise a random `player-` name, `127.0.0.1`, `17777`, and an empty join code. A developer launch may also set `ANTRAX_FINGERPRINT` as a pin for that run |
 | Packaged default address | Packaged builds keep `127.0.0.1` and `17777` unless `ANTRAX_HOST` or `ANTRAX_PORT` override them. A later approved release may put a playtest server address into the build |
 | Invalid launch port | The screen shows the invalid value and asks for a valid one |
 | Display name | Trim surrounding spaces and require 1 to 16 characters. The server still decides whether the name is free |
 | Server address | An IP address or a host name |
 | Port | A whole number from 1 to 65535 |
 | Join code | A masked field. Surrounding spaces are trimmed. It may be left empty for a local server that has no code |
-| Server fingerprint | The public `SERVER_FINGERPRINT` value. A remote join requires it. A loopback join may pin it from the local server start. A mismatch stops before Join and never sends the join code |
+| Server fingerprint | Not typed on the join screen. After the handshake signature checks out, the client saves the fingerprint for that host and port. The saved file holds only the host, port, and public fingerprint. A later different fingerprint is refused before Join and never sends the join code. A loopback join may pin the fingerprint from the local server start |
 | Join | Click Join, or press Enter in any field |
 | While connecting | The button reads "Connecting..." and the fields are locked |
 | Time limit | 5 seconds to connect and receive `join_ack` |
-| Remembering values | Values are kept while the window is open. Nothing is saved to disk |
+| Remembering values | Join-screen values are kept while the window is open. The client saves the server fingerprint per host and port |
 | Game input | Keys and clicks on this screen never reach movement, attack, skills, picks, or the bomb |
 
 The 16-character name limit applies only to the join screen. The server keeps its current name rules, so existing harness names still work. The server compares names exactly, so `Ana` and `ana` are different names.
@@ -75,7 +75,7 @@ The online server requires a join code.
 
 A refused connection does not join. The client opens a new connection for each retry.
 
-The live windowed client uses encrypted UDP RPC. The join code still keeps out people who find the server address. The client pins the server fingerprint before it sends the join code.
+The live windowed client uses encrypted UDP RPC. The join code still keeps out people who find the server address. The client checks the saved server fingerprint before it sends the join code.
 
 ## Lobby view
 
@@ -126,7 +126,8 @@ After a failure the client closes the connection, clears the previous match from
 | Failure | Message shown |
 | --- | --- |
 | Server unreachable, or no `join_ack` within 5 seconds | "Could not reach the server at ADDRESS:PORT" |
-| Fingerprint mismatch | "Server fingerprint does not match". The fingerprint field is selected |
+| Fingerprint mismatch | "Server fingerprint does not match" |
+| Unreadable saved fingerprint | "Could not read the saved server fingerprint" |
 | `invalid join code` | "Wrong or missing join code". The join code field is selected |
 | `lobby is full` | "The lobby is full (6 players)" |
 | `name already in use` | "That name is already in use". The name field is selected |

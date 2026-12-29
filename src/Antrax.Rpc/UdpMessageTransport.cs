@@ -17,7 +17,7 @@ public static class UdpMessageTransport
     public static async Task<UdpGameClient> ConnectAsync(
         string host,
         int port,
-        string fingerprint,
+        string? fingerprint,
         CancellationToken cancellationToken,
         ushort version = RpcProtocol.Version)
     {

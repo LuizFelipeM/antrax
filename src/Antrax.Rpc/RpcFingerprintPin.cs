@@ -3,6 +3,7 @@ namespace Antrax.Rpc;
 /// <summary>
 /// Resolves the public server fingerprint a client pins before Join.
 /// Loopback may read the fingerprint from the local server start.
+/// A first join with no saved fingerprint may accept the handshake and store it.
 /// </summary>
 public static class RpcFingerprintPin
 {
@@ -85,40 +86,69 @@ public static class RpcFingerprintPin
 
     public static bool TryResolve(string host, string? typed, out string fingerprint, out string reason)
     {
-        if (TryNormalize(typed, out fingerprint))
+        return TryResolve(host, port: 0, typed, out fingerprint, out reason);
+    }
+
+    public static bool TryResolve(string host, int port, string? typed, out string fingerprint, out string reason)
+    {
+        if (!string.IsNullOrWhiteSpace(typed) && !TryNormalize(typed, out _))
         {
-            reason = "";
-            return true;
+            fingerprint = "";
+            reason = "Server fingerprint must be 64 hexadecimal characters";
+            return false;
+        }
+
+        fingerprint = ResolveExpected(host, port, typed) ?? "";
+        reason = "";
+        return true;
+    }
+
+    /// <summary>
+    /// Returns the fingerprint that must match this handshake, or null to accept
+    /// the first signed fingerprint and save it after a successful handshake.
+    /// </summary>
+    public static string? ResolveExpected(string host, int port, string? typed)
+    {
+        if (TryNormalize(typed, out var fromTyped))
+        {
+            return fromTyped;
         }
 
         var fromEnv = Environment.GetEnvironmentVariable(EnvironmentVariable);
-        if (TryNormalize(fromEnv, out fingerprint))
+        if (TryNormalize(fromEnv, out var pinnedEnv))
         {
-            reason = "";
-            return true;
+            return pinnedEnv;
         }
 
         if (IsLoopbackHost(host))
         {
             var pinned = TryReadLocalServerStart();
-            if (TryNormalize(pinned, out fingerprint))
+            if (TryNormalize(pinned, out var fromLog))
             {
-                reason = "";
-                return true;
+                return fromLog;
             }
         }
 
-        fingerprint = "";
-        if (string.IsNullOrWhiteSpace(typed) && IsLoopbackHost(host))
+        if (port is >= 1 and <= 65535 && RpcFingerprintStore.TryRead(host, port, out var saved))
         {
-            reason = "Enter the server fingerprint, or start the local server first";
-            return false;
+            return saved;
         }
 
-        reason = string.IsNullOrWhiteSpace(typed)
-            ? "Server fingerprint is required"
-            : "Server fingerprint must be 64 hexadecimal characters";
-        return false;
+        return null;
+    }
+
+    /// <summary>
+    /// Saves the fingerprint from a successful handshake. If another client
+    /// already saved a different fingerprint for this host and port, refuse.
+    /// </summary>
+    public static void RememberHandshake(string host, int port, string observed)
+    {
+        RpcFingerprintStore.Remember(host, port, observed);
+        if (RpcFingerprintStore.TryRead(host, port, out var saved)
+            && !RpcFingerprint.Matches(saved, observed))
+        {
+            throw new InvalidDataException(RpcAuthReasons.FingerprintMismatch);
+        }
     }
 
     public static string? TryReadFromEnvironmentOrLogs()

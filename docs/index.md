@@ -40,7 +40,7 @@ Before running analysis or the tests, install a .NET 10 SDK. A `dotnet` runtime 
 4. Before opening or updating a pull request, have the `code-review` agent run the [code review](code-review.md) loop, proceed only on `REVIEW_PASS`, and put that last review run in the pull request description
 5. Read logs in `logs/tests/` and `logs/analysis/`
 
-The unit tests cover session, roster, lobby, phases, arena, combat, bomb, match, client lobby, match HUD, snapshot interpolation, and UDP RPC codec rules without starting Godot. The end-to-end tests start the dedicated server on UDP and cover join, ping, ready-up, the first live round, a refused client-set position, a pushed snapshot without a poll, a join code, fingerprint pin, unused player ids, the idle timeout, version mismatch, and a dropped snapshot that does not stall an attack. Run `dotnet run --project src/Antrax.Cli -- all-checks` only when someone explicitly asks for the full harness.
+The unit tests cover session, roster, lobby, phases, arena, combat, bomb, match, client lobby, match HUD, snapshot interpolation, and UDP RPC codec rules without starting Godot. The end-to-end tests start the dedicated server on UDP and cover join, ping, ready-up, the first live round, a refused client-set position, a pushed snapshot without a poll, a join code, fingerprint pin and a later fingerprint change, unused player ids, the idle timeout, version mismatch, and a dropped snapshot that does not stall an attack. Run `dotnet run --project src/Antrax.Cli -- all-checks` only when someone explicitly asks for the full harness.
 
 ## Repo map
 

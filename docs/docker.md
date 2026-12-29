@@ -44,7 +44,7 @@ dotnet run --project src/Antrax.Cli -- docker-start --join-code 'replace-with-yo
 
 That command builds `antrax-server` if the local image is missing, then runs it in the foreground. Stop it with Ctrl+C.
 
-Players join `127.0.0.1` on a local machine, or the host address for an online start, with port `17777`, the server fingerprint printed as `SERVER_FINGERPRINT`, and the same join code. Client downloads stay the Windows and Linux packages.
+Players join `127.0.0.1` on a local machine, or the host address for an online start, with port `17777` and the same join code. The client saves the first server fingerprint it sees for that host and port. The server still prints `SERVER_FINGERPRINT` for local pin checks. Client downloads stay the Windows and Linux packages.
 
 The equivalent Docker commands are:
 
