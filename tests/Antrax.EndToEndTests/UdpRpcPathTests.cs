@@ -1,0 +1,377 @@
+using System.Net;
+using System.Net.Sockets;
+using System.Text;
+using Antrax.Protocol;
+using Antrax.Rpc;
+using LiteNetLib;
+
+namespace Antrax.EndToEndTests;
+
+public sealed class UdpRpcPathTests
+{
+    [Fact]
+    public async Task UdpJoinPingMoveAndSnapshotPushWork()
+    {
+        await using var server = await TestServer.StartAsync();
+        Assert.False(string.IsNullOrWhiteSpace(server.Fingerprint));
+        await using var ada = await UdpProtocolClient.JoinAsync(server.Port, server.Fingerprint, "ada");
+        await using var beau = await UdpProtocolClient.JoinAsync(server.Port, server.Fingerprint, "beau");
+        Assert.True(ada.PlayerId > 0);
+        Assert.NotEqual(ada.PlayerId, beau.PlayerId);
+
+        var pong = await ada.RequestAsync(new ProtocolMessage { Type = MessageTypes.Ping, Id = "udp-ping" });
+        Assert.Equal(MessageTypes.Pong, pong.Type);
+        Assert.Equal("udp-ping", pong.Id);
+
+        var refused = await ada.RequestAsync(new ProtocolMessage { Type = MessageTypes.Move, X = 1, Y = 2, W = true });
+        Assert.Equal("client cannot set position", refused.Error);
+
+        await ada.RequestAsync(new ProtocolMessage { Type = MessageTypes.Ready });
+        await beau.RequestAsync(new ProtocolMessage { Type = MessageTypes.Ready });
+        await WaitForPhaseAsync(ada, MatchPhases.RoundLive, TimeSpan.FromSeconds(8));
+        await ada.SendIntentAsync(new ProtocolMessage { Type = MessageTypes.Move, W = true });
+        await ada.SendIntentAsync(new ProtocolMessage { Type = MessageTypes.Aim, AimX = 1, AimY = 0 });
+
+        var limit = DateTime.UtcNow + TimeSpan.FromSeconds(8);
+        while (DateTime.UtcNow < limit)
+        {
+            if (ada.Snapshots.LatestArena is { Push: true, Phase: MatchPhases.RoundLive }
+                && ada.Snapshots.LatestBomb is { Push: true, BombState: BombStates.Floor })
+            {
+                break;
+            }
+
+            await Task.Delay(20);
+        }
+
+        Assert.Equal(true, ada.Snapshots.LatestArena?.Push);
+        Assert.NotNull(ada.Snapshots.LatestArena?.Tick);
+        Assert.Equal(BombStates.Floor, ada.Snapshots.LatestBomb?.BombState);
+        var arena = await ada.RequestAsync(new ProtocolMessage { Type = MessageTypes.Arena });
+        Assert.Equal(MessageTypes.Arena, arena.Type);
+    }
+
+    [Fact]
+    public async Task UdpJoinCodeAuthFingerprintAndVersionStayDistinct()
+    {
+        await using var locked = await TestServer.StartAsync(joinCode: "abcdefgh");
+        var missing = await UdpProtocolClient.TryJoinAsync(locked.Port, locked.Fingerprint, "ada");
+        Assert.Equal("invalid join code", missing.Error);
+        var wrong = await UdpProtocolClient.TryJoinAsync(locked.Port, locked.Fingerprint, "ada", "wrongcode");
+        Assert.Equal("invalid join code", wrong.Error);
+        var mismatch = await UdpProtocolClient.TryJoinAsync(locked.Port, new string('a', 64), "ada", "abcdefgh");
+        Assert.Equal(RpcAuthReasons.FingerprintMismatch, mismatch.Error);
+        Assert.DoesNotContain("abcdefgh", locked.Log.ToString(), StringComparison.Ordinal);
+        await using var accepted = await UdpProtocolClient.JoinAsync(locked.Port, locked.Fingerprint, "ada", "abcdefgh");
+        Assert.True(accepted.PlayerId > 0);
+
+        var pingCode = await accepted.RequestAsync(new ProtocolMessage { Type = MessageTypes.Ping, Id = "code", JoinCode = "abcdefgh" });
+        Assert.Equal("joinCode is only allowed on join", pingCode.Error);
+
+        await using var versioned = await TestServer.StartAsync();
+        var version = await UdpProtocolClient.TryConnectAsync(versioned.Port, versioned.Fingerprint, version: 2);
+        Assert.Equal(RpcAuthReasons.UnsupportedProtocolVersion, version);
+        await using var current = await UdpProtocolClient.JoinAsync(versioned.Port, versioned.Fingerprint, "beau");
+        Assert.True(current.PlayerId > 0);
+    }
+
+    [Fact]
+    public async Task DroppedUnreliableSnapshotDoesNotStallAReliableAttack()
+    {
+        await using var server = await TestServer.StartAsync(dropNextUdpSnapshot: true);
+        await using var ada = await UdpProtocolClient.JoinAsync(server.Port, server.Fingerprint, "ada");
+        await using var beau = await UdpProtocolClient.JoinAsync(server.Port, server.Fingerprint, "beau");
+        await ada.RequestAsync(new ProtocolMessage { Type = MessageTypes.Ready });
+        await beau.RequestAsync(new ProtocolMessage { Type = MessageTypes.Ready });
+        await WaitForPhaseAsync(ada, MatchPhases.MatchStart, TimeSpan.FromSeconds(8));
+        await ada.RequestAsync(new ProtocolMessage { Type = MessageTypes.Character, Character = "vexa" });
+        await WaitForPhaseAsync(ada, MatchPhases.RoundLive, TimeSpan.FromSeconds(8));
+
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(2));
+        var attack = await ada.RequestAsync(new ProtocolMessage { Type = MessageTypes.Attack, AimX = 1, AimY = 0 }, timeout.Token);
+        Assert.True(attack.Type is MessageTypes.Combat or MessageTypes.Error);
+
+        var limit = DateTime.UtcNow + TimeSpan.FromSeconds(3);
+        while (DateTime.UtcNow < limit && ada.Snapshots.LatestArena is not { Push: true })
+        {
+            await Task.Delay(20);
+        }
+
+        Assert.Equal(true, ada.Snapshots.LatestArena?.Push);
+        Assert.NotNull(ada.Snapshots.LatestArena?.Tick);
+    }
+
+    [Fact]
+    public async Task TruncatedHelloDoesNotStopALaterUdpJoin()
+    {
+        await using var server = await TestServer.StartAsync();
+        await SendTruncatedHelloAsync(server.Port);
+        await using var client = await UdpProtocolClient.JoinAsync(server.Port, server.Fingerprint, "ada");
+        Assert.True(client.PlayerId > 0);
+    }
+
+    [Fact]
+    public async Task CapturedJoinDatagramsDoNotContainTheJoinCodeOrName()
+    {
+        await using var server = await TestServer.StartAsync(joinCode: "throwaway");
+        var capture = new List<byte[]>();
+        using var proxy = UdpCaptureProxy.Start(server.Port, capture);
+        await using var client = await UdpProtocolClient.JoinAsync(proxy.Port, server.Fingerprint, "ciphername01", "throwaway");
+        Assert.True(client.PlayerId > 0);
+        await Task.Delay(100);
+        var blob = capture.SelectMany(packet => packet).ToArray();
+        Assert.DoesNotContain("throwaway", Encoding.UTF8.GetString(blob), StringComparison.Ordinal);
+        Assert.DoesNotContain("throwaway", Encoding.Unicode.GetString(blob), StringComparison.Ordinal);
+        Assert.DoesNotContain("joinCode", Encoding.UTF8.GetString(blob), StringComparison.Ordinal);
+        Assert.DoesNotContain("ciphername01", Encoding.UTF8.GetString(blob), StringComparison.Ordinal);
+        Assert.DoesNotContain("throwaway", server.Log.ToString(), StringComparison.Ordinal);
+    }
+
+    private static async Task SendTruncatedHelloAsync(int port)
+    {
+        var events = new EventBasedNetListener();
+        var manager = new NetManager(events)
+        {
+            IPv6Enabled = false,
+            ChannelsCount = 3,
+        };
+        Assert.True(manager.Start());
+        var connected = new TaskCompletionSource<NetPeer>(TaskCreationOptions.RunContinuationsAsynchronously);
+        events.PeerConnectedEvent += peer => connected.TrySetResult(peer);
+        using var pollCts = new CancellationTokenSource();
+        var poll = Task.Run(() =>
+        {
+            while (!pollCts.IsCancellationRequested && manager.IsRunning)
+            {
+                manager.PollEvents();
+                Thread.Sleep(10);
+            }
+        });
+        try
+        {
+            manager.Connect(new IPEndPoint(IPAddress.Loopback, port), "");
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            var peer = await connected.Task.WaitAsync(timeout.Token);
+            var truncated = new byte[RpcProtocol.PrefixSize];
+            "ANRX"u8.CopyTo(truncated);
+            truncated[4] = 1;
+            truncated[6] = (byte)RpcPacketKind.ClientHello;
+            peer.Send(truncated, 0, DeliveryMethod.ReliableOrdered);
+            await Task.Delay(100);
+        }
+        finally
+        {
+            pollCts.Cancel();
+            manager.Stop();
+            try
+            {
+                await poll.WaitAsync(TimeSpan.FromSeconds(1));
+            }
+            catch (Exception)
+            {
+            }
+        }
+    }
+
+    private static async Task WaitForPhaseAsync(UdpProtocolClient client, string phase, TimeSpan timeout)
+    {
+        var limit = DateTime.UtcNow + timeout;
+        ProtocolMessage last = new();
+        while (DateTime.UtcNow < limit)
+        {
+            last = await client.RequestAsync(new ProtocolMessage { Type = MessageTypes.Phase });
+            if (last.Phase == phase)
+            {
+                return;
+            }
+
+            await Task.Delay(50);
+        }
+
+        Assert.Fail($"phase stayed {last.Phase} instead of {phase}");
+    }
+}
+
+internal sealed class UdpProtocolClient : IAsyncDisposable
+{
+    private readonly IGameClient _client;
+
+    private UdpProtocolClient(IGameClient client, int playerId)
+    {
+        _client = client;
+        PlayerId = playerId;
+    }
+
+    public int PlayerId { get; }
+
+    public SnapshotBuffer Snapshots => _client.Snapshots;
+
+    public static async Task<UdpProtocolClient> JoinAsync(int port, string fingerprint, string name, string? joinCode = null)
+    {
+        var attempt = await ConnectAndJoinAsync(port, fingerprint, name, joinCode);
+        if (attempt.Client is null)
+        {
+            throw new InvalidOperationException($"join failed: {attempt.Error}");
+        }
+
+        return attempt.Client;
+    }
+
+    public static async Task<(string? Error, int PlayerId)> TryJoinAsync(int port, string fingerprint, string name, string? joinCode = null)
+    {
+        var attempt = await ConnectAndJoinAsync(port, fingerprint, name, joinCode);
+        if (attempt.Client is not null)
+        {
+            await attempt.Client.DisposeAsync();
+            return (null, attempt.Client.PlayerId);
+        }
+
+        return (attempt.Error, 0);
+    }
+
+    public static async Task<string?> TryConnectAsync(int port, string fingerprint, ushort version)
+    {
+        try
+        {
+            var client = new UdpGameClient(fingerprint, version);
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            await client.ConnectAsync("127.0.0.1", port, timeout.Token);
+            client.Dispose();
+            return null;
+        }
+        catch (Exception ex)
+        {
+            return ex.InnerException?.Message ?? ex.Message;
+        }
+    }
+
+    public Task<ProtocolMessage> RequestAsync(ProtocolMessage message, CancellationToken cancellationToken = default)
+    {
+        var timeout = cancellationToken.CanBeCanceled
+            ? cancellationToken
+            : new CancellationTokenSource(TimeSpan.FromSeconds(5)).Token;
+        return _client.RequestAsync(message, timeout);
+    }
+
+    public Task SendIntentAsync(ProtocolMessage message)
+    {
+        return _client.SendIntentAsync(message, new CancellationTokenSource(TimeSpan.FromSeconds(5)).Token);
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        _client.Dispose();
+        await Task.CompletedTask;
+    }
+
+    private static async Task<(UdpProtocolClient? Client, string? Error)> ConnectAndJoinAsync(
+        int port,
+        string fingerprint,
+        string name,
+        string? joinCode)
+    {
+        try
+        {
+            var client = await UdpGameClient.OpenAsync("127.0.0.1", port, fingerprint, CancellationToken.None);
+            var result = await client.JoinAsync(name, joinCode, CancellationToken.None);
+            if (result.ConnectionLost)
+            {
+                client.Dispose();
+                return (null, "connection lost");
+            }
+
+            if (!result.Ok)
+            {
+                client.Dispose();
+                return (null, result.Error);
+            }
+
+            return (new UdpProtocolClient(client, result.PlayerId), null);
+        }
+        catch (Exception ex)
+        {
+            return (null, ex.InnerException?.Message ?? ex.Message);
+        }
+    }
+}
+
+internal sealed class UdpCaptureProxy : IDisposable
+{
+    private readonly UdpClient _front;
+    private readonly UdpClient _back;
+    private readonly CancellationTokenSource _cts = new();
+    private readonly Task _loop;
+    private IPEndPoint? _client;
+
+    private UdpCaptureProxy(UdpClient front, UdpClient back, int port, List<byte[]> capture)
+    {
+        _front = front;
+        _back = back;
+        Port = port;
+        _loop = Task.Run(() => PumpAsync(capture, _cts.Token));
+    }
+
+    public int Port { get; }
+
+    public static UdpCaptureProxy Start(int serverPort, List<byte[]> capture)
+    {
+        var front = new UdpClient(new IPEndPoint(IPAddress.Loopback, 0));
+        var port = ((IPEndPoint)front.Client.LocalEndPoint!).Port;
+        var back = new UdpClient(new IPEndPoint(IPAddress.Loopback, 0));
+        _ = serverPort;
+        var proxy = new UdpCaptureProxy(front, back, port, capture);
+        proxy._serverPort = serverPort;
+        return proxy;
+    }
+
+    private int _serverPort;
+
+    public void Dispose()
+    {
+        _cts.Cancel();
+        _front.Dispose();
+        _back.Dispose();
+        try
+        {
+            _loop.Wait(TimeSpan.FromSeconds(1));
+        }
+        catch (AggregateException)
+        {
+        }
+
+        _cts.Dispose();
+    }
+
+    private async Task PumpAsync(List<byte[]> capture, CancellationToken cancellationToken)
+    {
+        var server = new IPEndPoint(IPAddress.Loopback, _serverPort);
+        try
+        {
+            while (!cancellationToken.IsCancellationRequested)
+            {
+                if (_front.Available > 0)
+                {
+                    var received = await _front.ReceiveAsync(cancellationToken);
+                    _client = received.RemoteEndPoint;
+                    capture.Add(received.Buffer);
+                    await _back.SendAsync(received.Buffer, server, cancellationToken);
+                }
+
+                if (_back.Available > 0)
+                {
+                    var received = await _back.ReceiveAsync(cancellationToken);
+                    capture.Add(received.Buffer);
+                    if (_client is not null)
+                    {
+                        await _front.SendAsync(received.Buffer, _client, cancellationToken);
+                    }
+                }
+
+                await Task.Delay(1, cancellationToken);
+            }
+        }
+        catch (Exception)
+        {
+        }
+    }
+}

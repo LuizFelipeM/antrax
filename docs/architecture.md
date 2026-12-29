@@ -2,13 +2,14 @@
 
 [Back to index](index.md)
 
-Antrax currently has a Godot client, a dedicated C# server, a shared C# protocol library, and a developer CLI.
+Antrax currently has a Godot client, a dedicated C# server, a shared C# protocol library, a shared UDP RPC library, and a developer CLI.
 
 ## Language choices
 
 - **Server:** C#, as requested for the dedicated game server.
 - **Client:** C# in Godot 4. The client language was open. C# keeps shared match code in one language, so the first harness can reuse the same message types and TCP framing on both sides.
 - **Shared protocol:** `src/Antrax.Protocol`, referenced by both the server and the Godot client.
+- **Shared UDP RPC:** `src/Antrax.Rpc`, referenced by the server, the Godot client project, and the tests. The windowed client, CLI, and Docker start still speak TCP.
 
 GDScript remains available later for client-only presentation code if that becomes useful. Shared match messages should stay in C# while the server is C#.
 
@@ -19,9 +20,11 @@ Godot 4 C# client  -- IGameClient / TCP newline JSON -->  C# dedicated server
         ^                                                      |
         |                                                      |
         +----- join_ack / tick snapshots / query replies ------+
+
+UDP RPC adapter     -- IGameClient / encrypted UDP RPC ----^
 ```
 
-Default endpoint: `127.0.0.1:17777`
+Default endpoint: `127.0.0.1:17777`. The dedicated server listens on that number for both TCP and UDP.
 
 A direct server start still reads `ANTRAX_HOST` and `ANTRAX_PORT`. Developer commands pass `--host` and `--port`. See [Developer CLI](cli.md).
 
@@ -29,7 +32,7 @@ Portable Windows and Linux client packages, and the Ubuntu server package, are r
 
 ## Protocol
 
-Messages are one JSON object per line. Game code talks through `IGameClient` and `IMessageChannel`. TCP framing stays inside the current adapter. See [Snapshot sync](snapshot-sync.md).
+The live windowed client, CLI, and Docker path still use one JSON object per line. Game code talks through `IGameClient` and `IMessageChannel`. TCP framing stays inside the current adapter. The same server process also accepts UDP RPC on port `17777`. UDP join uses an auth handshake, a pinned server fingerprint, and AES-256-GCM. On start the server prints `SERVER_FINGERPRINT`. See [Snapshot sync](snapshot-sync.md).
 
 | Direction | Type | Purpose |
 | --- | --- | --- |

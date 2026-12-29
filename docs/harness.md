@@ -346,7 +346,7 @@ Recorded versions used for the first harness:
 dotnet run --project src/Antrax.Cli -- start-server
 ```
 
-The server listens on `127.0.0.1:17777` by default. It prints `SERVER_READY` when it is accepting connections.
+The server listens on `127.0.0.1:17777` by default, for both TCP and UDP. It prints `SERVER_FINGERPRINT` and then `SERVER_READY` when it is accepting connections. Harness clients still join over TCP.
 
 Stop it with:
 

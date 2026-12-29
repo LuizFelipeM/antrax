@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>Antrax.Rpc</RootNamespace>
+    <PublishTrimmed>false</PublishTrimmed>
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Antrax.Protocol\Antrax.Protocol.csproj" />
+    <PackageReference Include="LiteNetLib" Version="2.1.6" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Antrax.UnitTests" />
+  </ItemGroup>
+</Project>

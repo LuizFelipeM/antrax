@@ -7,11 +7,11 @@ public sealed class TransportSyncTests
     [Fact]
     public void MoveAndAimAreUnreliableAndJoinStaysReliable()
     {
-        Assert.Equal(MessageDelivery.Unreliable, GameDelivery.ForOutbound(MessageTypes.Move));
-        Assert.Equal(MessageDelivery.Unreliable, GameDelivery.ForOutbound(MessageTypes.Aim));
+        Assert.Equal(MessageDelivery.UnreliableOrdered, GameDelivery.ForOutbound(MessageTypes.Move));
+        Assert.Equal(MessageDelivery.UnreliableOrdered, GameDelivery.ForOutbound(MessageTypes.Aim));
         Assert.Equal(MessageDelivery.Reliable, GameDelivery.ForOutbound(MessageTypes.Join));
         Assert.Equal(MessageDelivery.Reliable, GameDelivery.ForOutbound(MessageTypes.Attack));
-        Assert.Equal(MessageDelivery.Unreliable, GameDelivery.ForSnapshotPush());
+        Assert.Equal(MessageDelivery.UnreliableOrdered, GameDelivery.ForSnapshotPush());
     }
 
     [Fact]

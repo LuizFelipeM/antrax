@@ -14,9 +14,11 @@
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
     </PackageReference>
+    <PackageReference Include="LiteNetLib" Version="2.1.6" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\Antrax.Protocol\Antrax.Protocol.csproj" />
+    <ProjectReference Include="..\..\src\Antrax.Rpc\Antrax.Rpc.csproj" />
     <ProjectReference Include="..\..\src\Antrax.Server\Antrax.Server.csproj" />
   </ItemGroup>
 </Project>

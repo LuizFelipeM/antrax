@@ -2,13 +2,13 @@ namespace Antrax.Protocol;
 
 /// <summary>
 /// Reliability class for one outbound game call.
-/// The TCP adapter sends every class reliably for now. A later UDP adapter
-/// can honor the class without changing callers.
+/// The TCP adapter sends every class reliably. The UDP adapter honors the class.
 /// </summary>
 public enum MessageDelivery
 {
     Reliable,
     Unreliable,
+    UnreliableOrdered,
 }
 
 public static class GameDelivery
@@ -16,12 +16,12 @@ public static class GameDelivery
     public static MessageDelivery ForOutbound(string type)
     {
         return type is MessageTypes.Move or MessageTypes.Aim
-            ? MessageDelivery.Unreliable
+            ? MessageDelivery.UnreliableOrdered
             : MessageDelivery.Reliable;
     }
 
     public static MessageDelivery ForSnapshotPush()
     {
-        return MessageDelivery.Unreliable;
+        return MessageDelivery.UnreliableOrdered;
     }
 }
