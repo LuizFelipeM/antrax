@@ -7,11 +7,13 @@ WORKDIR /src
 
 COPY global.json Directory.Build.props ./
 COPY src/Antrax.Protocol/Antrax.Protocol.csproj src/Antrax.Protocol/
+COPY src/Antrax.Rpc/Antrax.Rpc.csproj src/Antrax.Rpc/
 COPY src/Antrax.Server/Antrax.Server.csproj src/Antrax.Server/
 
 RUN dotnet restore src/Antrax.Server/Antrax.Server.csproj --nologo
 
 COPY src/Antrax.Protocol/ src/Antrax.Protocol/
+COPY src/Antrax.Rpc/ src/Antrax.Rpc/
 COPY src/Antrax.Server/ src/Antrax.Server/
 
 RUN dotnet publish src/Antrax.Server/Antrax.Server.csproj \

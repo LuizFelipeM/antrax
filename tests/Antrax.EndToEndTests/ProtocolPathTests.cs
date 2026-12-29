@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Net;
 using System.Net.Sockets;
+using System.Text;
 using Antrax.Protocol;
 
 namespace Antrax.EndToEndTests;
@@ -197,15 +198,21 @@ internal sealed class TestServer : IAsyncDisposable
 {
     private readonly Process _process;
 
-    private TestServer(Process process, int port)
+    private TestServer(Process process, int port, string fingerprint, StringBuilder log)
     {
         _process = process;
         Port = port;
+        Fingerprint = fingerprint;
+        Log = log;
     }
 
     public int Port { get; }
 
-    public static async Task<TestServer> StartAsync(string? joinCode = null, int idleScale = 1)
+    public string Fingerprint { get; }
+
+    public StringBuilder Log { get; }
+
+    public static async Task<TestServer> StartAsync(string? joinCode = null, int idleScale = 1, bool dropNextUdpSnapshot = false)
     {
         var port = FreePort();
         var dll = ServerDllPath();
@@ -222,21 +229,28 @@ internal sealed class TestServer : IAsyncDisposable
         start.Environment["ANTRAX_HARNESS_CLOCK_SCALE"] = "20";
         start.Environment["ANTRAX_HARNESS_IDLE_SCALE"] = idleScale.ToString(CultureInfo.InvariantCulture);
         start.Environment.Remove("ANTRAX_JOIN_CODE");
+        start.Environment.Remove("ANTRAX_UDP_DROP_NEXT_SNAPSHOT");
         if (joinCode is not null)
         {
             start.Environment["ANTRAX_JOIN_CODE"] = joinCode;
         }
 
+        if (dropNextUdpSnapshot)
+        {
+            start.Environment["ANTRAX_UDP_DROP_NEXT_SNAPSHOT"] = "1";
+        }
+
         var process = Process.Start(start) ?? throw new InvalidOperationException("server process did not start");
-        var ready = await WaitForReadyAsync(process);
-        if (!ready)
+        var log = new StringBuilder();
+        var ready = await WaitForReadyAsync(process, log);
+        if (!ready.Ok)
         {
             var error = await process.StandardError.ReadToEndAsync();
             process.Kill(entireProcessTree: true);
             throw new InvalidOperationException($"server did not print SERVER_READY: {error}");
         }
 
-        return new TestServer(process, port);
+        return new TestServer(process, port, ready.Fingerprint, log);
     }
 
     public async ValueTask DisposeAsync()
@@ -256,33 +270,41 @@ internal sealed class TestServer : IAsyncDisposable
         _process.Dispose();
     }
 
-    private static async Task<bool> WaitForReadyAsync(Process process)
+    private static async Task<(bool Ok, string Fingerprint)> WaitForReadyAsync(Process process, StringBuilder log)
     {
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+        var fingerprint = "";
         while (!timeout.IsCancellationRequested)
         {
             var line = await process.StandardOutput.ReadLineAsync(timeout.Token);
             if (line is null)
             {
-                return false;
+                return (false, fingerprint);
+            }
+
+            log.AppendLine(line);
+            if (line.StartsWith("SERVER_FINGERPRINT ", StringComparison.Ordinal))
+            {
+                fingerprint = line["SERVER_FINGERPRINT ".Length..].Trim();
             }
 
             if (line.Contains("SERVER_READY", StringComparison.Ordinal))
             {
-                _ = DrainAsync(process);
-                return true;
+                _ = DrainAsync(process, log);
+                return (true, fingerprint);
             }
         }
 
-        return false;
+        return (false, fingerprint);
     }
 
-    private static async Task DrainAsync(Process process)
+    private static async Task DrainAsync(Process process, StringBuilder log)
     {
         try
         {
-            while (await process.StandardOutput.ReadLineAsync() is not null)
+            while (await process.StandardOutput.ReadLineAsync() is { } line)
             {
+                log.AppendLine(line);
             }
         }
         catch (Exception)

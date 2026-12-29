@@ -21,4 +21,14 @@ public interface IMessageChannel : IDisposable
     }
 
     Task<ProtocolMessage> ReceiveAsync(CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Wait until queued outbound bytes have been handed to the transport.
+    /// TCP writes complete in <see cref="SendAsync(ProtocolMessage, CancellationToken)"/>.
+    /// </summary>
+    Task FlushAsync(CancellationToken cancellationToken)
+    {
+        _ = cancellationToken;
+        return Task.CompletedTask;
+    }
 }
