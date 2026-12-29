@@ -146,10 +146,10 @@ internal sealed class AntraxRpcPeerBinding : IAntraxRpcPeer
         {
             return method switch
             {
-                MessageTypes.Phase => new ProtocolMessage { Type = method, CanFight = false, Round = 0 },
-                MessageTypes.Timer => new ProtocolMessage { Type = method, Timer = 0 },
-                MessageTypes.Sides => new ProtocolMessage { Type = method, Players = [], Swapped = false },
-                MessageTypes.Score => new ProtocolMessage { Type = method, ConquerScore = 0, ProtectScore = 0 },
+                MessageTypes.Phase or "phase_state" => new ProtocolMessage { Type = MessageTypes.Phase, CanFight = false, Round = 0 },
+                MessageTypes.Timer or "timer_state" => new ProtocolMessage { Type = MessageTypes.Timer, Timer = 0 },
+                MessageTypes.Sides or "sides_state" => new ProtocolMessage { Type = MessageTypes.Sides, Players = [], Swapped = false },
+                MessageTypes.Score or "score_state" => new ProtocolMessage { Type = MessageTypes.Score, ConquerScore = 0, ProtectScore = 0 },
                 MessageTypes.Arena => new ProtocolMessage { Type = method, Players = [] },
                 MessageTypes.Combat => new ProtocolMessage { Type = method, Players = [] },
                 MessageTypes.Bomb => new ProtocolMessage { Type = method, BombState = null },

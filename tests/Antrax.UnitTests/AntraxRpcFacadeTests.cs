@@ -1,3 +1,4 @@
+using System.Reflection;
 using Antrax.Client;
 using Antrax.Protocol;
 
@@ -114,8 +115,17 @@ public sealed class AntraxRpcFacadeTests
 
         var project = File.ReadAllText(Path.Combine(root, "client", "Antrax.Client.csproj"));
         Assert.Contains("ANTRAX_RPC", project, StringComparison.Ordinal);
-        Assert.DoesNotContain("ProjectReference Include=\"$(AntraxRpcProject)\"", project, StringComparison.Ordinal);
-        Assert.DoesNotContain(@"ProjectReference Include=""..\src\Antrax.Rpc\Antrax.Rpc.csproj""", project, StringComparison.Ordinal);
+
+        var rpcProject = Path.Combine(root, "src", "Antrax.Rpc", "Antrax.Rpc.csproj");
+        var bindingType = typeof(AntraxRpcNode).Assembly.GetType("Antrax.Client.AntraxRpcPeerBinding");
+        if (!File.Exists(rpcProject))
+        {
+            Assert.Null(bindingType);
+            return;
+        }
+
+        Assert.Contains("Antrax.Rpc.csproj", project, StringComparison.Ordinal);
+        Assert.NotNull(bindingType);
     }
 
     private static string FindRepoRoot()
