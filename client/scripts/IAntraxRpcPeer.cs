@@ -3,7 +3,8 @@ namespace Antrax.Client;
 /// <summary>
 /// Spec call surface the Godot node uses until a bound <c>AntraxRpcPeer</c> is present.
 /// Implementations send Antrax packets. They do not use Godot MultiplayerAPI.
-/// The facade does not encode payloads. A peer that owns the codec fills the bytes.
+/// The facade does not encode payloads. The bound peer adapter fills the bytes
+/// with the shared RPC codec, then calls <c>AntraxRpcPeer.Rpc</c> or <c>RpcId</c>.
 /// </summary>
 public interface IAntraxRpcPeer
 {

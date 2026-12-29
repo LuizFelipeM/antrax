@@ -12,7 +12,7 @@ Game scripts can call named remote methods, choose reliable, unreliable, or unre
 
 ## Call surface
 
-`client/scripts/AntraxRpcNode.cs` is the Godot node. It forwards to `AntraxRpcFacade`, which calls `IAntraxRpcPeer`. When `src/Antrax.Rpc` is present, `AntraxRpcPeerBinding` adapts `AntraxRpcPeer`. This project does not add a second codec.
+`client/scripts/AntraxRpcNode.cs` is the Godot node. It forwards to `AntraxRpcFacade`, which calls `IAntraxRpcPeer`. When `src/Antrax.Rpc` is present, the client defines `ANTRAX_RPC` and `AntraxRpcPeerBinding` adapts `AntraxRpcPeer`. The binding calls `Rpc` and `RpcId` with a method id, delivery, and payload bytes from `RpcCodec`. Inbound method ids map onto the current message names, including `join_ack`. This project does not add a second codec. The UDP project reference stays with the shared RPC change, so both edits can merge.
 
 | Godot idea | Facade |
 | --- | --- |

@@ -18,7 +18,6 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\src\Antrax.Protocol\Antrax.Protocol.csproj" />
-    <ProjectReference Include="$(AntraxRpcProject)" Condition="'$(AntraxRpcAvailable)' == 'true'" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Antrax.UnitTests" />

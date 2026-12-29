@@ -98,6 +98,26 @@ public sealed class AntraxRpcFacadeTests
         Assert.Contains("TcpGameClient", lobby, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void BindingCallsPeerRpcAndMapsMethodIdsOntoMessageNames()
+    {
+        var root = FindRepoRoot();
+        var binding = File.ReadAllText(Path.Combine(root, "client", "scripts", "AntraxRpcPeerBinding.cs"));
+        Assert.Contains("_peer.Rpc(", binding, StringComparison.Ordinal);
+        Assert.Contains("_peer.RpcId(", binding, StringComparison.Ordinal);
+        Assert.Contains("RpcCodec.EncodePayload", binding, StringComparison.Ordinal);
+        Assert.Contains("RpcMethods.ToMessageType", binding, StringComparison.Ordinal);
+        Assert.DoesNotContain("_peer.Join(", binding, StringComparison.Ordinal);
+        Assert.DoesNotContain("_peer.Move(", binding, StringComparison.Ordinal);
+        Assert.DoesNotContain("_peer.Aim(", binding, StringComparison.Ordinal);
+        Assert.DoesNotContain("method.ToString()", binding, StringComparison.Ordinal);
+
+        var project = File.ReadAllText(Path.Combine(root, "client", "Antrax.Client.csproj"));
+        Assert.Contains("ANTRAX_RPC", project, StringComparison.Ordinal);
+        Assert.DoesNotContain("ProjectReference Include=\"$(AntraxRpcProject)\"", project, StringComparison.Ordinal);
+        Assert.DoesNotContain(@"ProjectReference Include=""..\src\Antrax.Rpc\Antrax.Rpc.csproj""", project, StringComparison.Ordinal);
+    }
+
     private static string FindRepoRoot()
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
