@@ -369,7 +369,7 @@ internal static class HarnessPhaseClient
         try
         {
             await PingAsync(channel, "harness-idle", timeout.Token);
-            throw new InvalidOperationException("Idle client stayed connected after the 2-minute timeout");
+            throw new InvalidOperationException("Idle client stayed connected after the 3-minute timeout");
         }
         catch (Exception ex) when (ex is IOException or InvalidOperationException)
         {

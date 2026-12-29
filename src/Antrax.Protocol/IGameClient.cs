@@ -17,7 +17,7 @@ public interface IGameClient : IDisposable
     Task ConnectAsync(string host, int port, CancellationToken cancellationToken);
 
 
-    Task<JoinResult> JoinAsync(string name, string? joinCode, CancellationToken cancellationToken);
+    Task<JoinResult> JoinAsync(string name, string? joinCode, CancellationToken cancellationToken, string? reconnectToken = null);
 
     /// <summary>
     /// Sends one intent or query and waits for its reply. Snapshot pushes are
