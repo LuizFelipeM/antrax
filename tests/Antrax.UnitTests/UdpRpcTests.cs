@@ -33,6 +33,8 @@ public sealed class UdpRpcTests
         RoundTrip(new ProtocolMessage { Type = MessageTypes.Attack, AimX = 3, AimY = 4 });
         RoundTrip(new ProtocolMessage { Type = MessageTypes.Attack });
         RoundTrip(new ProtocolMessage { Type = MessageTypes.Skill, Slot = "q" });
+        RoundTrip(new ProtocolMessage { Type = MessageTypes.Skill, Slot = "space", AimX = 1, AimY = 2, Held = true });
+        RoundTrip(new ProtocolMessage { Type = MessageTypes.Skill, Slot = "f", Held = false });
         RoundTrip(new ProtocolMessage { Type = MessageTypes.BombPlant, Held = true });
         RoundTrip(new ProtocolMessage { Type = MessageTypes.JoinAck, Ok = true, PlayerId = 7, Name = "ada" });
         RoundTrip(new ProtocolMessage { Type = MessageTypes.Pong, Id = "probe", PlayerId = 7 });
@@ -297,8 +299,15 @@ public sealed class UdpRpcTests
                     Y = 0,
                     AimX = 1,
                     AimY = 0,
-                    Health = 120,
-                    MaxHealth = 120,
+                    Health = 210,
+                    MaxHealth = 210,
+                    SkillRmb = 0,
+                    SkillQ = 1.5,
+                    SkillE = 0,
+                    SkillSpace = 0,
+                    SkillF = 0,
+                    Charges = 1,
+                    Shield = 0,
                     Alive = true,
                     Cooldown = 0.5,
                     AttackCount = 2,

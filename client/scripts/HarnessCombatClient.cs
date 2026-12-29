@@ -87,12 +87,12 @@ internal sealed class HarnessCombatClient : IDisposable
         await SendAsync(oryn, Pick(Characters.Oryn), MessageTypes.Combat);
         foreach (var slot in Characters.SkillSlots)
         {
-            await SendAsync(brakk, new ProtocolMessage { Type = MessageTypes.Skill, Slot = slot }, MessageTypes.Combat);
+            await ExpectErrorAsync(brakk, new ProtocolMessage { Type = MessageTypes.Skill, Slot = slot }, "cannot fight in this phase");
         }
 
         await ExpectErrorAsync(brakk, new ProtocolMessage { Type = MessageTypes.Skill, Slot = "g" }, "unknown skill slot");
         GD.Print("CLIENT_COMBAT_PICK brakk=conquer vexa=conquer oryn=protect duplicate=rejected");
-        GD.Print("CLIENT_COMBAT_SKILLS reserved=rmb,q,e,r,f");
+        GD.Print("CLIENT_COMBAT_SKILLS slots=rmb,q,e,space,f");
 
         var live = await WaitPhaseAsync(first, MatchPhases.RoundLive);
         Require(Of(live, fallback).Character == Characters.Vexa.Id, $"Fallback was {Of(live, fallback).Character}");
@@ -156,7 +156,7 @@ internal sealed class HarnessCombatClient : IDisposable
         await RequireHealthAsync(brakk, Characters.Brakk.Health - Characters.Oryn.Damage, "Oryn's shot did not land");
         var view = await CombatAsync(brakk);
         _view.Apply(view, brakk.Id);
-        Require(Math.Abs(_view.HealthFraction(brakk.Id) - ((160f - 28f) / 160f)) < 0.01f, "Health bar did not follow damage");
+        Require(Math.Abs(_view.HealthFraction(brakk.Id) - ((Characters.Brakk.Health - Characters.Oryn.Damage) / (float)Characters.Brakk.Health)) < 0.01f, "Health bar did not follow damage");
 
         await WalkAllAsync((brakk, 1.5, 0));
         await AttackAsync(brakk, fallback);
@@ -165,7 +165,7 @@ internal sealed class HarnessCombatClient : IDisposable
         _view.Apply(await CombatAsync(brakk), brakk.Id);
         Require(_view.SwingCount == 1, "Swing flash was not shown");
         Require(_view.CooldownShown < 1, "Cooldown bar did not show the cooldown");
-        GD.Print("CLIENT_COMBAT_ATTACKS brakk=24 vexa=15 oryn=28");
+        GD.Print("CLIENT_COMBAT_ATTACKS brakk=24 vexa=15 oryn=16");
 
         await KillAsync(fallback, brakk, vexa);
         var dead = await CombatAsync(fallback);

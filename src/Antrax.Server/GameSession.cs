@@ -254,7 +254,7 @@ public sealed class GameSession
         }
     }
 
-    public bool TrySkill(int playerId, string? slot, out string error)
+    public bool TrySkill(int playerId, string? slot, double? aimX, double? aimY, bool? held, out string error)
     {
         lock (_gate)
         {
@@ -264,16 +264,7 @@ public sealed class GameSession
                 return false;
             }
 
-            if (slot is null || !Characters.SkillSlots.Contains(slot))
-            {
-                error = "unknown skill slot";
-                return false;
-            }
-
-            // Reserved skills have no effect yet. A skill with an effect interrupts
-            // its user's plant or defuse with _arena.InterruptBombAction(playerId).
-            error = "";
-            return true;
+            return _arena.TrySkill(playerId, slot, aimX, aimY, held, _phase, DateTime.UtcNow, out error);
         }
     }
 

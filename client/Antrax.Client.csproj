@@ -23,6 +23,9 @@
   <ItemGroup>
     <InternalsVisibleTo Include="Antrax.UnitTests" />
   </ItemGroup>
+  <ItemGroup>
+    <None Include="..\playtest-numbers.json" Link="playtest-numbers.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
   <Target Name="AntraxStampBuildCommit" BeforeTargets="GetAssemblyAttributes">
     <Exec Command="git rev-parse HEAD"
           ConsoleToMSBuild="true"

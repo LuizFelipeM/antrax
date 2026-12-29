@@ -38,13 +38,17 @@ internal sealed partial class ArenaSimulation
             body.Health = body.Character?.Health ?? 0;
             body.ReadyAt = DateTime.MinValue;
             body.AttackCount = 0;
+            body.ResetSkills();
         }
+
+        ClearSkillWorld();
     }
 
     public void ClearAttacks()
     {
         _projectiles.Clear();
         _pendingAttacks.Clear();
+        ClearSkillWorld();
     }
 
     public bool TryAttack(int playerId, double? aimX, double? aimY, string phase, DateTime utcNow, out string error)
@@ -79,9 +83,16 @@ internal sealed partial class ArenaSimulation
             return false;
         }
 
-        if (utcNow < body.ReadyAt)
+        AdvanceClock(utcNow);
+        if (_now < body.ReadyAt)
         {
             error = "attack on cooldown";
+            return false;
+        }
+
+        if (_now < body.StunUntil)
+        {
+            error = "cannot fight while stunned";
             return false;
         }
 
@@ -92,10 +103,9 @@ internal sealed partial class ArenaSimulation
         }
 
         UpdateFacing(body);
-        body.ReadyAt = utcNow.AddSeconds(body.Character.CooldownSeconds);
+        body.ReadyAt = _now.AddSeconds(body.Character.CooldownSeconds);
         body.AttackCount++;
         InterruptBombAction(playerId);
-        AdvanceClock(utcNow);
         _pendingAttacks.Add(new PendingAttack(playerId, body.Side, body.Character, body.X, body.Y, body.FacingX, body.FacingY));
         error = "";
         return true;
@@ -105,6 +115,7 @@ internal sealed partial class ArenaSimulation
     {
         AdvanceClock(utcNow);
         var damage = new Dictionary<int, int>();
+        TickSkills(deltaSeconds, damage);
 
         for (var i = _projectiles.Count - 1; i >= 0; i--)
         {
@@ -136,41 +147,13 @@ internal sealed partial class ArenaSimulation
             }
 
             // Launch from the pose after this tick's movement, not from accept time.
-            _projectiles.Add(new Projectile
-            {
-                Id = ++_nextProjectileId,
-                OwnerId = attack.OwnerId,
-                Side = attack.Side,
-                Character = attack.Character,
-                LaunchX = owner.X,
-                LaunchY = owner.Y,
-                X = owner.X,
-                Y = owner.Y,
-                DirX = attack.DirX,
-                DirY = attack.DirY,
-            });
+            _projectiles.Add(BasicProjectile(attack, owner));
         }
 
         _pendingAttacks.Clear();
 
-        foreach (var (targetId, amount) in damage)
-        {
-            var target = _bodies[targetId];
-            target.Health = Math.Max(0, target.Health - amount);
-            if (target.Health == 0)
-            {
-                target.Alive = false;
-                target.W = false;
-                target.A = false;
-                target.S = false;
-                target.D = false;
-                InterruptBombAction(targetId);
-                if (_carrierId == targetId)
-                {
-                    DropBomb();
-                }
-            }
-        }
+        ApplyQueuedDamage(damage);
+        TickDots();
     }
 
     public bool AnyAlive(string side)
@@ -185,7 +168,7 @@ internal sealed partial class ArenaSimulation
             {
                 ProjectileId = projectile.Id,
                 OwnerId = projectile.OwnerId,
-                Character = projectile.Character.Id,
+                Character = projectile.CharacterId,
                 X = projectile.X,
                 Y = projectile.Y,
             })
@@ -232,26 +215,32 @@ internal sealed partial class ArenaSimulation
                     attack.Character.ArcDegrees,
                     target.X,
                     target.Y)
-                && !CombatGeometry.CoverBetween(attack.X, attack.Y, target.X, target.Y))
+                && !CombatGeometry.CoverBetween(attack.X, attack.Y, target.X, target.Y)
+                && !target.Untargetable(_now))
             {
+                if (TryBulwarkMelee(attack, targetId, target))
+                {
+                    continue;
+                }
+
                 AddDamage(damage, targetId, attack.Character.Damage);
+                OnBasicHit(attack.OwnerId, targetId);
             }
         }
     }
 
     private bool AdvanceProjectile(Projectile projectile, double deltaSeconds, Dictionary<int, int> damage)
     {
-        var character = projectile.Character;
         var step = Math.Min(
-            character.ProjectileSpeedMetersPerSecond * deltaSeconds,
-            character.RangeMeters - projectile.Traveled);
+            projectile.Speed * deltaSeconds,
+            projectile.RangeMeters - projectile.Traveled);
         var obstacle = CombatGeometry.ObstacleDistance(
             projectile.X,
             projectile.Y,
             projectile.DirX,
             projectile.DirY,
             step,
-            character.ProjectileRadiusMeters,
+            projectile.Radius,
             projectile.LaunchX,
             projectile.LaunchY);
 
@@ -259,6 +248,11 @@ internal sealed partial class ArenaSimulation
         var hitAt = obstacle ?? step;
         foreach (var (targetId, target) in Enemies(projectile.Side))
         {
+            if (target.Untargetable(_now))
+            {
+                continue;
+            }
+
             var entry = CombatGeometry.CircleDistance(
                 projectile.X,
                 projectile.Y,
@@ -267,7 +261,7 @@ internal sealed partial class ArenaSimulation
                 step,
                 target.X,
                 target.Y,
-                character.ProjectileRadiusMeters + Characters.HitboxRadiusMeters);
+                projectile.Radius + Characters.HitboxRadiusMeters);
             if (entry is null || entry > hitAt || (obstacle is not null && entry >= obstacle))
             {
                 continue;
@@ -280,7 +274,12 @@ internal sealed partial class ArenaSimulation
         if (hitId is not null)
         {
             MoveProjectile(projectile, hitAt);
-            AddDamage(damage, hitId.Value, character.Damage);
+            if (TryBulwarkProjectile(projectile, hitId.Value))
+            {
+                return true;
+            }
+
+            OnProjectileHit(projectile, hitId.Value, damage);
             return false;
         }
 
@@ -291,7 +290,7 @@ internal sealed partial class ArenaSimulation
         }
 
         MoveProjectile(projectile, step);
-        return projectile.Traveled < character.RangeMeters - 1e-9;
+        return projectile.Traveled < projectile.RangeMeters - 1e-9;
     }
 
     private static void MoveProjectile(Projectile projectile, double distance)
@@ -328,19 +327,19 @@ internal sealed partial class ArenaSimulation
     {
         public required int Id { get; init; }
 
-        public required int OwnerId { get; init; }
+        public required int OwnerId { get; set; }
 
-        public required string Side { get; init; }
+        public required string Side { get; set; }
 
-        public required Character Character { get; init; }
+        public required string CharacterId { get; init; }
 
-        public required double LaunchX { get; init; }
+        public required double LaunchX { get; set; }
 
-        public required double LaunchY { get; init; }
+        public required double LaunchY { get; set; }
 
-        public required double DirX { get; init; }
+        public required double DirX { get; set; }
 
-        public required double DirY { get; init; }
+        public required double DirY { get; set; }
 
         public double X { get; set; }
 
@@ -349,5 +348,27 @@ internal sealed partial class ArenaSimulation
         public double Traveled { get; set; }
 
         public bool Spent { get; set; }
+
+        public double Speed { get; init; }
+
+        public double RangeMeters { get; init; }
+
+        public double Radius { get; init; }
+
+        public int Damage { get; set; }
+
+        public string Kind { get; init; } = "basic";
+
+        public bool ConsumeMark { get; init; }
+
+        public bool ApplyIgnite { get; init; }
+
+        public double KnockbackMeters { get; init; }
+
+        public bool Pull { get; init; }
+
+        public int WallDamage { get; init; }
+
+        public double StunSeconds { get; init; }
     }
 }

@@ -560,7 +560,7 @@ static async Task HandleClientAsync(
                         break;
                     }
 
-                    if (TryRejectArenaMutation(message, allowMove: false, allowAim: message.Type == MessageTypes.Attack, out var combatReject))
+                    if (TryRejectArenaMutation(message, allowMove: false, allowAim: message.Type is MessageTypes.Attack or MessageTypes.Skill, out var combatReject))
                     {
                         await SendErrorAsync(channel, combatReject, cancellationToken).ConfigureAwait(false);
                         break;
@@ -570,7 +570,7 @@ static async Task HandleClientAsync(
                     {
                         MessageTypes.Character => session.TryPickCharacter(playerId, message.Character, out combatReject),
                         MessageTypes.Attack => session.TryAttack(playerId, message.AimX, message.AimY, out combatReject),
-                        MessageTypes.Skill => session.TrySkill(playerId, message.Slot, out combatReject),
+                        MessageTypes.Skill => session.TrySkill(playerId, message.Slot, message.AimX, message.AimY, message.Held, out combatReject),
                         _ => true,
                     };
                     if (!accepted)
@@ -825,9 +825,9 @@ static bool TryRejectArenaMutation(ProtocolMessage message, bool allowMove, bool
         return true;
     }
 
-    if (message.Held is not null && message.Type is not (MessageTypes.BombPlant or MessageTypes.BombDefuse))
+    if (message.Held is not null && message.Type is not (MessageTypes.BombPlant or MessageTypes.BombDefuse or MessageTypes.Skill))
     {
-        error = "client cannot send a bomb hold on this message";
+        error = "client cannot send a hold on this message";
         return true;
     }
 

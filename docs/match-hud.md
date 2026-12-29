@@ -58,6 +58,7 @@ Back in the lobby, the client shows one line such as **Last match: Victory 3–1
 | Beside each score | One marker per player on that team, dimmed when that player is dead during a live round or is waiting to join |
 | Under the role | Bomb status and the plant or defuse progress bar |
 | Bottom center | The player's character, a health bar with numbers, and the attack cooldown bar |
+| Bottom of the screen | One icon per basic attack and skill, greyed on cooldown with the timer in front, plus a smaller passive icon on the left. Icons are hoverable and not clickable during play |
 
 The top-left corner stays free in case a ready control is shown during a match.
 
@@ -166,7 +167,7 @@ During a match, the client also explains these presses itself:
 | 1, 2, or 3 after picking | Your character is locked for this match |
 | C or G as a living conquer player without the bomb during a live round | You are not carrying the bomb |
 | C as a living protect player before a plant during a live round | There is no planted bomb |
-| RMB, Q, E, R, or F | Skills are not available yet |
+| RMB, Q, E, SPACE, or F | Cast the matching skill |
 
 These stay silent:
 
@@ -209,7 +210,7 @@ The existing combat and bomb checks keep their current text and view checks. See
 ## Open details
 
 - A kill feed, damage numbers, and a minimap
-- Skill icons and effects
+- Skill effects on the arena
 - Audio and final art
 - Gamepad button names
 - How often the client reads state during play, which a later client sync spec may change

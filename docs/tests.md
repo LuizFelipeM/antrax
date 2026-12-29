@@ -42,6 +42,7 @@ The unit tests cover server and client rules without starting Godot and without 
 | Phases | Match start leads into a live round, protect wins on timer expiry, sides swap after 2 rounds, first to 3 returns to the lobby, and round end lasts 5 seconds |
 | Arena | Role spawns, screen-relative WASD, the 0.4 m movement circle staying outside walls and cover, late-join wait, and spawns after the swap |
 | Combat | Character picks, fallback assignment, friendly fire off, cover blocking a shot, a walking shot launching from the resolve-tick pose, range staying measured from that launch point, a shot's final pose on the finishing snapshot, elimination, and the next-round health reset |
+| Character skills | Settled slots, SPACE instead of R, live-round refusal, Blood Axe cover, Ignite, Flamestrike over cover, War Shout shields, refused-skill plant interrupt, and playtest numbers without a rebuild |
 | Bomb | Floor spawn, conquer pickup, plant interrupt, secure, defuse, a drop on carrier death, and that eliminating protect after a plant does not end the round |
 | Match | A timer match can reach first to 3 and return to a cleared lobby |
 | Client lobby | Join-screen validation, lobby status lines, and a saved fingerprint that stays with its host and port |

@@ -67,10 +67,13 @@ public sealed class ProtocolRulesTests
     [Fact]
     public void CombatRosterMatchesTheSettledCharacters()
     {
-        Assert.Equal(160, Characters.Brakk.Health);
+        Assert.Equal(260, Characters.Brakk.Health);
         Assert.Equal(24, Characters.Brakk.Damage);
-        Assert.Equal(120, Characters.Vexa.Health);
-        Assert.Equal(100, Characters.Oryn.Health);
+        Assert.Equal(210, Characters.Vexa.Health);
+        Assert.Equal(210, Characters.Oryn.Health);
+        Assert.Equal("Fireball", Characters.Vexa.AttackName);
+        Assert.Equal("Hunting Arrow", Characters.Oryn.AttackName);
+        Assert.Equal(["rmb", "q", "e", "space", "f"], Characters.SkillSlots);
         Assert.Equal(["vexa", "brakk", "oryn"], Characters.FallbackOrder.Select(character => character.Id));
     }
 

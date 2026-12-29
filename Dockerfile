@@ -12,6 +12,7 @@ COPY src/Antrax.Server/Antrax.Server.csproj src/Antrax.Server/
 
 RUN dotnet restore src/Antrax.Server/Antrax.Server.csproj --nologo
 
+COPY playtest-numbers.json ./
 COPY src/Antrax.Protocol/ src/Antrax.Protocol/
 COPY src/Antrax.Rpc/ src/Antrax.Rpc/
 COPY src/Antrax.Server/ src/Antrax.Server/

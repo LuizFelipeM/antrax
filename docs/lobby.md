@@ -262,7 +262,7 @@ A passing run prints `HARNESS_LOBBY_CHECK_OK`. The one-client check still prints
 
 ## Open details
 
-Combat is recorded in [Combat, input, and death](combat-input-death.md). Skill effects stay open there. The bomb plant is recorded in [Round objective](round-objective.md).
+Combat is recorded in [Combat, input, and death](combat-input-death.md). Skill effects are recorded in [Character skills](character-skills.md). The bomb plant is recorded in [Round objective](round-objective.md).
 
 Player ids are not reused after a disconnect. Display names must be unique. Idle timeout is 2 minutes.
 
