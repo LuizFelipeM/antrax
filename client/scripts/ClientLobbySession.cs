@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Net.Sockets;
 using Antrax.Protocol;
 
 namespace Antrax.Client;
@@ -59,7 +58,7 @@ internal sealed class ClientLobbySession : IDisposable
     public const int LobbyRefreshMilliseconds = 250;
 
     private readonly SemaphoreSlim _io = new(1, 1);
-    private LineChannel? _channel;
+    private TcpGameClient? _client;
     private bool _disposed;
     private bool _readyPending;
     private List<SessionPlayer> _players = [];
@@ -90,7 +89,9 @@ internal sealed class ClientLobbySession : IDisposable
 
     public string JoinButtonText => Screen == ClientScreen.Connecting ? "Connecting..." : "Join";
 
-    public LineChannel? Channel => _channel;
+    public IGameClient? Client => _client;
+
+    public bool IsConnected => _client?.IsConnected == true;
 
     public static ClientLobbySession FromLaunchSettings()
     {
@@ -183,32 +184,22 @@ internal sealed class ClientLobbySession : IDisposable
         {
             CloseChannel();
             using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(RequestTimeoutSeconds));
-            _channel = await LineChannel.ConnectAsync(host, port, timeout.Token);
-            var join = new ProtocolMessage
+            _client = new TcpGameClient { QueueReplies = false };
+            await _client.ConnectAsync(host, port, timeout.Token);
+            var result = await _client.JoinAsync(name, joinCode.Length > 0 ? joinCode : null, timeout.Token);
+            if (result.ConnectionLost)
             {
-                Type = MessageTypes.Join,
-                Name = name,
-            };
-            if (joinCode.Length > 0)
-            {
-                join.JoinCode = joinCode;
-            }
-
-            await _channel.SendAsync(join, timeout.Token);
-            var reply = await _channel.ReceiveAsync(timeout.Token);
-            if (reply.Type == MessageTypes.Error)
-            {
-                FailJoin(reply.Error, host, port);
+                FailUnreachable(host, port);
                 return;
             }
 
-            if (reply.Type != MessageTypes.JoinAck || reply.Ok != true || reply.PlayerId is null)
+            if (!result.Ok)
             {
-                FailJoin(reply.Error, host, port);
+                FailJoin(result.Error, host, port);
                 return;
             }
 
-            PlayerId = reply.PlayerId.Value;
+            PlayerId = result.PlayerId;
             Screen = ClientScreen.Lobby;
         }
         catch (Exception)
@@ -226,7 +217,7 @@ internal sealed class ClientLobbySession : IDisposable
 
     public async Task RefreshLobbyAsync()
     {
-        if (_channel is null || Screen is ClientScreen.Join or ClientScreen.Connecting)
+        if (_client is null || Screen is ClientScreen.Join or ClientScreen.Connecting)
         {
             return;
         }
@@ -244,7 +235,7 @@ internal sealed class ClientLobbySession : IDisposable
 
     public async Task ToggleReadyAsync()
     {
-        if (Screen != ClientScreen.Lobby || _readyPending || Lobby is null || _channel is null)
+        if (Screen != ClientScreen.Lobby || _readyPending || Lobby is null || _client is null)
         {
             return;
         }
@@ -277,19 +268,43 @@ internal sealed class ClientLobbySession : IDisposable
         await _io.WaitAsync();
         try
         {
-            if (_channel is null)
+            if (_client is null)
             {
                 throw new IOException("Connection closed before a protocol message arrived.");
             }
 
             using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(RequestTimeoutSeconds));
-            await _channel.SendAsync(message, timeout.Token);
-            return await _channel.ReceiveAsync(timeout.Token);
+            return await _client.RequestAsync(message, timeout.Token);
         }
         finally
         {
             _io.Release();
         }
+    }
+
+    public async Task SendIntentAsync(ProtocolMessage message)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        if (_client is null)
+        {
+            throw new IOException("Connection closed before a protocol message arrived.");
+        }
+
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(RequestTimeoutSeconds));
+        await _client.SendIntentAsync(message, timeout.Token);
+    }
+
+    public SnapshotBuffer Snapshots => _client?.Snapshots ?? _emptySnapshots;
+
+    public bool TryDequeueError(out ProtocolMessage refusal)
+    {
+        if (_client is null)
+        {
+            refusal = new ProtocolMessage();
+            return false;
+        }
+
+        return _client.TryDequeueError(out refusal);
     }
 
     public void NoteArena(ProtocolMessage message)
@@ -455,10 +470,12 @@ internal sealed class ClientLobbySession : IDisposable
         _players = [];
     }
 
+    private readonly SnapshotBuffer _emptySnapshots = new();
+
     private void CloseChannel()
     {
-        _channel?.Dispose();
-        _channel = null;
+        _client?.Dispose();
+        _client = null;
     }
 
     private static bool TryParsePort(string? raw, out int port)

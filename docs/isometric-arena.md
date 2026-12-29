@@ -215,11 +215,11 @@ Keep the current TCP newline JSON framing.
 | Direction | Type | Purpose |
 | --- | --- | --- |
 | Client → server | `move` | Send WASD intent. Requires a prior join. |
-| Server → client | `arena` | Reply with server positions after `move` or `aim`, or after an `arena` query. |
+| Server → client | `arena` | Reply with server positions after `move` or `aim`, or after an `arena` query. During a match the server also pushes this snapshot on each arena tick. |
 | Client → server | `aim` | Send mouse aim. Requires a prior join. |
 | Client → server | `arena` | Ask for current server positions. Requires a prior join. |
 
-The server remains the source of positions, spawns, sides, and who may play. A client must not be trusted to set those.
+The server remains the source of positions, spawns, sides, and who may play. A client must not be trusted to set those. The windowed client sends `move` and `aim` without waiting for the previous snapshot, then draws remote bodies from interpolated tick snapshots. See [Snapshot sync](snapshot-sync.md).
 
 `join`, `join_ack`, `ping`, `pong`, `session`, `session_state`, `ready`, `unready`, `lobby`, `lobby_state`, `phase`, `timer`, `sides`, `score`, and `error` keep their current meaning. Existing harnesses still succeed.
 

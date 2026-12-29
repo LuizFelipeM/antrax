@@ -456,7 +456,7 @@ internal sealed class HarnessMatchHudClient : IDisposable
 
     private async Task<Peer> JoinAsync(string name)
     {
-        var channel = await LineChannel.ConnectAsync(_host, _port, _token);
+        var channel = await TcpGameClient.OpenAsync(_host, _port, _token);
         await channel.SendAsync(new ProtocolMessage { Type = MessageTypes.Join, Name = name }, _token);
         var ack = await channel.ReceiveAsync(_token);
         Require(ack.Type == MessageTypes.JoinAck && ack.PlayerId is not null, $"Join failed: {ack.Error}");
@@ -545,5 +545,5 @@ internal sealed class HarnessMatchHudClient : IDisposable
         }
     }
 
-    private sealed record Peer(LineChannel Channel, int Id);
+    private sealed record Peer(IGameClient Channel, int Id);
 }

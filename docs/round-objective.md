@@ -93,7 +93,7 @@ Crowd-control effects and skills with an effect do not exist yet. `GameSession.A
 
 ## Protocol
 
-The bomb keeps the TCP newline JSON framing and the one-request, one-reply pattern. Each bomb request is answered with a `bomb` snapshot or an `error`.
+The bomb keeps the TCP newline JSON framing. A bomb query is still answered with a `bomb` snapshot or an `error`. During a match the server also pushes `bomb` on each arena tick. The windowed client interpolates the bomb between those snapshots. See [Snapshot sync](snapshot-sync.md).
 
 | Message | Fields | Meaning |
 | --- | --- | --- |
@@ -140,7 +140,7 @@ The server refuses these requests with `error`:
 
 ## Client feedback
 
-The arena client draws flat site discs labeled A and B and a bomb marker. The match HUD shows bomb status with the carrier's or actor's name, the plant or defuse progress bar, and refused-action feedback. It polls `bomb` alongside `arena`. See [Match HUD](match-hud.md).
+The arena client draws flat site discs labeled A and B and a bomb marker. The match HUD shows bomb status with the carrier's or actor's name, the plant or defuse progress bar, and refused-action feedback. The windowed client reads pushed `bomb` snapshots and interpolates the marker. See [Match HUD](match-hud.md) and [Snapshot sync](snapshot-sync.md).
 
 ## Harness
 

@@ -217,7 +217,7 @@ internal sealed class HarnessCombatClient : IDisposable
 
     private async Task AssertUnjoinedAsync()
     {
-        using var stray = await LineChannel.ConnectAsync(_host, _port, _token);
+        using var stray = await TcpGameClient.OpenAsync(_host, _port, _token);
         var peer = new Peer(stray, 0);
         foreach (var type in new[] { MessageTypes.Character, MessageTypes.Attack, MessageTypes.Skill, MessageTypes.Combat })
         {
@@ -375,7 +375,7 @@ internal sealed class HarnessCombatClient : IDisposable
 
     private async Task<Peer> JoinAsync(string name)
     {
-        var channel = await LineChannel.ConnectAsync(_host, _port, _token);
+        var channel = await TcpGameClient.OpenAsync(_host, _port, _token);
         await channel.SendAsync(new ProtocolMessage { Type = MessageTypes.Join, Name = name }, _token);
         var ack = await channel.ReceiveAsync(_token);
         Require(ack.Type == MessageTypes.JoinAck && ack.PlayerId is not null, $"Join failed: {ack.Error}");
@@ -443,5 +443,5 @@ internal sealed class HarnessCombatClient : IDisposable
         }
     }
 
-    private sealed record Peer(LineChannel Channel, int Id);
+    private sealed record Peer(IGameClient Channel, int Id);
 }

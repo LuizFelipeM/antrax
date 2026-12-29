@@ -444,7 +444,7 @@ internal static class HarnessPhaseClient
         GD.Print($"CLIENT_PONG id=harness-drop-b playerId={playerId}");
     }
 
-    private static async Task<LineChannel> ConnectAsync(string host, int port, CancellationToken cancellationToken)
+    private static async Task<IGameClient> ConnectAsync(string host, int port, CancellationToken cancellationToken)
     {
         Exception? lastError = null;
         for (var attempt = 0; attempt < 40; attempt++)
@@ -452,7 +452,7 @@ internal static class HarnessPhaseClient
             cancellationToken.ThrowIfCancellationRequested();
             try
             {
-                return await LineChannel.ConnectAsync(host, port, cancellationToken);
+                return await TcpGameClient.OpenAsync(host, port, cancellationToken);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
@@ -464,7 +464,7 @@ internal static class HarnessPhaseClient
         throw new InvalidOperationException($"Could not connect to {host}:{port}: {lastError?.Message}");
     }
 
-    private static async Task<ProtocolMessage> JoinAsync(LineChannel channel, string name, CancellationToken cancellationToken)
+    private static async Task<ProtocolMessage> JoinAsync(IGameClient channel, string name, CancellationToken cancellationToken)
     {
         await channel.SendAsync(new ProtocolMessage { Type = MessageTypes.Join, Name = name }, cancellationToken);
         var joinAck = await channel.ReceiveAsync(cancellationToken);
@@ -476,7 +476,7 @@ internal static class HarnessPhaseClient
         return joinAck;
     }
 
-    private static async Task PingAsync(LineChannel channel, string pingId, CancellationToken cancellationToken)
+    private static async Task PingAsync(IGameClient channel, string pingId, CancellationToken cancellationToken)
     {
         await channel.SendAsync(new ProtocolMessage { Type = MessageTypes.Ping, Id = pingId }, cancellationToken);
         var pong = await channel.ReceiveAsync(cancellationToken);
@@ -486,7 +486,7 @@ internal static class HarnessPhaseClient
         }
     }
 
-    private static async Task<ProtocolMessage> SetReadyAsync(LineChannel channel, bool ready, CancellationToken cancellationToken)
+    private static async Task<ProtocolMessage> SetReadyAsync(IGameClient channel, bool ready, CancellationToken cancellationToken)
     {
         await channel.SendAsync(
             new ProtocolMessage { Type = ready ? MessageTypes.Ready : MessageTypes.Unready },
@@ -500,7 +500,7 @@ internal static class HarnessPhaseClient
         return reply;
     }
 
-    private static async Task<ProtocolMessage> RequestPhaseAsync(LineChannel channel, CancellationToken cancellationToken)
+    private static async Task<ProtocolMessage> RequestPhaseAsync(IGameClient channel, CancellationToken cancellationToken)
     {
         await channel.SendAsync(new ProtocolMessage { Type = MessageTypes.Phase }, cancellationToken);
         var reply = await channel.ReceiveAsync(cancellationToken);
@@ -512,7 +512,7 @@ internal static class HarnessPhaseClient
         return reply;
     }
 
-    private static async Task<ProtocolMessage> RequestTimerAsync(LineChannel channel, CancellationToken cancellationToken)
+    private static async Task<ProtocolMessage> RequestTimerAsync(IGameClient channel, CancellationToken cancellationToken)
     {
         await channel.SendAsync(new ProtocolMessage { Type = MessageTypes.Timer }, cancellationToken);
         var reply = await channel.ReceiveAsync(cancellationToken);
@@ -524,7 +524,7 @@ internal static class HarnessPhaseClient
         return reply;
     }
 
-    private static async Task<ProtocolMessage> RequestSidesAsync(LineChannel channel, CancellationToken cancellationToken)
+    private static async Task<ProtocolMessage> RequestSidesAsync(IGameClient channel, CancellationToken cancellationToken)
     {
         await channel.SendAsync(new ProtocolMessage { Type = MessageTypes.Sides }, cancellationToken);
         var reply = await channel.ReceiveAsync(cancellationToken);
@@ -536,7 +536,7 @@ internal static class HarnessPhaseClient
         return reply;
     }
 
-    private static async Task<ProtocolMessage> RequestScoreAsync(LineChannel channel, CancellationToken cancellationToken)
+    private static async Task<ProtocolMessage> RequestScoreAsync(IGameClient channel, CancellationToken cancellationToken)
     {
         await channel.SendAsync(new ProtocolMessage { Type = MessageTypes.Score }, cancellationToken);
         var reply = await channel.ReceiveAsync(cancellationToken);
@@ -549,7 +549,7 @@ internal static class HarnessPhaseClient
     }
 
     private static async Task ExpectErrorAsync(
-        LineChannel channel,
+        IGameClient channel,
         ProtocolMessage message,
         string expectedError,
         CancellationToken cancellationToken)
@@ -563,7 +563,7 @@ internal static class HarnessPhaseClient
     }
 
     private static async Task<ProtocolMessage> WaitUntilPhaseAsync(
-        LineChannel channel,
+        IGameClient channel,
         string expected,
         CancellationToken cancellationToken)
     {
@@ -588,7 +588,7 @@ internal static class HarnessPhaseClient
     }
 
     private static async Task<ProtocolMessage> WaitUntilRoundLiveAsync(
-        LineChannel channel,
+        IGameClient channel,
         int expectedRound,
         CancellationToken cancellationToken)
     {
@@ -613,7 +613,7 @@ internal static class HarnessPhaseClient
     }
 
     private static async Task<ProtocolMessage> WaitUntilScoreTotalAsync(
-        LineChannel channel,
+        IGameClient channel,
         int expectedTotal,
         CancellationToken cancellationToken)
     {
@@ -639,7 +639,7 @@ internal static class HarnessPhaseClient
     }
 
     private static async Task<ProtocolMessage> WaitUntilPlayerCountAsync(
-        LineChannel channel,
+        IGameClient channel,
         int expectedCount,
         CancellationToken cancellationToken)
     {
@@ -716,7 +716,7 @@ internal static class HarnessPhaseClient
     }
 
     private static async Task WaitForFileWithPingAsync(
-        LineChannel channel,
+        IGameClient channel,
         string path,
         CancellationToken cancellationToken)
     {

@@ -4,7 +4,7 @@ using System.Text.Json;
 
 namespace Antrax.Protocol;
 
-public sealed class LineChannel : IDisposable
+public sealed class LineChannel : IMessageChannel
 {
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -15,11 +15,13 @@ public sealed class LineChannel : IDisposable
     private readonly TcpClient _client;
     private readonly StreamReader _reader;
     private readonly StreamWriter _writer;
+    private readonly SemaphoreSlim _send = new(1, 1);
     private bool _disposed;
 
     public LineChannel(TcpClient client)
     {
         _client = client;
+        RemoteEndPoint = client.Client.RemoteEndPoint?.ToString() ?? "unknown";
         var stream = client.GetStream();
         _reader = new StreamReader(stream, Encoding.UTF8, detectEncodingFromByteOrderMarks: false, bufferSize: 1024, leaveOpen: true);
         _writer = new StreamWriter(stream, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false), bufferSize: 1024, leaveOpen: true)
@@ -28,6 +30,8 @@ public sealed class LineChannel : IDisposable
             NewLine = "\n",
         };
     }
+
+    public string RemoteEndPoint { get; }
 
     public static async Task<LineChannel> ConnectAsync(string host, int port, CancellationToken cancellationToken)
     {
@@ -45,12 +49,27 @@ public sealed class LineChannel : IDisposable
         }
     }
 
-    public async Task SendAsync(ProtocolMessage message, CancellationToken cancellationToken)
+    public Task SendAsync(ProtocolMessage message, CancellationToken cancellationToken)
+    {
+        return SendAsync(message, GameDelivery.ForOutbound(message.Type), cancellationToken);
+    }
+
+    public async Task SendAsync(ProtocolMessage message, MessageDelivery delivery, CancellationToken cancellationToken)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
+        _ = delivery;
         var json = JsonSerializer.Serialize(message, JsonOptions);
-        await _writer.WriteLineAsync(json.AsMemory(), cancellationToken).ConfigureAwait(false);
-        await _writer.FlushAsync(cancellationToken).ConfigureAwait(false);
+        await _send.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            await _writer.WriteLineAsync(json.AsMemory(), cancellationToken).ConfigureAwait(false);
+            await _writer.FlushAsync(cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            _send.Release();
+        }
     }
 
     public async Task<ProtocolMessage> ReceiveAsync(CancellationToken cancellationToken)
@@ -79,6 +98,7 @@ public sealed class LineChannel : IDisposable
         }
 
         _disposed = true;
+        _send.Dispose();
         _writer.Dispose();
         _reader.Dispose();
         _client.Dispose();

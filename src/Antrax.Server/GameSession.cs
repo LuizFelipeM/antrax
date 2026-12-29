@@ -25,6 +25,7 @@ public sealed class GameSession
     private string? _lastRoundEndCause;
     private readonly ArenaSimulation _arena = new();
     private DateTime? _lastArenaTick;
+    private int _arenaTick;
     private string? _objectiveWinner;
 
     public GameSession(ServerClock? clock = null)
@@ -33,6 +34,17 @@ public sealed class GameSession
     }
 
     public ServerClock Clock { get; }
+
+    public int ArenaTick
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _arenaTick;
+            }
+        }
+    }
 
     public int Count
     {
@@ -188,6 +200,8 @@ public sealed class GameSession
                 TickBombLocked(Math.Max(0, delta), phaseNow);
                 EndRoundIfEliminatedLocked();
             }
+
+            _arenaTick++;
         }
     }
 

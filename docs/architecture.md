@@ -15,10 +15,10 @@ GDScript remains available later for client-only presentation code if that becom
 ## Processes
 
 ```
-Godot 4 C# client  -- TCP newline JSON -->  C# dedicated server
-        ^                                         |
-        |                                         |
-        +----- join_ack / pong / session_state ---+
+Godot 4 C# client  -- IGameClient / TCP newline JSON -->  C# dedicated server
+        ^                                                      |
+        |                                                      |
+        +----- join_ack / tick snapshots / query replies ------+
 ```
 
 Default endpoint: `127.0.0.1:17777`
@@ -29,7 +29,7 @@ Portable Windows and Linux client packages, and the Ubuntu server package, are r
 
 ## Protocol
 
-Messages are one JSON object per line.
+Messages are one JSON object per line. Game code talks through `IGameClient` and `IMessageChannel`. TCP framing stays inside the current adapter. See [Snapshot sync](snapshot-sync.md).
 
 | Direction | Type | Purpose |
 | --- | --- | --- |
@@ -54,7 +54,7 @@ Messages are one JSON object per line.
 | Client → server | `move` | Send WASD intent. Requires a prior join |
 | Client → server | `aim` | Send mouse aim. Requires a prior join |
 | Client → server | `arena` | Ask for current server positions. Requires a prior join |
-| Server → client | `arena` | Reply with server positions, aim, who is on the map, and combat state |
+| Server → client | `arena` | Reply with server positions, aim, who is on the map, and combat state. During a match the server also pushes this snapshot on each arena tick |
 | Client → server | `character` | Pick a character during match start. Requires a prior join |
 | Client → server | `attack` | Fire the basic attack. Requires a prior join |
 | Client → server | `skill` | Send a reserved skill input. Requires a prior join |
@@ -64,7 +64,7 @@ Messages are one JSON object per line.
 | Client → server | `bomb_throw` | Throw the carried bomb. Requires a prior join |
 | Client → server | `bomb_plant` | Hold or release a plant. Requires a prior join |
 | Client → server | `bomb_defuse` | Hold or release a defuse. Requires a prior join |
-| Server → client | `bomb` | Reply with bomb state, plant or defuse progress, secure time, and the last round end |
+| Server → client | `bomb` | Reply with bomb state, plant or defuse progress, secure time, and the last round end. During a match the server also pushes this snapshot on each arena tick |
 | Server → client | `error` | Reject an unknown or out-of-order message |
 
 This is a development protocol, not the final match protocol. Later match code can extend the same shared library.

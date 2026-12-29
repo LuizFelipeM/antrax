@@ -21,7 +21,7 @@ internal static class WikiCommand
                  {
                      "game-concept", "tests", "harness", "commits", "architecture", "two-player-session", "session-up-to-3v3",
                      "lobby", "client-lobby", "packages", "docker", "match-and-round-phases", "isometric-arena", "round-objective",
-                     "combat-input-death", "match-hud", "code-review", "publishing", "cli",
+                     "combat-input-death", "match-hud", "snapshot-sync", "code-review", "publishing", "cli",
                  })
         {
             var source = RepoPaths.Combine("docs", page + ".md");

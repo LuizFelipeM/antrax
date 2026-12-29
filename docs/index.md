@@ -9,7 +9,8 @@ Start here, then follow the page that matches the job.
 | Page | What it covers |
 | --- | --- |
 | [Game concept](game-concept.md) | High-level idea for Antrax and what exists today |
-| [Architecture](architecture.md) | Client, dedicated server, shared protocol, and developer CLI |
+| [Architecture](architecture.md) | Client, dedicated server, shared protocol, transport boundary, and developer CLI |
+| [Snapshot sync](snapshot-sync.md) | Server-push snapshots, input that does not wait, interpolation, and the TCP transport boundary |
 | [Two-player session](two-player-session.md) | Two clients on one dedicated server, unique ids, and a shared session view |
 | [Session up to 3v3](session-up-to-3v3.md) | One session sized for up to six clients, short-handed even rosters, and no in-game bots |
 | [Lobby](lobby.md) | Lobby slots, random server side assignment at match start, ready-up, even-side start, smaller-side late join, disconnect after start, and lobby disconnect removal |
@@ -38,7 +39,7 @@ Before running analysis or the tests, install a .NET 10 SDK. A `dotnet` runtime 
 4. Before opening or updating a pull request, have the `code-review` agent run the [code review](code-review.md) loop, proceed only on `REVIEW_PASS`, and put that last review run in the pull request description
 5. Read logs in `logs/tests/` and `logs/analysis/`
 
-The unit tests cover session, roster, lobby, phases, arena, combat, bomb, match, client lobby, and match HUD rules without starting Godot. The end-to-end tests start the dedicated server and cover a short protocol path, including join, ping, ready-up, the first live round, a refused client-set position, a join code, unused player ids, and the idle timeout. Run `dotnet run --project src/Antrax.Cli -- all-checks` only when someone explicitly asks for the full harness.
+The unit tests cover session, roster, lobby, phases, arena, combat, bomb, match, client lobby, match HUD, and snapshot interpolation rules without starting Godot. The end-to-end tests start the dedicated server and cover a short protocol path, including join, ping, ready-up, the first live round, a refused client-set position, a pushed snapshot without a poll, a join code, unused player ids, and the idle timeout. Run `dotnet run --project src/Antrax.Cli -- all-checks` only when someone explicitly asks for the full harness.
 
 ## Repo map
 

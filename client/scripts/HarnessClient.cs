@@ -103,7 +103,7 @@ public partial class HarnessClient : Node
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
 
         GD.Print($"CLIENT_CONNECT host={host} port={port}");
-        using var channel = await LineChannel.ConnectAsync(host, port, timeout.Token);
+        using var channel = await TcpGameClient.OpenAsync(host, port, timeout.Token);
 
         var joinAck = await JoinAsync(channel, name, timeout.Token);
         GD.Print($"CLIENT_JOIN_ACK playerId={joinAck.PlayerId}");
@@ -131,7 +131,7 @@ public partial class HarnessClient : Node
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(45));
 
         GD.Print($"CLIENT_CONNECT host={host} port={port} role={role} name={name}");
-        using var channel = await LineChannel.ConnectAsync(host, port, timeout.Token);
+        using var channel = await TcpGameClient.OpenAsync(host, port, timeout.Token);
 
         var joinAck = await JoinAsync(channel, name, timeout.Token);
         var playerId = joinAck.PlayerId!.Value;
@@ -205,7 +205,7 @@ public partial class HarnessClient : Node
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(90));
 
         GD.Print($"CLIENT_CONNECT host={host} port={port} role={role} name={name}");
-        using var channel = await LineChannel.ConnectAsync(host, port, timeout.Token);
+        using var channel = await TcpGameClient.OpenAsync(host, port, timeout.Token);
 
         var joinAck = await JoinAsync(channel, name, timeout.Token);
         var playerId = joinAck.PlayerId!.Value;
@@ -259,7 +259,7 @@ public partial class HarnessClient : Node
         }
     }
 
-    private static async Task<ProtocolMessage> JoinAsync(LineChannel channel, string name, CancellationToken cancellationToken)
+    private static async Task<ProtocolMessage> JoinAsync(IGameClient channel, string name, CancellationToken cancellationToken)
     {
         await channel.SendAsync(
             new ProtocolMessage
@@ -278,7 +278,7 @@ public partial class HarnessClient : Node
         return joinAck;
     }
 
-    private static async Task PingAsync(LineChannel channel, string pingId, CancellationToken cancellationToken)
+    private static async Task PingAsync(IGameClient channel, string pingId, CancellationToken cancellationToken)
     {
         await channel.SendAsync(
             new ProtocolMessage
@@ -295,7 +295,7 @@ public partial class HarnessClient : Node
         }
     }
 
-    private static async Task<List<SessionPlayer>> RequestSessionAsync(LineChannel channel, CancellationToken cancellationToken)
+    private static async Task<List<SessionPlayer>> RequestSessionAsync(IGameClient channel, CancellationToken cancellationToken)
     {
         await channel.SendAsync(
             new ProtocolMessage
@@ -314,7 +314,7 @@ public partial class HarnessClient : Node
     }
 
     private static async Task WaitUntilPlayerGoneAsync(
-        LineChannel channel,
+        IGameClient channel,
         int selfId,
         int goneId,
         CancellationToken cancellationToken)
@@ -323,7 +323,7 @@ public partial class HarnessClient : Node
     }
 
     private static async Task WaitUntilRosterHasPlayersAsync(
-        LineChannel channel,
+        IGameClient channel,
         int selfId,
         int goneId,
         int expectedCount,

@@ -142,7 +142,7 @@ After a failure the client closes the connection, clears the previous match from
 | --- | --- |
 | `lobby_state` reports `started` | Hides the lobby view, clears queued input, and starts the arena loop |
 | A late join | The first `lobby_state` reports `started`, so the client goes straight to the arena |
-| The arena state reports `lobby` | Stops the arena loop, clears queued input and leftover bodies, sends `lobby`, and shows the lobby view |
+| The arena state reports `lobby` | Stops the arena loop, clears queued input and leftover bodies, sends `lobby`, and shows the lobby view. In-match motion is recorded in [Snapshot sync](snapshot-sync.md) |
 | Return to lobby | Players stay connected with the same name and `playerId`. Everyone shows "Not ready" |
 
 The lobby leaves room above its panel for a one-line result from the last match. The [Match HUD](match-hud.md) owns that line.
