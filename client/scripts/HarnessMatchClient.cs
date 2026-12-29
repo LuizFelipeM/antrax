@@ -713,7 +713,7 @@ internal sealed class HarnessMatchClient : IDisposable
 
     private async Task<Peer> JoinAsync(string name)
     {
-        var channel = await LineChannel.ConnectAsync(_host, _port, _token);
+        var channel = await TcpGameClient.OpenAsync(_host, _port, _token);
         try
         {
             await channel.SendAsync(new ProtocolMessage { Type = MessageTypes.Join, Name = name }, _token);
@@ -815,11 +815,11 @@ internal sealed class HarnessMatchClient : IDisposable
 
     private sealed record MatchView(string? Phase, int? Round, bool? Swapped, int? ConquerScore, int? ProtectScore, string Roster);
 
-    private sealed class Peer(LineChannel channel, int id, string name) : IDisposable
+    private sealed class Peer(IGameClient channel, int id, string name) : IDisposable
     {
         private long _lastSent = DateTime.UtcNow.Ticks;
 
-        public LineChannel Channel { get; } = channel;
+        public IGameClient Channel { get; } = channel;
 
         public int Id { get; } = id;
 

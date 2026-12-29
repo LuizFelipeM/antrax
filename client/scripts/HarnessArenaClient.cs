@@ -462,7 +462,7 @@ internal static class HarnessArenaClient
     }
 
     private static async Task<SessionPlayer> AssertScreenMoveAsync(
-        LineChannel channel,
+        IGameClient channel,
         int playerId,
         (Vector2 PerX, Vector2 PerY) view,
         string key,
@@ -487,7 +487,7 @@ internal static class HarnessArenaClient
         return after;
     }
 
-    private static async Task AssertCoverBlocksAsync(LineChannel channel, int playerId, CancellationToken cancellationToken)
+    private static async Task AssertCoverBlocksAsync(IGameClient channel, int playerId, CancellationToken cancellationToken)
     {
         var self = await ReadSelfAsync(channel, playerId, cancellationToken);
         var cover = ArenaMap.CoverCenters
@@ -517,7 +517,7 @@ internal static class HarnessArenaClient
         GD.Print($"CLIENT_COVER_BLOCK playerId={playerId} coverX={cover.X} coverY={cover.Y} x={stopped.X} y={stopped.Y}");
     }
 
-    private static async Task HoldMoveUntilBlockedAsync(LineChannel channel, int playerId, CancellationToken cancellationToken)
+    private static async Task HoldMoveUntilBlockedAsync(IGameClient channel, int playerId, CancellationToken cancellationToken)
     {
         var startSelf = await ReadSelfAsync(channel, playerId, cancellationToken);
         var towardWall = (startSelf.X ?? 0) < 0 ? -1 : 1;
@@ -536,7 +536,7 @@ internal static class HarnessArenaClient
     }
 
     private static async Task<SessionPlayer> PushUntilStoppedAsync(
-        LineChannel channel,
+        IGameClient channel,
         int playerId,
         (bool W, bool A, bool S, bool D) keys,
         CancellationToken cancellationToken)
@@ -565,7 +565,7 @@ internal static class HarnessArenaClient
     }
 
     private static async Task<SessionPlayer> WalkAxisAsync(
-        LineChannel channel,
+        IGameClient channel,
         int playerId,
         bool alongX,
         double target,
@@ -617,12 +617,12 @@ internal static class HarnessArenaClient
         });
     }
 
-    private static Task StopAsync(LineChannel channel, CancellationToken cancellationToken)
+    private static Task StopAsync(IGameClient channel, CancellationToken cancellationToken)
     {
         return SendMoveAsync(channel, w: false, a: false, s: false, d: false, cancellationToken);
     }
 
-    private static async Task<SessionPlayer> ReadSelfAsync(LineChannel channel, int playerId, CancellationToken cancellationToken)
+    private static async Task<SessionPlayer> ReadSelfAsync(IGameClient channel, int playerId, CancellationToken cancellationToken)
     {
         var self = Self(await RequestArenaAsync(channel, cancellationToken), playerId);
         if (self.X is null || self.Y is null)
@@ -669,7 +669,7 @@ internal static class HarnessArenaClient
     }
 
     private static async Task<SessionPlayer> WaitUntilNamedPlayerOnMapAsync(
-        LineChannel channel,
+        IGameClient channel,
         string name,
         CancellationToken cancellationToken)
     {
@@ -694,7 +694,7 @@ internal static class HarnessArenaClient
         }
     }
 
-    private static async Task<ProtocolMessage> WaitUntilOnMapAsync(LineChannel channel, int playerId, CancellationToken cancellationToken)
+    private static async Task<ProtocolMessage> WaitUntilOnMapAsync(IGameClient channel, int playerId, CancellationToken cancellationToken)
     {
         var lastPing = DateTime.UtcNow;
         while (true)
@@ -717,7 +717,7 @@ internal static class HarnessArenaClient
         }
     }
 
-    private static async Task SendMoveAsync(LineChannel channel, bool w, bool a, bool s, bool d, CancellationToken cancellationToken)
+    private static async Task SendMoveAsync(IGameClient channel, bool w, bool a, bool s, bool d, CancellationToken cancellationToken)
     {
         await channel.SendAsync(new ProtocolMessage { Type = MessageTypes.Move, W = w, A = a, S = s, D = d }, cancellationToken);
         var reply = await channel.ReceiveAsync(cancellationToken);
@@ -727,7 +727,7 @@ internal static class HarnessArenaClient
         }
     }
 
-    private static async Task<LineChannel> ConnectAsync(string host, int port, CancellationToken cancellationToken)
+    private static async Task<IGameClient> ConnectAsync(string host, int port, CancellationToken cancellationToken)
     {
         Exception? lastError = null;
         for (var attempt = 0; attempt < 40; attempt++)
@@ -735,7 +735,7 @@ internal static class HarnessArenaClient
             cancellationToken.ThrowIfCancellationRequested();
             try
             {
-                return await LineChannel.ConnectAsync(host, port, cancellationToken);
+                return await TcpGameClient.OpenAsync(host, port, cancellationToken);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
@@ -747,7 +747,7 @@ internal static class HarnessArenaClient
         throw new InvalidOperationException($"Could not connect to {host}:{port}: {lastError?.Message}");
     }
 
-    private static async Task<ProtocolMessage> JoinAsync(LineChannel channel, string name, CancellationToken cancellationToken)
+    private static async Task<ProtocolMessage> JoinAsync(IGameClient channel, string name, CancellationToken cancellationToken)
     {
         await channel.SendAsync(new ProtocolMessage { Type = MessageTypes.Join, Name = name }, cancellationToken);
         var joinAck = await channel.ReceiveAsync(cancellationToken);
@@ -759,7 +759,7 @@ internal static class HarnessArenaClient
         return joinAck;
     }
 
-    private static async Task PingAsync(LineChannel channel, string pingId, CancellationToken cancellationToken)
+    private static async Task PingAsync(IGameClient channel, string pingId, CancellationToken cancellationToken)
     {
         await channel.SendAsync(new ProtocolMessage { Type = MessageTypes.Ping, Id = pingId }, cancellationToken);
         var pong = await channel.ReceiveAsync(cancellationToken);
@@ -769,7 +769,7 @@ internal static class HarnessArenaClient
         }
     }
 
-    private static async Task SetReadyAsync(LineChannel channel, CancellationToken cancellationToken)
+    private static async Task SetReadyAsync(IGameClient channel, CancellationToken cancellationToken)
     {
         await channel.SendAsync(new ProtocolMessage { Type = MessageTypes.Ready }, cancellationToken);
         var reply = await channel.ReceiveAsync(cancellationToken);
@@ -779,7 +779,7 @@ internal static class HarnessArenaClient
         }
     }
 
-    private static async Task<ProtocolMessage> RequestPhaseAsync(LineChannel channel, CancellationToken cancellationToken)
+    private static async Task<ProtocolMessage> RequestPhaseAsync(IGameClient channel, CancellationToken cancellationToken)
     {
         await channel.SendAsync(new ProtocolMessage { Type = MessageTypes.Phase }, cancellationToken);
         var reply = await channel.ReceiveAsync(cancellationToken);
@@ -791,7 +791,7 @@ internal static class HarnessArenaClient
         return reply;
     }
 
-    private static async Task<ProtocolMessage> RequestSidesAsync(LineChannel channel, CancellationToken cancellationToken)
+    private static async Task<ProtocolMessage> RequestSidesAsync(IGameClient channel, CancellationToken cancellationToken)
     {
         await channel.SendAsync(new ProtocolMessage { Type = MessageTypes.Sides }, cancellationToken);
         var reply = await channel.ReceiveAsync(cancellationToken);
@@ -803,7 +803,7 @@ internal static class HarnessArenaClient
         return reply;
     }
 
-    private static async Task<ProtocolMessage> RequestArenaAsync(LineChannel channel, CancellationToken cancellationToken)
+    private static async Task<ProtocolMessage> RequestArenaAsync(IGameClient channel, CancellationToken cancellationToken)
     {
         await channel.SendAsync(new ProtocolMessage { Type = MessageTypes.Arena }, cancellationToken);
         var reply = await channel.ReceiveAsync(cancellationToken);
@@ -816,7 +816,7 @@ internal static class HarnessArenaClient
     }
 
     private static async Task ExpectErrorAsync(
-        LineChannel channel,
+        IGameClient channel,
         ProtocolMessage message,
         string expectedError,
         CancellationToken cancellationToken)
@@ -829,7 +829,7 @@ internal static class HarnessArenaClient
         }
     }
 
-    private static async Task<ProtocolMessage> WaitUntilPhaseAsync(LineChannel channel, string expected, CancellationToken cancellationToken)
+    private static async Task<ProtocolMessage> WaitUntilPhaseAsync(IGameClient channel, string expected, CancellationToken cancellationToken)
     {
         var lastPing = DateTime.UtcNow;
         while (true)
@@ -851,7 +851,7 @@ internal static class HarnessArenaClient
         }
     }
 
-    private static async Task WaitUntilRoundLiveAsync(LineChannel channel, int expectedRound, CancellationToken cancellationToken)
+    private static async Task WaitUntilRoundLiveAsync(IGameClient channel, int expectedRound, CancellationToken cancellationToken)
     {
         var lastPing = DateTime.UtcNow;
         while (true)
@@ -873,7 +873,7 @@ internal static class HarnessArenaClient
         }
     }
 
-    private static async Task<ProtocolMessage> WaitUntilPlayerCountAsync(LineChannel channel, int expectedCount, CancellationToken cancellationToken)
+    private static async Task<ProtocolMessage> WaitUntilPlayerCountAsync(IGameClient channel, int expectedCount, CancellationToken cancellationToken)
     {
         while (true)
         {
@@ -911,7 +911,7 @@ internal static class HarnessArenaClient
         }
     }
 
-    private static async Task WaitForFileWithPingAsync(LineChannel channel, string path, CancellationToken cancellationToken)
+    private static async Task WaitForFileWithPingAsync(IGameClient channel, string path, CancellationToken cancellationToken)
     {
         var lastPing = DateTime.UtcNow;
         var pingId = 0;

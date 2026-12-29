@@ -46,6 +46,7 @@ The unit tests cover server and client rules without starting Godot and without 
 | Match | A timer match can reach first to 3 and return to a cleared lobby |
 | Client lobby | Join-screen validation and lobby status lines |
 | Match HUD | Score mapping, the swap-safe score read, round results, team colors, refused-action feedback, and spectating a living teammate |
+| Snapshot sync | Delivery tags, ignored late ticks, and interpolation of remote bodies, projectiles, and the bomb |
 
 Protocol helpers for the map, characters, bomb sites, cover, and round-end order are also covered.
 
@@ -53,7 +54,7 @@ Protocol helpers for the map, characters, bomb sites, cover, and round-end order
 
 The end-to-end tests start the dedicated server and speak the newline JSON protocol. They do not start Godot.
 
-They cover a short path: join, ping/pong, session view, a refused client-set position, ready-up, match start, the first live round, a move, bomb state, and score. They also cover a duplicate name, a seventh join, a join code, unused player ids after a disconnect, and the idle timeout.
+They cover a short path: join, ping/pong, session view, a refused client-set position, ready-up, match start, the first live round, a move, intent sent without waiting for the previous snapshot, bomb state, and score. They also cover a pushed arena and bomb snapshot without a poll, a duplicate name, a seventh join, a join code, unused player ids after a disconnect, and the idle timeout.
 
 The end-to-end server uses the Debug clock speedup so match start stays short. Production still runs in real time.
 

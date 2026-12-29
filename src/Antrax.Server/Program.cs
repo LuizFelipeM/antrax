@@ -1,5 +1,4 @@
 using System.Net;
-using System.Net.Sockets;
 using Antrax.Protocol;
 using Antrax.Server;
 
@@ -21,23 +20,23 @@ if (clock.IsScaled)
     Console.WriteLine($"HARNESS_CLOCK phaseScale={clock.PhaseScale} idleScale={clock.IdleScale}");
 }
 
-var listener = new TcpListener(bindAddress, port);
-listener.Start();
+var listener = TcpMessageTransport.Listen(bindAddress, port);
 Console.WriteLine($"SERVER_READY host={bindAddress} port={port}");
 Console.Out.Flush();
 
 var nextPlayerId = 0;
 var session = new GameSession(clock);
+var joinedClients = new JoinedClients();
 _ = Task.Run(() => RunPhaseClockAsync(session, cts.Token), cts.Token);
-_ = Task.Run(() => RunArenaClockAsync(session, cts.Token), cts.Token);
+_ = Task.Run(() => RunArenaClockAsync(session, joinedClients, cts.Token), cts.Token);
 try
 {
     while (!cts.IsCancellationRequested)
     {
-        TcpClient client;
+        IMessageChannel channel;
         try
         {
-            client = await listener.AcceptTcpClientAsync(cts.Token).ConfigureAwait(false);
+            channel = await listener.AcceptAsync(cts.Token).ConfigureAwait(false);
         }
         catch (OperationCanceledException)
         {
@@ -45,12 +44,12 @@ try
         }
 
         var playerId = Interlocked.Increment(ref nextPlayerId);
-        _ = Task.Run(() => HandleClientAsync(client, playerId, session, joinCode, cts.Token), cts.Token);
+        _ = Task.Run(() => HandleClientAsync(channel, playerId, session, joinedClients, joinCode, cts.Token), cts.Token);
     }
 }
 finally
 {
-    listener.Stop();
+    listener.StopListening();
     Console.WriteLine("SERVER_STOPPED");
 }
 
@@ -139,13 +138,14 @@ static async Task RunPhaseClockAsync(GameSession session, CancellationToken canc
     }
 }
 
-static async Task RunArenaClockAsync(GameSession session, CancellationToken cancellationToken)
+static async Task RunArenaClockAsync(GameSession session, JoinedClients joinedClients, CancellationToken cancellationToken)
 {
     try
     {
         while (!cancellationToken.IsCancellationRequested)
         {
             session.TickArena(DateTime.UtcNow);
+            await joinedClients.PushMatchSnapshotsAsync(session, cancellationToken).ConfigureAwait(false);
             await Task.Delay(20, cancellationToken).ConfigureAwait(false);
         }
     }
@@ -155,14 +155,19 @@ static async Task RunArenaClockAsync(GameSession session, CancellationToken canc
     }
 }
 
-static async Task HandleClientAsync(TcpClient client, int playerId, GameSession session, string? joinCode, CancellationToken cancellationToken)
+static async Task HandleClientAsync(
+    IMessageChannel channel,
+    int playerId,
+    GameSession session,
+    JoinedClients joinedClients,
+    string? joinCode,
+    CancellationToken cancellationToken)
 {
-    client.NoDelay = true;
-    var remote = client.Client.RemoteEndPoint?.ToString() ?? "unknown";
+    var remote = channel.RemoteEndPoint;
     Console.WriteLine($"CLIENT_CONNECTED playerId={playerId} remote={remote}");
     Console.Out.Flush();
 
-    using var channel = new LineChannel(client);
+    using var owned = channel;
     var joined = false;
     var lastActivity = DateTime.UtcNow;
 
@@ -238,6 +243,7 @@ static async Task HandleClientAsync(TcpClient client, int playerId, GameSession 
                     }
 
                     joined = true;
+                    joinedClients.Add(playerId, channel);
                     await channel.SendAsync(
                         new ProtocolMessage
                         {
@@ -483,7 +489,7 @@ static async Task HandleClientAsync(TcpClient client, int playerId, GameSession 
                         break;
                     }
 
-                    await SendArenaStateAsync(channel, session, cancellationToken).ConfigureAwait(false);
+                    await channel.SendAsync(SnapshotMessages.Arena(session, push: false), cancellationToken).ConfigureAwait(false);
                     Console.WriteLine($"MOVE playerId={playerId} w={message.W == true} a={message.A == true} s={message.S == true} d={message.D == true}");
                     Console.Out.Flush();
                     break;
@@ -513,7 +519,7 @@ static async Task HandleClientAsync(TcpClient client, int playerId, GameSession 
                         break;
                     }
 
-                    await SendArenaStateAsync(channel, session, cancellationToken).ConfigureAwait(false);
+                    await channel.SendAsync(SnapshotMessages.Arena(session, push: false), cancellationToken).ConfigureAwait(false);
                     Console.WriteLine($"AIM playerId={playerId} aimX={message.AimX} aimY={message.AimY}");
                     Console.Out.Flush();
                     break;
@@ -531,7 +537,7 @@ static async Task HandleClientAsync(TcpClient client, int playerId, GameSession 
                         break;
                     }
 
-                    await SendArenaStateAsync(channel, session, cancellationToken).ConfigureAwait(false);
+                    await channel.SendAsync(SnapshotMessages.Arena(session, push: false), cancellationToken).ConfigureAwait(false);
                     var arena = session.ArenaSnapshot();
                     Console.WriteLine($"ARENA_STATE playerId={playerId} phase={arena.Phase} count={arena.Players.Count}");
                     Console.Out.Flush();
@@ -566,19 +572,7 @@ static async Task HandleClientAsync(TcpClient client, int playerId, GameSession 
                         break;
                     }
 
-                    var combat = session.ArenaSnapshot();
-                    await channel.SendAsync(
-                        new ProtocolMessage
-                        {
-                            Type = MessageTypes.Combat,
-                            Phase = combat.Phase,
-                            CanFight = combat.CanFight,
-                            Players = combat.Players,
-                            Projectiles = combat.Projectiles,
-                            RoundEndCause = combat.LastRoundEndCause,
-                            Side = combat.LastRoundWinner,
-                        },
-                        cancellationToken).ConfigureAwait(false);
+                    await channel.SendAsync(SnapshotMessages.Combat(session, push: false), cancellationToken).ConfigureAwait(false);
                     if (message.Type != MessageTypes.Combat)
                     {
                         Console.WriteLine($"COMBAT_INTENT playerId={playerId} type={message.Type} character={message.Character ?? "-"} slot={message.Slot ?? "-"}");
@@ -616,7 +610,7 @@ static async Task HandleClientAsync(TcpClient client, int playerId, GameSession 
                         break;
                     }
 
-                    var bomb = session.BombSnapshot();
+                    var bomb = SnapshotMessages.Bomb(session, push: false);
                     await channel.SendAsync(bomb, cancellationToken).ConfigureAwait(false);
                     if (message.Type != MessageTypes.Bomb)
                     {
@@ -649,6 +643,7 @@ static async Task HandleClientAsync(TcpClient client, int playerId, GameSession 
     {
         if (joined)
         {
+            joinedClients.Remove(playerId);
             var startedOnLeave = session.Remove(playerId);
             Console.WriteLine($"SESSION_LEAVE playerId={playerId} count={session.Count}");
             if (startedOnLeave)
@@ -662,7 +657,7 @@ static async Task HandleClientAsync(TcpClient client, int playerId, GameSession 
 }
 
 static async Task<bool> TryBeginJoinedQueryAsync(
-    LineChannel channel,
+    IMessageChannel channel,
     bool joined,
     ProtocolMessage message,
     string action,
@@ -858,22 +853,7 @@ static bool TryRejectArenaMutation(ProtocolMessage message, bool allowMove, bool
     return false;
 }
 
-static Task SendArenaStateAsync(LineChannel channel, GameSession session, CancellationToken cancellationToken)
-{
-    var arena = session.ArenaSnapshot();
-    return channel.SendAsync(
-        new ProtocolMessage
-        {
-            Type = MessageTypes.Arena,
-            Phase = arena.Phase,
-            CanFight = arena.CanFight,
-            Players = arena.Players,
-            Projectiles = arena.Projectiles,
-        },
-        cancellationToken);
-}
-
-static Task SendLobbyStateAsync(LineChannel channel, LobbySnapshot lobby, CancellationToken cancellationToken)
+static Task SendLobbyStateAsync(IMessageChannel channel, LobbySnapshot lobby, CancellationToken cancellationToken)
 {
     return channel.SendAsync(
         new ProtocolMessage
@@ -892,12 +872,12 @@ static void LogMatchStart(LobbySnapshot lobby)
     Console.WriteLine($"MATCH_START count={lobby.Players.Count} conquer={conquer} protect={protect}");
 }
 
-static Task SendJoinRequiredAsync(LineChannel channel, string action, CancellationToken cancellationToken)
+static Task SendJoinRequiredAsync(IMessageChannel channel, string action, CancellationToken cancellationToken)
 {
     return SendErrorAsync(channel, $"join required before {action}", cancellationToken);
 }
 
-static Task SendErrorAsync(LineChannel channel, string error, CancellationToken cancellationToken)
+static Task SendErrorAsync(IMessageChannel channel, string error, CancellationToken cancellationToken)
 {
     return channel.SendAsync(
         new ProtocolMessage

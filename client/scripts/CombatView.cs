@@ -193,6 +193,52 @@ public partial class CombatView : Node3D
         ApplyProjectiles(state, playerId, state.Projectiles ?? []);
     }
 
+    public void ApplyMotion(InterpolatedMotion motion, ProtocolMessage state, int playerId)
+    {
+        foreach (var player in state.Players ?? [])
+        {
+            if (!motion.Players.TryGetValue(player.PlayerId, out var point))
+            {
+                continue;
+            }
+
+            if (_markers.TryGetValue(player.PlayerId, out var marker))
+            {
+                marker.Root.Position = ArenaCamera.WorldFromMap(point.X, point.Y, ArenaCamera.BodyHeight + 0.4);
+            }
+
+            if (_names.TryGetValue(player.PlayerId, out var label))
+            {
+                label.Position = ArenaCamera.WorldFromMap(point.X, point.Y, ArenaCamera.BodyHeight + 1.05);
+            }
+
+            if (_characters.TryGetValue(player.PlayerId, out var characterLabel))
+            {
+                characterLabel.Position = ArenaCamera.WorldFromMap(point.X, point.Y, ArenaCamera.BodyHeight + 0.72);
+            }
+
+            if (_arrows.TryGetValue(player.PlayerId, out var arrow))
+            {
+                arrow.Position = ArenaCamera.WorldFromMap(point.X, point.Y, 0.05);
+            }
+        }
+
+        foreach (var projectile in state.Projectiles ?? [])
+        {
+            if (!_projectiles.TryGetValue(projectile.ProjectileId, out var mesh))
+            {
+                continue;
+            }
+
+            var point = motion.Projectiles.TryGetValue(projectile.ProjectileId, out var interpolated)
+                ? interpolated
+                : new MapPoint(projectile.X, projectile.Y);
+            mesh.Position = ArenaCamera.WorldFromMap(point.X, point.Y, 0.7);
+        }
+
+        _ = playerId;
+    }
+
     internal void BindHud(MatchHudModel hud)
     {
         _hud = hud;

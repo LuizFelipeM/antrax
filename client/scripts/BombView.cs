@@ -110,6 +110,22 @@ public partial class BombView : Node3D
         _label.Text = StatusFor(bomb, playerId);
     }
 
+    public void ApplyMotion(ProtocolMessage bomb, double? x, double? y)
+    {
+        if (_bomb is null || !_bomb.Visible || x is null || y is null)
+        {
+            return;
+        }
+
+        var height = bomb.BombState switch
+        {
+            BombStates.Carried => ArenaCamera.BodyHeight + 1.3,
+            BombStates.Thrown => 1.0,
+            _ => 0.25,
+        };
+        _bomb.Position = ArenaCamera.WorldFromMap(x.Value, y.Value, height);
+    }
+
     public static string StatusFor(ProtocolMessage bomb, int playerId)
     {
         var line = bomb.BombState switch

@@ -28,6 +28,8 @@ public partial class ArenaPlay : Node3D
     private DateTime _nextHudRead = DateTime.MinValue;
     private string? _hudPhase;
     private ProtocolMessage? _state;
+    private static readonly TimeSpan InterpolationDelay = TimeSpan.FromMilliseconds(20);
+    private bool _hudRefreshRunning;
     private bool _attackQueued;
     private string? _pickQueued;
     private readonly Queue<string> _skillsQueued = new();
@@ -71,6 +73,7 @@ public partial class ArenaPlay : Node3D
             return;
         }
 
+        DrawMotion();
         var mouse = GetViewport().GetMousePosition();
         var viewport = GetViewport().GetVisibleRect().Size;
         var focus = _hud.Watching || _hud.SpectateLabel is not null ? _hud.CameraFocus : _character;
@@ -198,7 +201,7 @@ public partial class ArenaPlay : Node3D
 
     private async Task RunArenaTickAsync()
     {
-        if (_session?.Channel is null)
+        if (_session?.IsConnected != true)
         {
             _session?.FailLost();
             return;
@@ -208,18 +211,20 @@ public partial class ArenaPlay : Node3D
         var a = Input.IsPhysicalKeyPressed(Key.A);
         var s = Input.IsPhysicalKeyPressed(Key.S);
         var d = Input.IsPhysicalKeyPressed(Key.D);
-        var moveReply = await _session.RequestAsync(
+        await _session.SendIntentAsync(
             new ProtocolMessage { Type = MessageTypes.Move, W = w, A = a, S = s, D = d });
-        ApplyArena(moveReply);
 
         var mouseWorld = ProjectMouseToGround(GetViewport().GetMousePosition());
-        var aimReply = await _session.RequestAsync(
+        await _session.SendIntentAsync(
             new ProtocolMessage { Type = MessageTypes.Aim, AimX = mouseWorld.X, AimY = mouseWorld.Z });
-        ApplyArena(aimReply);
 
-        var arena = await _session.RequestAsync(new ProtocolMessage { Type = MessageTypes.Arena });
-        ApplyArena(arena);
-        _session.NoteArena(arena);
+        DrainIntentErrors();
+        if (_session.Snapshots.LatestArena is { } arena)
+        {
+            ApplyArena(arena);
+            _session.NoteArena(arena);
+        }
+
         if (_session.Screen != ClientScreen.Arena)
         {
             ClearArenaBodies();
@@ -228,9 +233,18 @@ public partial class ArenaPlay : Node3D
             return;
         }
 
+        if (_session.Snapshots.LatestBomb is { } bomb)
+        {
+            ApplyBomb(bomb);
+        }
+
         await SendCombatInputAsync(mouseWorld);
         await SendBombInputAsync();
-        await RefreshHudAsync(arena.Phase);
+        if (!_hudRefreshRunning)
+        {
+            _hudRefreshRunning = true;
+            _ = RefreshHudSafeAsync(_state?.Phase);
+        }
     }
 
     private async Task SendCombatInputAsync(Vector3 aim)
@@ -246,7 +260,7 @@ public partial class ArenaPlay : Node3D
             _pickQueued = null;
             if (_state?.Phase == MatchPhases.MatchStart && self is { Character: null })
             {
-                await SendCombatAsync(new ProtocolMessage { Type = MessageTypes.Character, Character = pick });
+                await _session.SendIntentAsync(new ProtocolMessage { Type = MessageTypes.Character, Character = pick });
             }
         }
 
@@ -254,13 +268,13 @@ public partial class ArenaPlay : Node3D
         _attackQueued = false;
         if (wantsAttack && _state?.Phase == MatchPhases.RoundLive && self is { Alive: true, Cooldown: <= 0 })
         {
-            await SendCombatAsync(
+            await _session.SendIntentAsync(
                 new ProtocolMessage { Type = MessageTypes.Attack, AimX = aim.X, AimY = aim.Z });
         }
 
         while (_skillsQueued.TryDequeue(out var slot))
         {
-            await SendCombatAsync(new ProtocolMessage { Type = MessageTypes.Skill, Slot = slot });
+            await _session.SendIntentAsync(new ProtocolMessage { Type = MessageTypes.Skill, Slot = slot });
         }
     }
 
@@ -282,17 +296,14 @@ public partial class ArenaPlay : Node3D
         _throwQueued = false;
         foreach (var message in messages)
         {
-            var reply = await _session.RequestAsync(message);
-            if (reply.Type == MessageTypes.Error)
-            {
-                _hud.NoteServerError(message.Type, reply.Error, bombRelease: message.Held == false);
-                continue;
-            }
-
-            ApplyBomb(reply);
+            await _session.SendIntentAsync(message);
         }
 
-        ApplyBomb(await _session.RequestAsync(new ProtocolMessage { Type = MessageTypes.Bomb }));
+        DrainIntentErrors();
+        if (_session.Snapshots.LatestBomb is { } bomb)
+        {
+            ApplyBomb(bomb);
+        }
     }
 
     private void ApplyBomb(ProtocolMessage message)
@@ -311,21 +322,52 @@ public partial class ArenaPlay : Node3D
         }
     }
 
-    private async Task SendCombatAsync(ProtocolMessage message)
+    private void DrainIntentErrors()
     {
         if (_session is null)
         {
             return;
         }
 
-        var reply = await _session.RequestAsync(message);
-        if (reply.Type == MessageTypes.Error)
+        while (_session.TryDequeueError(out var refusal))
         {
-            _hud.NoteServerError(message.Type, reply.Error, bombRelease: false);
+            _hud.NoteServerError(MessageTypes.BombPlant, refusal.Error, bombRelease: false);
+        }
+    }
+
+    private void DrawMotion()
+    {
+        if (_session is null || _state is null)
+        {
             return;
         }
 
-        ApplyArena(reply);
+        var motion = _session.Snapshots.Sample(DateTime.UtcNow, InterpolationDelay, _playerId);
+        foreach (var player in _state.Players ?? [])
+        {
+            if (!_bodies.TryGetValue(player.PlayerId, out var mesh) || !motion.Players.TryGetValue(player.PlayerId, out var point))
+            {
+                continue;
+            }
+
+            var dead = CombatView.IsDead(_state, player);
+            mesh.Position = ArenaCamera.WorldFromMap(point.X, point.Y, ArenaCamera.BodyHeight / 2 * mesh.Scale.Y);
+            if (player.PlayerId == _playerId)
+            {
+                _character = ArenaCamera.WorldFromMap(point.X, point.Y);
+                if (_rings.TryGetValue(player.PlayerId, out var ring))
+                {
+                    ring.Position = ArenaCamera.WorldFromMap(point.X, point.Y, 0.03);
+                    ring.Visible = !dead;
+                }
+            }
+        }
+
+        _combat?.ApplyMotion(motion, _state, _playerId);
+        if (_bomb is not null)
+        {
+            _bombView?.ApplyMotion(_bomb, motion.BombX, motion.BombY);
+        }
     }
 
     private void ApplyArena(ProtocolMessage message)
@@ -863,6 +905,22 @@ public partial class ArenaPlay : Node3D
         }
 
         return ArenaCamera.GroundPoint(_camera, mouse, _character);
+    }
+
+    private async Task RefreshHudSafeAsync(string? arenaPhase)
+    {
+        try
+        {
+            await RefreshHudAsync(arenaPhase);
+        }
+        catch (Exception)
+        {
+            _session?.FailLost();
+        }
+        finally
+        {
+            _hudRefreshRunning = false;
+        }
     }
 
     private async Task RefreshHudAsync(string? arenaPhase)

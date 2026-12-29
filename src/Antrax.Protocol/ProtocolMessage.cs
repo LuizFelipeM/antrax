@@ -135,4 +135,17 @@ public sealed class ProtocolMessage
 
     [JsonPropertyName("secureMs")]
     public int? SecureMs { get; set; }
+
+    /// <summary>
+    /// True when the server pushed this snapshot on its tick.
+    /// Request/reply readers skip these messages.
+    /// </summary>
+    [JsonPropertyName("push")]
+    public bool? Push { get; set; }
+
+    /// <summary>
+    /// Server arena tick that produced this snapshot. Late ticks are ignored.
+    /// </summary>
+    [JsonPropertyName("tick")]
+    public int? Tick { get; set; }
 }

@@ -600,7 +600,7 @@ internal static class HarnessLobbyClient
         GD.Print($"CLIENT_SINGLE_STAY count={afterReady.Players!.Count} phase={afterReady.Phase}");
     }
 
-    private static async Task<LineChannel> ConnectAsync(string host, int port, CancellationToken cancellationToken)
+    private static async Task<IGameClient> ConnectAsync(string host, int port, CancellationToken cancellationToken)
     {
         Exception? lastError = null;
         for (var attempt = 0; attempt < 40; attempt++)
@@ -608,7 +608,7 @@ internal static class HarnessLobbyClient
             cancellationToken.ThrowIfCancellationRequested();
             try
             {
-                return await LineChannel.ConnectAsync(host, port, cancellationToken);
+                return await TcpGameClient.OpenAsync(host, port, cancellationToken);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
@@ -620,7 +620,7 @@ internal static class HarnessLobbyClient
         throw new InvalidOperationException($"Could not connect to {host}:{port}: {lastError?.Message}");
     }
 
-    private static async Task<ProtocolMessage> JoinAsync(LineChannel channel, string name, CancellationToken cancellationToken)
+    private static async Task<ProtocolMessage> JoinAsync(IGameClient channel, string name, CancellationToken cancellationToken)
     {
         await channel.SendAsync(
             new ProtocolMessage
@@ -639,7 +639,7 @@ internal static class HarnessLobbyClient
         return joinAck;
     }
 
-    private static async Task PingAsync(LineChannel channel, string pingId, CancellationToken cancellationToken)
+    private static async Task PingAsync(IGameClient channel, string pingId, CancellationToken cancellationToken)
     {
         await channel.SendAsync(
             new ProtocolMessage
@@ -656,7 +656,7 @@ internal static class HarnessLobbyClient
         }
     }
 
-    private static async Task<ProtocolMessage> SetReadyAsync(LineChannel channel, bool ready, CancellationToken cancellationToken)
+    private static async Task<ProtocolMessage> SetReadyAsync(IGameClient channel, bool ready, CancellationToken cancellationToken)
     {
         await channel.SendAsync(
             new ProtocolMessage
@@ -674,7 +674,7 @@ internal static class HarnessLobbyClient
         return reply;
     }
 
-    private static async Task<ProtocolMessage> RequestLobbyAsync(LineChannel channel, CancellationToken cancellationToken)
+    private static async Task<ProtocolMessage> RequestLobbyAsync(IGameClient channel, CancellationToken cancellationToken)
     {
         await channel.SendAsync(
             new ProtocolMessage
@@ -693,7 +693,7 @@ internal static class HarnessLobbyClient
     }
 
     private static async Task ExpectErrorAsync(
-        LineChannel channel,
+        IGameClient channel,
         ProtocolMessage message,
         string expectedError,
         CancellationToken cancellationToken)
@@ -708,7 +708,7 @@ internal static class HarnessLobbyClient
     }
 
     private static async Task<ProtocolMessage> WaitUntilStartedAsync(
-        LineChannel channel,
+        IGameClient channel,
         int expectedCount,
         CancellationToken cancellationToken)
     {
@@ -726,7 +726,7 @@ internal static class HarnessLobbyClient
     }
 
     private static async Task<ProtocolMessage> WaitUntilLobbyPlayersAsync(
-        LineChannel channel,
+        IGameClient channel,
         int selfId,
         int goneId,
         int expectedCount,

@@ -28,4 +28,10 @@ public static class MessageTypes
     public const string BombPlant = "bomb_plant";
     public const string BombDefuse = "bomb_defuse";
     public const string Error = "error";
+
+    public static bool IsPushedSnapshot(ProtocolMessage message)
+    {
+        return message.Push == true
+            && message.Type is Arena or Combat or Bomb;
+    }
 }

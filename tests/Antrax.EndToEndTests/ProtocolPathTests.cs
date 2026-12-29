@@ -62,6 +62,11 @@ public sealed class ProtocolPathTests
             W = true,
         })).Type);
 
+        await ada.SendIntentAsync(new ProtocolMessage { Type = MessageTypes.Move, W = true });
+        await ada.SendIntentAsync(new ProtocolMessage { Type = MessageTypes.Aim, AimX = 1, AimY = 0 });
+        var pongAfterIntent = await ada.RequestAsync(new ProtocolMessage { Type = MessageTypes.Ping, Id = "after-intent" });
+        Assert.Equal(MessageTypes.Pong, pongAfterIntent.Type);
+
         var bomb = await ada.RequestAsync(new ProtocolMessage { Type = MessageTypes.Bomb });
         Assert.Equal(BombStates.Floor, bomb.BombState);
         Assert.Equal(BombRules.SpawnX, bomb.X);
@@ -69,6 +74,31 @@ public sealed class ProtocolPathTests
         var score = await ada.RequestAsync(new ProtocolMessage { Type = MessageTypes.Score });
         Assert.Equal(0, score.ConquerScore);
         Assert.Equal(0, score.ProtectScore);
+    }
+
+    [Fact]
+    public async Task ServerPushesArenaAndBombSnapshotsWithoutAPoll()
+    {
+        await using var server = await TestServer.StartAsync();
+        await using var ada = await ProtocolClient.JoinAsync(server.Port, "ada");
+        await using var beau = await ProtocolClient.JoinAsync(server.Port, "beau");
+        await ada.RequestAsync(new ProtocolMessage { Type = MessageTypes.Ready });
+        await beau.RequestAsync(new ProtocolMessage { Type = MessageTypes.Ready });
+        await WaitForPhaseAsync(ada, MatchPhases.RoundLive, TimeSpan.FromSeconds(8));
+
+        var limit = DateTime.UtcNow + TimeSpan.FromSeconds(3);
+        while (DateTime.UtcNow < limit && (ada.Snapshots.LatestArena is null || ada.Snapshots.LatestBomb is null))
+        {
+            await Task.Delay(20);
+        }
+
+        Assert.NotNull(ada.Snapshots.LatestArena);
+        Assert.Equal(true, ada.Snapshots.LatestArena!.Push);
+        Assert.NotNull(ada.Snapshots.LatestArena.Tick);
+        Assert.All(ada.Snapshots.LatestArena.Players!, player => Assert.True(player.OnMap));
+        Assert.NotNull(ada.Snapshots.LatestBomb);
+        Assert.Equal(true, ada.Snapshots.LatestBomb!.Push);
+        Assert.Equal(BombStates.Floor, ada.Snapshots.LatestBomb.BombState);
     }
 
     [Fact]
@@ -295,15 +325,17 @@ internal sealed class TestServer : IAsyncDisposable
 
 internal sealed class ProtocolClient : IAsyncDisposable
 {
-    private readonly LineChannel _channel;
+    private readonly IGameClient _channel;
 
-    private ProtocolClient(LineChannel channel, int playerId)
+    private ProtocolClient(IGameClient channel, int playerId)
     {
         _channel = channel;
         PlayerId = playerId;
     }
 
     public int PlayerId { get; }
+
+    public SnapshotBuffer Snapshots => _channel.Snapshots;
 
     public string? Error { get; private init; }
 
@@ -335,6 +367,12 @@ internal sealed class ProtocolClient : IAsyncDisposable
         return RequestCoreAsync(message);
     }
 
+    public async Task SendIntentAsync(ProtocolMessage message)
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+        await _channel.SendIntentAsync(message, timeout.Token);
+    }
+
     public async ValueTask DisposeAsync()
     {
         _channel.Dispose();
@@ -344,28 +382,25 @@ internal sealed class ProtocolClient : IAsyncDisposable
     private async Task<ProtocolMessage> RequestCoreAsync(ProtocolMessage message)
     {
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
-        await _channel.SendAsync(message, timeout.Token);
-        return await _channel.ReceiveAsync(timeout.Token);
+        return await _channel.RequestAsync(message, timeout.Token);
     }
 
     private static async Task<(ProtocolClient? Client, string? Error)> ConnectAndJoinAsync(int port, string name, string? joinCode)
     {
-        var channel = await LineChannel.ConnectAsync("127.0.0.1", port, CancellationToken.None);
-        var join = new ProtocolMessage { Type = MessageTypes.Join, Name = name, JoinCode = joinCode };
-        await channel.SendAsync(join, CancellationToken.None);
-        var reply = await channel.ReceiveAsync(CancellationToken.None);
-        if (reply.Type == MessageTypes.Error)
+        var channel = await TcpGameClient.OpenAsync("127.0.0.1", port, CancellationToken.None);
+        var result = await channel.JoinAsync(name, joinCode, CancellationToken.None);
+        if (result.ConnectionLost)
         {
             channel.Dispose();
-            return (null, reply.Error);
+            return (null, "connection lost");
         }
 
-        if (reply.Type != MessageTypes.JoinAck || reply.PlayerId is null)
+        if (!result.Ok)
         {
             channel.Dispose();
-            return (null, reply.Error ?? reply.Type);
+            return (null, result.Error);
         }
 
-        return (new ProtocolClient(channel, reply.PlayerId.Value), null);
+        return (new ProtocolClient(channel, result.PlayerId), null);
     }
 }
