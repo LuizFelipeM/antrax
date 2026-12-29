@@ -171,8 +171,41 @@ public sealed class UdpRpcTests
         Assert.Equal(identity.FingerprintHex, RpcFingerprintPin.ReadFromText(text));
         Assert.True(RpcFingerprintPin.TryResolve("203.0.113.10", identity.FingerprintHex, out var resolved, out _));
         Assert.Equal(identity.FingerprintHex, resolved);
-        Assert.False(RpcFingerprintPin.TryResolve("203.0.113.10", "", out _, out var reason));
-        Assert.Equal("Server fingerprint is required", reason);
+        Assert.False(RpcFingerprintPin.TryResolve("203.0.113.10", "not-hex", out _, out var reason));
+        Assert.Equal("Server fingerprint must be 64 hexadecimal characters", reason);
+    }
+
+    [Fact]
+    public void SavedFingerprintIsKeptPerHostAndPort()
+    {
+        var previous = Environment.GetEnvironmentVariable(RpcFingerprintStore.DirectoryVariable);
+        var previousPin = Environment.GetEnvironmentVariable(RpcFingerprintPin.EnvironmentVariable);
+        var directory = Path.Combine(Path.GetTempPath(), "antrax-fingerprint-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+        try
+        {
+            Environment.SetEnvironmentVariable(RpcFingerprintStore.DirectoryVariable, directory);
+            Environment.SetEnvironmentVariable(RpcFingerprintPin.EnvironmentVariable, null);
+            using var first = RpcServerIdentity.Create();
+            using var second = RpcServerIdentity.Create();
+            Assert.Null(RpcFingerprintPin.ResolveExpected("203.0.113.10", 17777, typed: null));
+            RpcFingerprintStore.Remember("203.0.113.10", 17777, first.FingerprintHex);
+            Assert.True(RpcFingerprintStore.TryRead("203.0.113.10", 17777, out var saved));
+            Assert.Equal(first.FingerprintHex, saved);
+            Assert.False(RpcFingerprintStore.TryRead("203.0.113.10", 17778, out _));
+            Assert.False(RpcFingerprintStore.TryRead("203.0.113.11", 17777, out _));
+            Assert.Equal(first.FingerprintHex, RpcFingerprintPin.ResolveExpected("203.0.113.10", 17777, typed: null));
+
+            RpcFingerprintStore.Remember("203.0.113.10", 17777, second.FingerprintHex);
+            Assert.True(RpcFingerprintStore.TryRead("203.0.113.10", 17777, out saved));
+            Assert.Equal(first.FingerprintHex, saved);
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable(RpcFingerprintStore.DirectoryVariable, previous);
+            Environment.SetEnvironmentVariable(RpcFingerprintPin.EnvironmentVariable, previousPin);
+            Directory.Delete(directory, recursive: true);
+        }
     }
 
     [Fact]

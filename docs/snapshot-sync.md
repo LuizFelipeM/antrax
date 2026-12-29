@@ -61,7 +61,7 @@ The interpolation delay is 20 ms, one arena tick. The client does not predict th
 
 ## UDP RPC
 
-`Antrax.Server` binds UDP `17777`. A UDP client pins `SERVER_FINGERPRINT` before it sends the join code. Loopback tests and a loopback join screen may read that fingerprint from the local server start. Coordinates on the UDP wire are 32-bit floats. The idle timeout stays 2 minutes. The server assigns `playerId` only after a UDP join succeeds.
+`Antrax.Server` binds UDP `17777`. A UDP client checks the server fingerprint before it sends the join code. The first successful handshake for a host and port saves that fingerprint. A later different fingerprint is refused. Loopback tests and a loopback join may read `SERVER_FINGERPRINT` from the local server start. Coordinates on the UDP wire are 32-bit floats. The idle timeout stays 2 minutes. The server assigns `playerId` only after a UDP join succeeds.
 
 The windowed Godot client, the CLI, and Docker use this UDP path.
 

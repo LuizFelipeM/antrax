@@ -62,6 +62,7 @@ public sealed class UdpRpcPathTests
         var mismatch = await UdpProtocolClient.TryJoinAsync(locked.Port, new string('a', 64), "ada", "abcdefgh");
         Assert.Equal(RpcAuthReasons.FingerprintMismatch, mismatch.Error);
         Assert.DoesNotContain("abcdefgh", locked.Log.ToString(), StringComparison.Ordinal);
+        Assert.DoesNotContain("JOIN_ACK", locked.Log.ToString(), StringComparison.Ordinal);
         await using var accepted = await UdpProtocolClient.JoinAsync(locked.Port, locked.Fingerprint, "ada", "abcdefgh");
         Assert.True(accepted.PlayerId > 0);
 
@@ -99,6 +100,29 @@ public sealed class UdpRpcPathTests
 
         Assert.Equal(true, ada.Snapshots.LatestArena?.Push);
         Assert.NotNull(ada.Snapshots.LatestArena?.Tick);
+    }
+
+    [Fact]
+    public async Task FirstHandshakeFingerprintIsAcceptedAndALaterChangeIsRefused()
+    {
+        await using var first = await TestServer.StartAsync(joinCode: "abcdefgh");
+        var tofuClient = Assert.IsType<UdpGameClient>(
+            await UdpGameClient.OpenAsync("127.0.0.1", first.Port, fingerprint: null, CancellationToken.None));
+        using (tofuClient)
+        {
+            Assert.Equal(first.Fingerprint, tofuClient.ServerFingerprint);
+            var joined = await tofuClient.JoinAsync("ada", "abcdefgh", CancellationToken.None);
+            Assert.True(joined.Ok);
+        }
+
+        await using var pinned = await UdpProtocolClient.JoinAsync(first.Port, first.Fingerprint, "beau", "abcdefgh");
+        Assert.True(pinned.PlayerId > 0);
+
+        await using var restarted = await TestServer.StartAsync(joinCode: "abcdefgh");
+        var changed = await UdpProtocolClient.TryJoinAsync(restarted.Port, first.Fingerprint, "cam", "abcdefgh");
+        Assert.Equal(RpcAuthReasons.FingerprintMismatch, changed.Error);
+        Assert.DoesNotContain("abcdefgh", restarted.Log.ToString(), StringComparison.Ordinal);
+        Assert.DoesNotContain("JOIN_ACK", restarted.Log.ToString(), StringComparison.Ordinal);
     }
 
     [Fact]

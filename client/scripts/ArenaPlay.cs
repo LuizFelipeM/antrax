@@ -44,7 +44,6 @@ public partial class ArenaPlay : Node3D
     private LineEdit? _hostField;
     private LineEdit? _portField;
     private LineEdit? _joinCodeField;
-    private LineEdit? _fingerprintField;
     private Button? _joinButton;
     private Label? _joinError;
     private Label? _lastMatch;
@@ -551,7 +550,6 @@ public partial class ArenaPlay : Node3D
         _hostField = AddField(panel, "Server address", secret: false);
         _portField = AddField(panel, "Port", secret: false);
         _joinCodeField = AddField(panel, "Join code", secret: true);
-        _fingerprintField = AddField(panel, "Server fingerprint", secret: false);
         _joinButton = new Button { Text = "Join" };
         _joinButton.Pressed += () => _ = SubmitJoinAsync();
         panel.AddChild(_joinButton);
@@ -659,7 +657,6 @@ public partial class ArenaPlay : Node3D
         _session.Host = _hostField?.Text ?? "";
         _session.PortText = _portField?.Text ?? "";
         _session.JoinCode = _joinCodeField?.Text ?? "";
-        _session.Fingerprint = _fingerprintField?.Text ?? "";
     }
 
     private void ShowJoinScreen()
@@ -729,7 +726,6 @@ public partial class ArenaPlay : Node3D
         SetField(_hostField, _session.Host, !_session.FieldsLocked);
         SetField(_portField, _session.PortText, !_session.FieldsLocked);
         SetField(_joinCodeField, _session.JoinCode, !_session.FieldsLocked);
-        SetField(_fingerprintField, _session.Fingerprint, !_session.FieldsLocked);
         LockJoinFields(_session.FieldsLocked);
         if (_joinError is not null)
         {
@@ -762,11 +758,6 @@ public partial class ArenaPlay : Node3D
         if (_joinCodeField is not null)
         {
             _joinCodeField.Editable = !locked;
-        }
-
-        if (_fingerprintField is not null)
-        {
-            _fingerprintField.Editable = !locked;
         }
 
         if (_joinButton is not null)
@@ -823,7 +814,6 @@ public partial class ArenaPlay : Node3D
             JoinField.Host => _hostField,
             JoinField.Port => _portField,
             JoinField.JoinCode => _joinCodeField,
-            JoinField.Fingerprint => _fingerprintField,
             _ => null,
         };
         edit?.GrabFocus();

@@ -12,7 +12,7 @@ namespace Antrax.Rpc;
 public sealed class UdpGameClient : IGameClient
 {
     private readonly ConcurrentQueue<ProtocolMessage> _errors = new();
-    private readonly string _fingerprint;
+    private readonly string? _fingerprint;
     private readonly ushort _version;
     private Channel<ProtocolMessage> _replies = Channel.CreateUnbounded<ProtocolMessage>();
     private readonly object _requestGate = new();
@@ -30,11 +30,13 @@ public sealed class UdpGameClient : IGameClient
     private int _playerId;
     private readonly TaskCompletionSource<bool> _connected = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-    public UdpGameClient(string fingerprint, ushort version = RpcProtocol.Version)
+    public UdpGameClient(string? fingerprint = null, ushort version = RpcProtocol.Version)
     {
-        _fingerprint = fingerprint;
+        _fingerprint = string.IsNullOrWhiteSpace(fingerprint) ? null : RpcFingerprint.Normalize(fingerprint);
         _version = version;
     }
+
+    public string ServerFingerprint { get; private set; } = "";
 
     public string RemoteEndPoint => _channel?.RemoteEndPoint ?? "";
 
@@ -48,7 +50,7 @@ public sealed class UdpGameClient : IGameClient
 
     public int UniqueId => _channel?.UniqueId ?? 0;
 
-    public static async Task<IGameClient> OpenAsync(string host, int port, string fingerprint, CancellationToken cancellationToken)
+    public static async Task<IGameClient> OpenAsync(string host, int port, string? fingerprint, CancellationToken cancellationToken)
     {
         return await UdpMessageTransport.ConnectAsync(host, port, fingerprint, cancellationToken).ConfigureAwait(false);
     }
@@ -65,6 +67,7 @@ public sealed class UdpGameClient : IGameClient
         _replies = Channel.CreateUnbounded<ProtocolMessage>();
         _fault = null;
         _handshake = new RpcClientHandshake();
+        ServerFingerprint = "";
         _events = new EventBasedNetListener();
         _manager = new NetManager(_events)
         {
@@ -311,6 +314,7 @@ public sealed class UdpGameClient : IGameClient
         if (kind == RpcPacketKind.ServerHello)
         {
             _handshake!.AcceptServerHello(body, _fingerprint);
+            ServerFingerprint = _handshake.ServerFingerprint;
             peer.Send(_handshake.BuildAuthFinish(), 0, DeliveryMethod.ReliableOrdered);
             return;
         }
@@ -318,6 +322,7 @@ public sealed class UdpGameClient : IGameClient
         if (kind == RpcPacketKind.AuthOk)
         {
             var peerId = _handshake!.ReadAuthOk(packet);
+            ServerFingerprint = _handshake.ServerFingerprint;
             _channel = new UdpMessageChannel(peer, peerId, server: false, _handshake.Keys);
             _connected.TrySetResult(true);
         }
@@ -438,6 +443,7 @@ public sealed class UdpGameClient : IGameClient
         _channel = null;
         _handshake?.Dispose();
         _handshake = null;
+        ServerFingerprint = "";
         _manager?.Stop();
         _manager = null;
         _replies.Writer.TryComplete();

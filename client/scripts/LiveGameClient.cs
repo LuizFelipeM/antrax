@@ -4,21 +4,19 @@ using Antrax.Rpc;
 namespace Antrax.Client;
 
 /// <summary>
-/// Opens the live UDP RPC client. Loopback may pin the fingerprint from the local server start.
+/// Opens the live UDP RPC client. A saved fingerprint is checked before Join.
+/// Loopback may pin the fingerprint from the local server start.
 /// </summary>
 internal static class LiveGameClient
 {
     public static async Task<IGameClient> OpenAsync(string host, int port, CancellationToken cancellationToken)
     {
-        if (!RpcFingerprintPin.TryResolve(host, typed: null, out var fingerprint, out var reason))
-        {
-            throw new InvalidOperationException(reason);
-        }
-
+        var fingerprint = RpcFingerprintPin.ResolveExpected(host, port, typed: null);
         var client = new UdpGameClient(fingerprint) { QueueReplies = true };
         try
         {
             await client.ConnectAsync(host, port, cancellationToken).ConfigureAwait(false);
+            RpcFingerprintStore.Remember(host, port, client.ServerFingerprint);
             return client;
         }
         catch

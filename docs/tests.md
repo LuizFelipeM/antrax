@@ -47,7 +47,7 @@ The unit tests cover server and client rules without starting Godot and without 
 | Client lobby | Join-screen validation and lobby status lines |
 | Match HUD | Score mapping, the swap-safe score read, round results, team colors, refused-action feedback, spectating a living teammate, and the floor aim marker pointing along facing |
 | Snapshot sync | Delivery tags, ignored late ticks, interpolation of remote bodies, remote projectiles, and the bomb, local shots drawn on the latest snapshot, and a dropped projectile omitted from the next sample |
-| UDP RPC | Byte round-trip, method ids, seal and fingerprint checks, nonce reorder, and local cheat refusals |
+| UDP RPC | Byte round-trip, method ids, seal and fingerprint checks, saved fingerprints per host and port, nonce reorder, and local cheat refusals |
 
 Protocol helpers for the map, characters, bomb sites, cover, and round-end order are also covered.
 
@@ -57,7 +57,7 @@ The end-to-end tests start the dedicated server and open the UDP RPC adapter. Th
 
 The default path covers join, ping/pong, session view, a refused client-set position, ready-up, match start, the first live round, a move, intent sent without waiting for the previous snapshot, bomb state, and score. It also covers a pushed arena and bomb snapshot without a poll. That check waits until a live-round push shows the bomb on the floor, because match-start pushes still carry `none`. It also covers a duplicate name, a seventh join, a join code, unused player ids after a disconnect, and the idle timeout.
 
-The same UDP suite also covers live move and aim without an arena reply, join-code refusal, fingerprint mismatch, protocol version mismatch, a truncated hello that does not stop a later join, a dropped unreliable snapshot that does not stall a reliable attack, and a capture that the join code and display name are not on the wire.
+The same UDP suite also covers live move and aim without an arena reply, join-code refusal, a first handshake that accepts the server fingerprint, a later fingerprint change that never sends the join code, protocol version mismatch, a truncated hello that does not stop a later join, a dropped unreliable snapshot that does not stall a reliable attack, and a capture that the join code and display name are not on the wire.
 
 The end-to-end server uses the Debug clock speedup so match start stays short. Production still runs in real time.
 
