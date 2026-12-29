@@ -22,4 +22,12 @@ internal sealed class PlayerIds
             return true;
         }
     }
+
+    public bool TryReconnect(GameSession session, string? reconnectToken, out int playerId, out JoinAttempt attempt)
+    {
+        lock (_gate)
+        {
+            return session.TryReconnect(reconnectToken, out playerId, out attempt);
+        }
+    }
 }

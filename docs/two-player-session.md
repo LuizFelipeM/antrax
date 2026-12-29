@@ -170,7 +170,7 @@ These are unstated. Do not treat them as settled rules in this slice:
 - An idle or heartbeat timeout
 - Session capacity above two clients
 
-Capacity above two is recorded in [Session up to 3v3](session-up-to-3v3.md). Lobby rules are recorded in [Lobby](lobby.md). Match and round phases are recorded in [Match and round phases](match-and-round-phases.md). Combat, input, and death are recorded in [Combat, input, and death](combat-input-death.md). This two-player slice does not implement them.
+Capacity above two is recorded in [Session up to 3v3](session-up-to-3v3.md). Lobby rules are recorded in [Lobby](lobby.md). Match and round phases are recorded in [Match and round phases](match-and-round-phases.md). Combat, input, and death are recorded in [Combat, input, and death](combat-input-death.md). This two-player slice does not implement them. Later slices settle those open details: display names must be unique, idle timeout is 3 minutes, a lobby disconnect still issues a new `playerId`, and during a match the old `playerId` stays reserved until the match ends. See [Match reconnect](reconnect.md).
 
 ## Related pages
 
@@ -183,3 +183,4 @@ Capacity above two is recorded in [Session up to 3v3](session-up-to-3v3.md). Lob
 - [Game concept](game-concept.md)
 - [Architecture](architecture.md)
 - [Harness](harness.md)
+- [Match reconnect](reconnect.md)

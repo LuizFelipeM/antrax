@@ -69,7 +69,7 @@ A clean 1v1 kill takes about 3 to 6 seconds from the first landed hit to the las
 - On that finishing tick the server writes the impact point or the max-range point and keeps the projectile in that snapshot. The next tick removes it. A hit still applies on the finishing tick.
 - Cover blocks every basic attack. Skill cover rules are on [Character skills](character-skills.md).
 - Friendly fire is off. Attacks pass through teammates and dead bodies.
-- A projectile keeps flying if its owner dies and is removed if its owner disconnects.
+- A projectile keeps flying if its owner dies. A match disconnect is a death in the round, so that projectile keeps flying. See [Match reconnect](reconnect.md).
 - All hits on one tick apply together, so two players can trade kills.
 - When the round ends, every attack in flight is removed.
 

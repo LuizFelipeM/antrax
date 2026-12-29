@@ -13,7 +13,8 @@ Start here, then follow the page that matches the job.
 | [Snapshot sync](snapshot-sync.md) | Server-push snapshots, input that does not wait, interpolation, and the live UDP RPC transport |
 | [Two-player session](two-player-session.md) | Two clients on one dedicated server, unique ids, and a shared session view |
 | [Session up to 3v3](session-up-to-3v3.md) | One session sized for up to six clients, short-handed even rosters, and no in-game bots |
-| [Lobby](lobby.md) | Lobby slots, random server side assignment at match start, ready-up, even-side start, smaller-side late join, disconnect after start, and lobby disconnect removal |
+| [Lobby](lobby.md) | Lobby slots, random server side assignment at match start, ready-up, even-side start, smaller-side late join, match disconnect hold, and lobby disconnect removal |
+| [Match reconnect](reconnect.md) | Reconnect token, reserved player id until match end, next-round resume, held cash stub, and the 3-minute idle timeout |
 | [Client lobby](client-lobby.md) | Windowed client join screen, join code, lobby view, ready toggle, and retry after a failure |
 | [Godot RPC facade](godot-rpc-facade.md) | Godot node calls for Antrax UDP RPC, delivery modes, and sender peer id. The live client uses UDP RPC through `IGameClient` |
 | [Packages](packages.md) | Windows and Linux client downloads, the Ubuntu server package, and how to build and run them |
@@ -41,7 +42,7 @@ Before running analysis or the tests, install a .NET 10 SDK. A `dotnet` runtime 
 4. Before opening or updating a pull request, have the `code-review` agent run the [code review](code-review.md) loop, proceed only on `REVIEW_PASS`, and put that last review run in the pull request description
 5. Read logs in `logs/tests/` and `logs/analysis/`
 
-The unit tests cover session, roster, lobby, phases, arena, combat, bomb, match, client lobby, match HUD, snapshot interpolation, and UDP RPC codec rules without starting Godot. The end-to-end tests start the dedicated server on UDP and cover join, ping, ready-up, the first live round, a refused client-set position, a pushed snapshot without a poll, a join code, fingerprint pin and a later fingerprint change, unused player ids, the idle timeout, version mismatch, and a dropped snapshot that does not stall an attack. Run `dotnet run --project src/Antrax.Cli -- all-checks` only when someone explicitly asks for the full harness.
+The unit tests cover session, roster, lobby, phases, arena, combat, bomb, match, reconnect, client lobby, match HUD, snapshot interpolation, and UDP RPC codec rules without starting Godot. The end-to-end tests start the dedicated server on UDP and cover join, ping, ready-up, the first live round, a refused client-set position, a pushed snapshot without a poll, a join code, fingerprint pin and a later fingerprint change, unused player ids after a lobby disconnect, match reconnect with `reconnectToken`, a reserved slot that a late join cannot take, the 3-minute idle timeout, version mismatch, and a dropped snapshot that does not stall an attack. Run `dotnet run --project src/Antrax.Cli -- all-checks` only when someone explicitly asks for the full harness.
 
 ## Repo map
 

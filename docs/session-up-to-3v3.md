@@ -212,7 +212,7 @@ These are unstated. Do not treat them as settled rules in this slice:
 - Whether display names must be unique
 - An idle or heartbeat timeout
 
-The seventh-join case is settled in [Lobby](lobby.md): a seventh concurrent join is refused. This session slice still only requires holding up to six clients. An odd player count may join and stays in the lobby. Lobby slot, side assignment, ready-up, even-side start, and lobby disconnect rules are recorded in [Lobby](lobby.md). Match and round phases are recorded in [Match and round phases](match-and-round-phases.md). Combat, input, and death are recorded in [Combat, input, and death](combat-input-death.md).
+The seventh-join case is settled in [Lobby](lobby.md): a seventh concurrent join is refused. This session slice still only requires holding up to six clients. An odd player count may join and stays in the lobby. Lobby slot, side assignment, ready-up, even-side start, and lobby disconnect rules are recorded in [Lobby](lobby.md). Match and round phases are recorded in [Match and round phases](match-and-round-phases.md). Combat, input, and death are recorded in [Combat, input, and death](combat-input-death.md). Later slices settle those open details: display names must be unique, idle timeout is 3 minutes, a lobby disconnect still issues a new `playerId`, and during a match the old `playerId` stays reserved until the match ends. See [Match reconnect](reconnect.md).
 
 ## Related pages
 
@@ -225,3 +225,4 @@ The seventh-join case is settled in [Lobby](lobby.md): a seventh concurrent join
 - [Game concept](game-concept.md)
 - [Architecture](architecture.md)
 - [Harness](harness.md)
+- [Match reconnect](reconnect.md)

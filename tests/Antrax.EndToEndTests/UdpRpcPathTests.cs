@@ -70,7 +70,7 @@ public sealed class UdpRpcPathTests
         Assert.Equal("joinCode is only allowed on join", pingCode.Error);
 
         await using var versioned = await TestServer.StartAsync();
-        var version = await UdpProtocolClient.TryConnectAsync(versioned.Port, versioned.Fingerprint, version: 2);
+        var version = await UdpProtocolClient.TryConnectAsync(versioned.Port, versioned.Fingerprint, version: 99);
         Assert.Equal(RpcAuthReasons.UnsupportedProtocolVersion, version);
         await using var current = await UdpProtocolClient.JoinAsync(versioned.Port, versioned.Fingerprint, "beau");
         Assert.True(current.PlayerId > 0);

@@ -153,8 +153,8 @@ That command:
 
 1. Runs `dotnet run --project src/Antrax.Cli -- lobby-check` and requires `HARNESS_LOBBY_CHECK_OK`
 2. Starts one dedicated server
-3. Requires a duplicate display name to be refused, and requires a reconnect to receive a new player id
-4. Starts a new server, joins one idle client, and requires the 2-minute idle timeout to close that connection
+3. Requires a duplicate display name to be refused, and requires a lobby reconnect to receive a new player id
+4. Starts a new server, joins one idle client, and requires the 3-minute idle timeout to close that connection
 5. Starts a new server, starts a 1v1 match, waits until the first live round, disconnects one player, and requires the remaining player to stay in the match with the same side and win that round by elimination
 6. Starts a new server, runs a 1v1 match through match start, live rounds, intermission, side swap after 2 rounds, first to 3, and return to lobby
 7. During that match, requires match start to last 30 seconds, a live round timer near 180 seconds, protect to win round 1 on timer expiry, ready changes during match start and intermission, ready rejection during a live round, and a late join that cannot play until the next round
@@ -316,7 +316,7 @@ A passing run prints `HARNESS_MATCH_HUD_CHECK_OK` and exits `0`. See [Match HUD]
 
 ## Test-only clock
 
-The phase, arena, combat, bomb, match, client-lobby, and match-HUD checks speed up the server clock in scenarios that wait through match phases or the idle timeout. Game timings stay the same in game seconds: match start is still 30, a live round 180, round end 5, intermission 30, match end 10, and the idle timeout 120.
+The phase, arena, combat, bomb, match, client-lobby, and match-HUD checks speed up the server clock in scenarios that wait through match phases or the idle timeout. Game timings stay the same in game seconds: match start is still 30, a live round 180, round end 5, intermission 30, match end 10, and the idle timeout 180.
 
 | Flag | Effect | Harness default |
 | --- | --- | --- |
@@ -411,8 +411,8 @@ Harness logs go to `logs/harness/`:
 | `logs/harness/client-lobby-drop-b.log` | Headless Godot lobby client that stays after the disconnect |
 | `logs/harness/client-phase-name-a.log` | Headless Godot client that holds a unique display name |
 | `logs/harness/client-phase-name-b.log` | Headless Godot client whose duplicate name is refused |
-| `logs/harness/client-phase-id-a.log` | Headless Godot client that proves player ids are not reused |
-| `logs/harness/client-phase-idle-a.log` | Headless Godot client that proves the 2-minute idle timeout |
+| `logs/harness/client-phase-id-a.log` | Headless Godot client that proves a lobby disconnect still issues a new player id |
+| `logs/harness/client-phase-idle-a.log` | Headless Godot client that proves the 3-minute idle timeout |
 | `logs/harness/client-phase-drop-a.log` | Headless Godot client that disconnects during a live round |
 | `logs/harness/client-phase-drop-b.log` | Headless Godot client that stays after a live-round disconnect |
 | `logs/harness/client-phase-clock-a.log` | Headless Godot phase client A for the full match clock |
@@ -514,8 +514,8 @@ The phase check also fails if:
 
 - The lobby check does not print `HARNESS_LOBBY_CHECK_OK`
 - A duplicate display name is accepted
-- A player id is reused after a disconnect
-- An idle client stays connected after 2 minutes
+- A lobby player id is reused after a disconnect
+- An idle client stays connected after 3 minutes
 - A live-round disconnect drops the remaining player, reassigns that player's side, or ends the match
 - Match start does not lead into a live round
 - Round 1 does not award a protect win when the timer expires

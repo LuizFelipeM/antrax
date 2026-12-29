@@ -25,6 +25,39 @@ internal sealed partial class ArenaSimulation
         _pendingAttacks.RemoveAll(attack => attack.OwnerId == playerId);
     }
 
+    /// <summary>
+    /// A match disconnect is a death in the round. The bomb drops, a held plant
+    /// or defuse is interrupted, and the body stays dead. Projectiles keep flying.
+    /// </summary>
+    public void MarkDisconnectDeath(int playerId)
+    {
+        RemoveFromBomb(playerId);
+        if (!_bodies.TryGetValue(playerId, out var body))
+        {
+            return;
+        }
+
+        body.Alive = false;
+        body.Health = 0;
+        body.W = false;
+        body.A = false;
+        body.S = false;
+        body.D = false;
+    }
+
+    public void TakeOffMap(int playerId)
+    {
+        RemoveFromBomb(playerId);
+        if (_bodies.TryGetValue(playerId, out var body))
+        {
+            body.OnMap = false;
+            body.W = false;
+            body.A = false;
+            body.S = false;
+            body.D = false;
+        }
+    }
+
     public void MarkWaiting(int playerId)
     {
         _bodies[playerId] = new ArenaBody();

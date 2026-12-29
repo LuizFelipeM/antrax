@@ -4,7 +4,7 @@ public static class RpcProtocol
 {
     public static ReadOnlySpan<byte> Magic => "ANRX"u8;
 
-    public const ushort Version = 1;
+    public const ushort Version = 2;
     public const int PrefixSize = 8;
     public const int MaxFrameSize = 1400;
     public const int ClientHelloPadSize = 512;
@@ -19,6 +19,7 @@ public static class RpcProtocol
     public const int CookieWindowSeconds = 30;
     public const int MaxNameBytes = 16;
     public const int MaxJoinCodeBytes = 64;
+    public const int MaxReconnectTokenBytes = 64;
     public const int MaxProbeIdBytes = 64;
     public const int MaxRefusalBytes = 128;
     public const int MaxPlayers = 6;

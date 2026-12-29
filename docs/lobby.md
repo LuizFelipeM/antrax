@@ -2,7 +2,7 @@
 
 [Back to index](index.md)
 
-This page records the lobby slice for Antrax. Joined players wait in a lobby sized for 3v3. Each side has up to three slots. The server assigns conquer or protect randomly when a match is about to start. After a match starts, a new join is accepted while fewer than six players are connected, and that player is assigned a side immediately. The late join goes to the side with fewer players. Only on a tie does the server pick randomly among sides that still have an open slot. That player cannot play until the start of the next round. A player cannot change side. A player may clear ready until the match starts. During match start, round end, intermission, and match end, players may move and change ready, and may not fight. A match may start with at least 2 players. Sides must stay even at match start. An odd player count may join and stays in the lobby. A seventh join is refused. Empty slots stay empty. There are no in-game bots. All connected players must ready up. A lobby disconnect before a live round removes that player, and the remaining players stay in the lobby. A disconnect after match start removes that player, the match continues short-handed, and remaining players keep their sides.
+This page records the lobby slice for Antrax. Joined players wait in a lobby sized for 3v3. Each side has up to three slots. The server assigns conquer or protect randomly when a match is about to start. After a match starts, a new join is accepted while a non-reserved slot is open, and that player is assigned a side immediately. The late join goes to the side with fewer players. Only on a tie does the server pick randomly among sides that still have an open slot. That player cannot play until the start of the next round. A late join cannot take a reserved slot. A player cannot change side. A player may clear ready until the match starts. During match start, round end, intermission, and match end, players may move and change ready, and may not fight. A match may start with at least 2 players. Sides must stay even at match start. An odd player count may join and stays in the lobby. A seventh join is refused. Empty slots stay empty. There are no in-game bots. All connected players must ready up. A lobby disconnect before a live round removes that player, and the remaining players stay in the lobby. A disconnect after match start holds that player, the match continues short-handed, and remaining players keep their sides. See [Match reconnect](reconnect.md).
 
 Before any harness run of this slice, install a .NET 10 SDK. A `dotnet` runtime alone is not enough, because `global.json` requires SDK 10.0.100. Godot .NET is required to run the client.
 
@@ -28,18 +28,19 @@ See [Architecture](architecture.md), [Harness](harness.md), and [Session up to 3
 - An odd player count may join and stays in the lobby
 - Sides stay unassigned until a match is about to start
 - The server assigns conquer or protect randomly at that moment
-- After a match starts, a new join is accepted while fewer than six players are connected
+- After a match starts, a new join is accepted while a non-reserved slot is open
 - That late join is assigned a side immediately, filling the side with fewer players, or either open side on a tie
 - A player who joins after match start cannot play until the start of the next round
-- Player ids are not reused. Display names must be unique. Idle timeout is 2 minutes
-- A disconnect after match start removes that player. The match continues short-handed. Remaining players keep their sides
+- A late join cannot take a reserved slot
+- Display names must be unique. Idle timeout is 3 minutes
+- A disconnect after match start holds that player. The old `playerId` stays reserved until the match ends. The match continues short-handed. Remaining players keep their sides
 - A client cannot choose or change side
 - All connected players must ready up. A player may clear ready until the match starts
 - A match starts only with 2, 4, or 6 connected players, even sides, and every connected player ready
 - A match does not start with 1, 3, or 5 players
 - Empty slots stay empty. The lobby view does not list bots
 - A lobby disconnect removes that player. The remaining players stay in the lobby
-- A disconnect after match start removes that player. The match continues short-handed. Sides are not reassigned
+- A disconnect after match start holds that player. The match continues short-handed. Sides are not reassigned
 - One-client check: `dotnet run --project src/Antrax.Cli -- check`
 - Two-player session check: `dotnet run --project src/Antrax.Cli -- session-check`
 - Six-client roster check: `dotnet run --project src/Antrax.Cli -- roster-check`
@@ -54,7 +55,7 @@ This slice covers:
 - A lobby on one dedicated C# server session
 - Up to three slots per side
 - Server assignment of conquer or protect, randomly, when a match is about to start
-- After a match starts, immediate side assignment for a join accepted while fewer than six players are connected
+- After a match starts, immediate side assignment for a join accepted while a non-reserved slot is open
 - A late join fills the side with fewer players, and picks randomly among open sides only on a tie
 - A player cannot change side
 - A player may clear ready until the match starts
@@ -63,12 +64,13 @@ This slice covers:
 - An odd player count may join and stays in the lobby
 - A match still cannot start with 1, 3, or 5 players
 - A seventh join is refused
-- After a match starts, a new join is accepted while fewer than six players are connected, and that player is assigned a side immediately
+- After a match starts, a new join is accepted while a non-reserved slot is open, and that player is assigned a side immediately
 - A player who joins after match start cannot play until the start of the next round
+- A late join cannot take a reserved slot
 - No in-game bots
 - All connected players must ready up
 - A lobby disconnect before a live round removes that player, and the remaining players stay in the lobby
-- A disconnect after match start removes that player, the match continues short-handed, and remaining players keep their sides
+- A disconnect after match start holds that player, the match continues short-handed, and remaining players keep their sides
 - The existing one-client, two-player, and six-client harnesses remaining green
 
 This slice does not cover:
@@ -118,7 +120,7 @@ A player cannot change side. After assignment, the side stays with that player f
 
 ## Join after match start
 
-After a match starts, a new join is accepted while fewer than six players are connected and a side still has an open slot. The server assigns that player conquer or protect immediately. The client does not choose the side.
+After a match starts, a new join is accepted while a non-reserved slot is open and a side still has an open slot. A late join cannot take a reserved slot. The server assigns that player conquer or protect immediately. The client does not choose the side.
 
 The late join goes to the side with fewer players. Only on a tie does the server pick randomly among sides that still have an open slot. Each side still has at most three slots. The join is refused when no side has an open slot. The seventh-join refusal stays.
 
@@ -187,9 +189,9 @@ This rule applies in the lobby, before a match starts.
 
 ## Disconnect after match start
 
-A player who disconnects after match start is removed. The match continues short-handed. Remaining players keep their sides. The server does not reassign sides on that disconnect.
+A player who disconnects after match start is held. The old `playerId` stays reserved until the match ends. The match continues short-handed. Remaining players keep their sides. The server does not reassign sides on that disconnect. Reconnect uses `reconnectToken` and resumes from the next round. See [Match reconnect](reconnect.md).
 
-This is the settled choice. The same short-handed continue applies during a live round. A side emptied by disconnects loses that round by elimination, except that emptying protect after a plant does not end the round. See [Match and round phases](match-and-round-phases.md).
+The same short-handed continue applies during a live round. A disconnect in a live round is a death: the bomb drops and items are lost. A side emptied by disconnects loses that round by elimination, except that emptying protect after a plant does not end the round. See [Match and round phases](match-and-round-phases.md).
 
 ## Protocol for this slice
 
@@ -245,9 +247,9 @@ The headless harness proves all of the following, with no editor and no human at
 9. A player may clear ready until the match starts.
 10. An odd player count may join, ready, and stay in the lobby.
 11. A seventh join is refused. The six joined players stay in the lobby.
-12. After a match starts, a late join is accepted while fewer than six players are connected, fills the smaller side or either open side on a tie, and leaves the side counts differing by at most one. A 1v1 start plus one late join is 2v1. The filled roster is 3v3. A seventh join after that start is still refused.
+12. After a match starts, a late join is accepted while a non-reserved slot is open, fills the smaller side or either open side on a tie, and leaves the side counts differing by at most one. A 1v1 start plus one late join is 2v1. The filled roster is 3v3. A seventh join after that start is still refused. A late join cannot take a reserved slot.
 13. A lobby disconnect before a live round removes that player. The remaining players stay in the lobby.
-14. A disconnect after match start removes that player. The match continues short-handed, and the remaining player keeps the assigned side.
+14. A disconnect after match start holds that player. The match continues short-handed, and the remaining player keeps the assigned side.
 15. Conventional Commits stay enforced, and the harness docs describe the new check. The .NET 10 SDK prerequisite stays visible.
 
 A passing even-side ready-up run, a late join after match start that fills the smaller side, a seventh-join refusal, a short-handed disconnect after match start, and a lobby disconnect that leaves the remaining players in the lobby, is the proof that this lobby slice is done. Match and round phases are recorded in [Match and round phases](match-and-round-phases.md). Combat, input, and death are recorded in [Combat, input, and death](combat-input-death.md). Combat is not built in this slice. The late-join play restriction is enforced by the phase machine.
@@ -264,12 +266,13 @@ A passing run prints `HARNESS_LOBBY_CHECK_OK`. The one-client check still prints
 
 Combat is recorded in [Combat, input, and death](combat-input-death.md). Skill effects are recorded in [Character skills](character-skills.md). The bomb plant is recorded in [Round objective](round-objective.md).
 
-Player ids are not reused after a disconnect. Display names must be unique. Idle timeout is 2 minutes.
+A lobby disconnect still issues a new `playerId` on the next join. During a match, the old `playerId` stays reserved until the match ends. Display names must be unique. Idle timeout is 3 minutes. See [Match reconnect](reconnect.md).
 
 Live-round disconnect, the 180-second timer, protect win if that timer expires before a successful plant is secured, side swap after 2 rounds, first to 3, and return to lobby are recorded in [Match and round phases](match-and-round-phases.md). The bomb plant is recorded in [Round objective](round-objective.md) and is built. Late join after match start fills the smaller side, or either open side on a tie. A 1v1 start plus one late join is 2v1, and that 2v1 is correct.
 
 ## Related pages
 
+- [Match reconnect](reconnect.md)
 - [Match and round phases](match-and-round-phases.md)
 - [Isometric arena](isometric-arena.md)
 - [Round objective](round-objective.md)

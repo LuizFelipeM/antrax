@@ -32,7 +32,7 @@ Read this against the live lobby, the six-client session, and the recorded match
 - The server assigns conquer or protect randomly when a match is about to start
 - After a match starts, a late join fills the side with fewer players, or either open side on a tie
 - A 1v1 start plus one late join is 2v1, and that 2v1 is correct
-- A disconnect after match start removes that player. The match continues short-handed. Remaining players keep their sides
+- A disconnect after match start holds that player. The match continues short-handed. Remaining players keep their sides
 - `session_state` lists each joined player's `playerId` and `name`
 - Empty slots stay empty. The session view does not list bots
 - Lobby is recorded in [Lobby](lobby.md). It is built on master
@@ -174,7 +174,7 @@ Gamepad-portable means the same control roles must be portable to a gamepad. Thi
 
 The lobby remains the wait before a match. See [Lobby](lobby.md).
 
-That lobby page records a 3v3 lobby, up to three slots per side, random server assignment of conquer or protect when a match is about to start, a match start with at least 2 players, even sides at match start, no in-game bots, ready-up for every connected player, and a lobby disconnect before a match starts that removes that player and leaves the remaining players in the lobby. After a match starts, a late join fills the smaller side, or either open side on a tie. A 1v1 start plus one late join is 2v1, and that 2v1 is correct. A disconnect after match start removes that player, continues the match short-handed, and does not reassign sides.
+That lobby page records a 3v3 lobby, up to three slots per side, random server assignment of conquer or protect when a match is about to start, a match start with at least 2 players, even sides at match start, no in-game bots, ready-up for every connected player, and a lobby disconnect before a match starts that removes that player and leaves the remaining players in the lobby. After a match starts, a late join fills the smaller side, or either open side on a tie. A 1v1 start plus one late join is 2v1, and that 2v1 is correct. A disconnect after match start holds that player, continues the match short-handed, and does not reassign sides.
 
 This arena slice uses the sides that lobby start already assigns. A player who is still in the lobby is not playing a live round on this map.
 
@@ -194,7 +194,7 @@ During match start, round end, intermission, and match end, players may move and
 
 ## Late join
 
-After a match starts, a late join is accepted while fewer than six players are connected. The late join goes to the side with fewer players. Only on a tie does the server pick randomly among sides that still have an open slot. That player cannot play until the next round.
+After a match starts, a late join is accepted while a non-reserved slot is open. The late join goes to the side with fewer players. Only on a tie does the server pick randomly among sides that still have an open slot. That player cannot play until the next round. A late join cannot take a reserved slot.
 
 A 1v1 match plus one late join becomes 2v1 on the smaller side. That 2v1 is correct. See [Lobby](lobby.md) and [Match and round phases](match-and-round-phases.md).
 
@@ -204,7 +204,7 @@ A seventh concurrent join remains refused. See [Match and round phases](match-an
 
 ## Disconnect after match start
 
-A disconnect after match start removes that player. The match continues short-handed. Remaining players keep their sides. There is no side reassignment.
+A disconnect after match start holds that player. The match continues short-handed. Remaining players keep their sides. There is no side reassignment. Reconnect uses `reconnectToken` and resumes from the next round. See [Match reconnect](reconnect.md).
 
 See [Lobby](lobby.md) and [Match and round phases](match-and-round-phases.md).
 
@@ -258,7 +258,7 @@ The headless harness proves all of the following, with no editor and no human at
 9. Movement intent is screen-relative WASD, and W moves the character upward on screen. Aim intent is the mouse. The server stays authoritative. Clients send intent. Outer walls and cover blocks stop movement.
 10. LMB is the basic-attack input. RMB, Q, E, SPACE, and F are skill inputs. Combat, input, and death are recorded in [Combat, input, and death](combat-input-death.md).
 11. A late join fills the smaller side, or either open side on a tie, and cannot play until the next round. A 1v1 start plus one late join is 2v1, and that 2v1 is correct.
-12. A disconnect after match start removes that player. The match continues short-handed. Remaining players keep their sides.
+12. A disconnect after match start holds that player. The match continues short-handed. Remaining players keep their sides.
 13. Conventional Commits stay enforced, and the harness docs describe the new check. The .NET 10 SDK prerequisite stays visible.
 
 The camera proof runs the Godot client headless and checks the classic isometric pose, the semi-fixed follow, and a stable camera for a still cursor. That is the documented camera method for this slice.
