@@ -1,0 +1,221 @@
+using System.Diagnostics;
+using System.Globalization;
+using System.Net;
+using System.Net.Sockets;
+using System.Text;
+using Antrax.Client;
+using Antrax.Rpc;
+
+namespace Antrax.UnitTests;
+
+public sealed class ClientLobbyFingerprintTests
+{
+    [Fact]
+    public async Task LobbyJoinSavesTheFingerprintAndDoesNotReuseItForAnotherHost()
+    {
+        var previousDir = Environment.GetEnvironmentVariable(RpcFingerprintStore.DirectoryVariable);
+        var previousPin = Environment.GetEnvironmentVariable(RpcFingerprintPin.EnvironmentVariable);
+        var previousLog = Environment.GetEnvironmentVariable(RpcFingerprintPin.ServerLogVariable);
+        var directory = Path.Combine(Path.GetTempPath(), "antrax-lobby-fingerprint-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+        try
+        {
+            Environment.SetEnvironmentVariable(RpcFingerprintStore.DirectoryVariable, directory);
+            Environment.SetEnvironmentVariable(RpcFingerprintPin.EnvironmentVariable, null);
+            Environment.SetEnvironmentVariable(RpcFingerprintPin.ServerLogVariable, Path.Combine(directory, "missing-server.log"));
+
+            await using var first = await FingerprintTestServer.StartAsync();
+            await using var second = await FingerprintTestServer.StartAsync();
+            Assert.NotEqual(first.Fingerprint, second.Fingerprint);
+
+            using var session = new ClientLobbySession
+            {
+                Name = "ada",
+                Host = "127.0.0.1",
+                PortText = first.Port.ToString(CultureInfo.InvariantCulture),
+            };
+            await session.JoinAsync();
+            Assert.Equal(ClientScreen.Lobby, session.Screen);
+            Assert.Equal("", session.Fingerprint);
+            Assert.True(RpcFingerprintStore.TryRead("127.0.0.1", first.Port, out var savedFirst));
+            Assert.Equal(first.Fingerprint, savedFirst);
+
+            session.Leave();
+            session.Name = "beau";
+            session.Host = "127.0.0.1";
+            session.PortText = second.Port.ToString(CultureInfo.InvariantCulture);
+            await session.JoinAsync();
+            Assert.Equal(ClientScreen.Lobby, session.Screen);
+            Assert.True(RpcFingerprintStore.TryRead("127.0.0.1", second.Port, out var savedSecond));
+            Assert.Equal(second.Fingerprint, savedSecond);
+
+            session.Leave();
+            await first.StopAsync();
+            await using var restarted = await FingerprintTestServer.StartAsync(first.Port);
+            Assert.NotEqual(first.Fingerprint, restarted.Fingerprint);
+            session.Name = "cam";
+            session.Host = "127.0.0.1";
+            session.PortText = first.Port.ToString(CultureInfo.InvariantCulture);
+            await session.JoinAsync();
+            Assert.Equal(ClientScreen.Join, session.Screen);
+            Assert.Equal("Server fingerprint does not match", session.FailureMessage);
+            Assert.DoesNotContain("JOIN_ACK", restarted.Log, StringComparison.Ordinal);
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable(RpcFingerprintStore.DirectoryVariable, previousDir);
+            Environment.SetEnvironmentVariable(RpcFingerprintPin.EnvironmentVariable, previousPin);
+            Environment.SetEnvironmentVariable(RpcFingerprintPin.ServerLogVariable, previousLog);
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task UnreadableFingerprintStoreReturnsToTheJoinScreen()
+    {
+        var previousDir = Environment.GetEnvironmentVariable(RpcFingerprintStore.DirectoryVariable);
+        var directory = Path.Combine(Path.GetTempPath(), "antrax-bad-fingerprint-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+        try
+        {
+            Environment.SetEnvironmentVariable(RpcFingerprintStore.DirectoryVariable, directory);
+            File.WriteAllText(Path.Combine(directory, "server-fingerprints.json"), "{not-json");
+            using var session = new ClientLobbySession
+            {
+                Name = "ada",
+                Host = "203.0.113.10",
+                PortText = "17777",
+            };
+            await session.JoinAsync();
+            Assert.Equal(ClientScreen.Join, session.Screen);
+            Assert.Equal("Could not read the saved server fingerprint", session.FailureMessage);
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable(RpcFingerprintStore.DirectoryVariable, previousDir);
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+}
+
+internal sealed class FingerprintTestServer : IAsyncDisposable
+{
+    private readonly Process _process;
+
+    private FingerprintTestServer(Process process, int port, string fingerprint, StringBuilder log)
+    {
+        _process = process;
+        Port = port;
+        Fingerprint = fingerprint;
+        LogBuilder = log;
+    }
+
+    public int Port { get; }
+
+    public string Fingerprint { get; }
+
+    public string Log => LogBuilder.ToString();
+
+    private StringBuilder LogBuilder { get; }
+
+    public static async Task<FingerprintTestServer> StartAsync(int? port = null)
+    {
+        var chosen = port ?? FreePort();
+        var start = new ProcessStartInfo
+        {
+            FileName = "dotnet",
+            ArgumentList = { "exec", ServerDllPath() },
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            UseShellExecute = false,
+        };
+        start.Environment["ANTRAX_HOST"] = "127.0.0.1";
+        start.Environment["ANTRAX_PORT"] = chosen.ToString(CultureInfo.InvariantCulture);
+        start.Environment.Remove("ANTRAX_JOIN_CODE");
+        var process = Process.Start(start) ?? throw new InvalidOperationException("server process did not start");
+        var log = new StringBuilder();
+        var fingerprint = "";
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+        while (!timeout.IsCancellationRequested)
+        {
+            var line = await process.StandardOutput.ReadLineAsync(timeout.Token);
+            if (line is null)
+            {
+                break;
+            }
+
+            log.AppendLine(line);
+            if (line.StartsWith("SERVER_FINGERPRINT ", StringComparison.Ordinal))
+            {
+                fingerprint = line["SERVER_FINGERPRINT ".Length..].Trim();
+            }
+
+            if (line.Contains("SERVER_READY", StringComparison.Ordinal))
+            {
+                _ = DrainAsync(process, log);
+                return new FingerprintTestServer(process, chosen, fingerprint, log);
+            }
+        }
+
+        process.Kill(entireProcessTree: true);
+        throw new InvalidOperationException("server did not print SERVER_READY");
+    }
+
+    public async Task StopAsync()
+    {
+        if (!_process.HasExited)
+        {
+            _process.Kill(entireProcessTree: true);
+            await _process.WaitForExitAsync();
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        await StopAsync();
+        _process.Dispose();
+    }
+
+    private static async Task DrainAsync(Process process, StringBuilder log)
+    {
+        try
+        {
+            while (await process.StandardOutput.ReadLineAsync() is { } line)
+            {
+                log.AppendLine(line);
+            }
+        }
+        catch (Exception)
+        {
+        }
+    }
+
+    private static int FreePort()
+    {
+        using var socket = new UdpClient(new IPEndPoint(IPAddress.Loopback, 0));
+        return ((IPEndPoint)socket.Client.LocalEndPoint!).Port;
+    }
+
+    private static string ServerDllPath()
+    {
+        var configured = Environment.GetEnvironmentVariable("ANTRAX_SERVER_DLL");
+        if (!string.IsNullOrWhiteSpace(configured) && File.Exists(configured))
+        {
+            return configured;
+        }
+
+        var directory = new DirectoryInfo(AppContext.BaseDirectory);
+        while (directory is not null)
+        {
+            var built = Path.Combine(directory.FullName, "src", "Antrax.Server", "bin", "Debug", "net10.0", "Antrax.Server.dll");
+            if (File.Exists(built))
+            {
+                return built;
+            }
+
+            directory = directory.Parent;
+        }
+
+        throw new FileNotFoundException("Build the server before the fingerprint lobby test.");
+    }
+}

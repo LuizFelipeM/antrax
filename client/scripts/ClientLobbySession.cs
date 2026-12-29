@@ -184,17 +184,21 @@ internal sealed class ClientLobbySession : IDisposable
         }
         var name = Name.Trim();
         var joinCode = JoinCode.Trim();
-        var fingerprint = RpcFingerprintPin.ResolveExpected(host, port, Fingerprint);
+        string? fingerprint;
+        try
+        {
+            fingerprint = RpcFingerprintPin.ResolveExpected(host, port, Fingerprint);
+        }
+        catch (Exception ex) when (IsFingerprintStoreFailure(ex))
+        {
+            FailStore();
+            return;
+        }
 
         Name = name;
         Host = host;
         PortText = port.ToString(CultureInfo.InvariantCulture);
         JoinCode = joinCode;
-        if (fingerprint is not null)
-        {
-            Fingerprint = fingerprint;
-        }
-
         InvalidLaunchPort = null;
         Screen = ClientScreen.Connecting;
         await _io.WaitAsync();
@@ -204,7 +208,7 @@ internal sealed class ClientLobbySession : IDisposable
             using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(RequestTimeoutSeconds));
             _client = OpenGameClient(fingerprint);
             await _client.ConnectAsync(host, port, timeout.Token);
-            RpcFingerprintStore.Remember(host, port, _client.ServerFingerprint);
+            RpcFingerprintPin.RememberHandshake(host, port, _client.ServerFingerprint);
             var result = await _client.JoinAsync(name, joinCode.Length > 0 ? joinCode : null, timeout.Token);
             if (result.ConnectionLost)
             {
@@ -226,6 +230,12 @@ internal sealed class ClientLobbySession : IDisposable
             if (IsFingerprintMismatch(ex))
             {
                 FailFingerprint();
+                return;
+            }
+
+            if (IsFingerprintStoreFailure(ex))
+            {
+                FailStore();
                 return;
             }
 
@@ -504,11 +514,34 @@ internal sealed class ClientLobbySession : IDisposable
         _readyPending = false;
     }
 
+    private void FailStore()
+    {
+        CloseChannel();
+        ClearMatch();
+        Screen = ClientScreen.Join;
+        FailureMessage = "Could not read the saved server fingerprint";
+        FocusField = null;
+        _readyPending = false;
+    }
+
     private static bool IsFingerprintMismatch(Exception ex)
     {
         for (var current = ex; current is not null; current = current.InnerException)
         {
             if (current.Message.Contains(RpcAuthReasons.FingerprintMismatch, StringComparison.Ordinal))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static bool IsFingerprintStoreFailure(Exception ex)
+    {
+        for (var current = ex; current is not null; current = current.InnerException)
+        {
+            if (current.Message.Contains(RpcFingerprintStore.UnreadableMessage, StringComparison.Ordinal))
             {
                 return true;
             }

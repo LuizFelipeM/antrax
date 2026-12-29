@@ -44,7 +44,7 @@ The unit tests cover server and client rules without starting Godot and without 
 | Combat | Character picks, fallback assignment, friendly fire off, cover blocking a shot, a walking shot launching from the resolve-tick pose, range staying measured from that launch point, a shot's final pose on the finishing snapshot, elimination, and the next-round health reset |
 | Bomb | Floor spawn, conquer pickup, plant interrupt, secure, defuse, a drop on carrier death, and that eliminating protect after a plant does not end the round |
 | Match | A timer match can reach first to 3 and return to a cleared lobby |
-| Client lobby | Join-screen validation and lobby status lines |
+| Client lobby | Join-screen validation, lobby status lines, and a saved fingerprint that stays with its host and port |
 | Match HUD | Score mapping, the swap-safe score read, round results, team colors, refused-action feedback, spectating a living teammate, and the floor aim marker pointing along facing |
 | Snapshot sync | Delivery tags, ignored late ticks, interpolation of remote bodies, remote projectiles, and the bomb, local shots drawn on the latest snapshot, and a dropped projectile omitted from the next sample |
 | UDP RPC | Byte round-trip, method ids, seal and fingerprint checks, saved fingerprints per host and port, nonce reorder, and local cheat refusals |

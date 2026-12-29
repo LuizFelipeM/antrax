@@ -16,7 +16,7 @@ internal static class LiveGameClient
         try
         {
             await client.ConnectAsync(host, port, cancellationToken).ConfigureAwait(false);
-            RpcFingerprintStore.Remember(host, port, client.ServerFingerprint);
+            RpcFingerprintPin.RememberHandshake(host, port, client.ServerFingerprint);
             return client;
         }
         catch

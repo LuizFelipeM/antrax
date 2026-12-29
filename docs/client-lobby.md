@@ -41,14 +41,14 @@ The windowed client always opens on the join screen. The join screen shows the c
 | Detail | Rule |
 | --- | --- |
 | Fields | Display name, server address, port, and join code |
-| Prefill | `ANTRAX_CLIENT_NAME`, `ANTRAX_HOST`, `ANTRAX_PORT`, and `ANTRAX_JOIN_CODE` when set. Otherwise a random `player-` name, `127.0.0.1`, `17777`, and an empty join code |
+| Prefill | `ANTRAX_CLIENT_NAME`, `ANTRAX_HOST`, `ANTRAX_PORT`, and `ANTRAX_JOIN_CODE` when set. Otherwise a random `player-` name, `127.0.0.1`, `17777`, and an empty join code. A developer launch may also set `ANTRAX_FINGERPRINT` as a pin for that run |
 | Packaged default address | Packaged builds keep `127.0.0.1` and `17777` unless `ANTRAX_HOST` or `ANTRAX_PORT` override them. A later approved release may put a playtest server address into the build |
 | Invalid launch port | The screen shows the invalid value and asks for a valid one |
 | Display name | Trim surrounding spaces and require 1 to 16 characters. The server still decides whether the name is free |
 | Server address | An IP address or a host name |
 | Port | A whole number from 1 to 65535 |
 | Join code | A masked field. Surrounding spaces are trimmed. It may be left empty for a local server that has no code |
-| Server fingerprint | Not typed on the join screen. After the handshake signature checks out, the client saves the fingerprint for that host and port. A later different fingerprint is refused before Join and never sends the join code. A loopback join may pin the fingerprint from the local server start |
+| Server fingerprint | Not typed on the join screen. After the handshake signature checks out, the client saves the fingerprint for that host and port. The saved file holds only the host, port, and public fingerprint. A later different fingerprint is refused before Join and never sends the join code. A loopback join may pin the fingerprint from the local server start |
 | Join | Click Join, or press Enter in any field |
 | While connecting | The button reads "Connecting..." and the fields are locked |
 | Time limit | 5 seconds to connect and receive `join_ack` |
@@ -127,6 +127,7 @@ After a failure the client closes the connection, clears the previous match from
 | --- | --- |
 | Server unreachable, or no `join_ack` within 5 seconds | "Could not reach the server at ADDRESS:PORT" |
 | Fingerprint mismatch | "Server fingerprint does not match" |
+| Unreadable saved fingerprint | "Could not read the saved server fingerprint" |
 | `invalid join code` | "Wrong or missing join code". The join code field is selected |
 | `lobby is full` | "The lobby is full (6 players)" |
 | `name already in use` | "That name is already in use". The name field is selected |

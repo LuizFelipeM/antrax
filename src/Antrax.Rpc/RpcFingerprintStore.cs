@@ -9,6 +9,7 @@ namespace Antrax.Rpc;
 public static class RpcFingerprintStore
 {
     public const string DirectoryVariable = "ANTRAX_FINGERPRINT_DIR";
+    public const string UnreadableMessage = "saved server fingerprint store is unreadable";
 
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -83,17 +84,20 @@ public static class RpcFingerprintStore
         try
         {
             var parsed = JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(path));
-            return parsed is null
-                ? new Dictionary<string, string>(StringComparer.Ordinal)
-                : new Dictionary<string, string>(parsed, StringComparer.Ordinal);
+            if (parsed is null)
+            {
+                throw new InvalidDataException(UnreadableMessage);
+            }
+
+            return new Dictionary<string, string>(parsed, StringComparer.Ordinal);
         }
-        catch (JsonException)
+        catch (JsonException ex)
         {
-            return new Dictionary<string, string>(StringComparer.Ordinal);
+            throw new InvalidDataException(UnreadableMessage, ex);
         }
-        catch (IOException)
+        catch (IOException ex)
         {
-            return new Dictionary<string, string>(StringComparer.Ordinal);
+            throw new InvalidDataException(UnreadableMessage, ex);
         }
     }
 

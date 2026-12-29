@@ -137,6 +137,20 @@ public static class RpcFingerprintPin
         return null;
     }
 
+    /// <summary>
+    /// Saves the fingerprint from a successful handshake. If another client
+    /// already saved a different fingerprint for this host and port, refuse.
+    /// </summary>
+    public static void RememberHandshake(string host, int port, string observed)
+    {
+        RpcFingerprintStore.Remember(host, port, observed);
+        if (RpcFingerprintStore.TryRead(host, port, out var saved)
+            && !RpcFingerprint.Matches(saved, observed))
+        {
+            throw new InvalidDataException(RpcAuthReasons.FingerprintMismatch);
+        }
+    }
+
     public static string? TryReadFromEnvironmentOrLogs()
     {
         if (TryNormalize(Environment.GetEnvironmentVariable(EnvironmentVariable), out var fromEnv))
