@@ -84,21 +84,32 @@ public sealed class ProtocolPathTests
         await using var beau = await ProtocolClient.JoinAsync(server.Port, "beau");
         await ada.RequestAsync(new ProtocolMessage { Type = MessageTypes.Ready });
         await beau.RequestAsync(new ProtocolMessage { Type = MessageTypes.Ready });
-        await WaitForPhaseAsync(ada, MatchPhases.RoundLive, TimeSpan.FromSeconds(8));
 
-        var limit = DateTime.UtcNow + TimeSpan.FromSeconds(3);
-        while (DateTime.UtcNow < limit && (ada.Snapshots.LatestArena is null || ada.Snapshots.LatestBomb is null))
+        // Pushes start in match_start, when the bomb is still none. The floor spawn is a live-round snapshot.
+        var limit = DateTime.UtcNow + TimeSpan.FromSeconds(8);
+        while (DateTime.UtcNow < limit)
         {
+            var arena = ada.Snapshots.LatestArena;
+            var bomb = ada.Snapshots.LatestBomb;
+            if (arena is { Push: true, Phase: MatchPhases.RoundLive }
+                && bomb is { Push: true, BombState: BombStates.Floor })
+            {
+                break;
+            }
+
             await Task.Delay(20);
         }
 
         Assert.NotNull(ada.Snapshots.LatestArena);
         Assert.Equal(true, ada.Snapshots.LatestArena!.Push);
+        Assert.Equal(MatchPhases.RoundLive, ada.Snapshots.LatestArena.Phase);
         Assert.NotNull(ada.Snapshots.LatestArena.Tick);
         Assert.All(ada.Snapshots.LatestArena.Players!, player => Assert.True(player.OnMap));
         Assert.NotNull(ada.Snapshots.LatestBomb);
         Assert.Equal(true, ada.Snapshots.LatestBomb!.Push);
         Assert.Equal(BombStates.Floor, ada.Snapshots.LatestBomb.BombState);
+        Assert.Equal(BombRules.SpawnX, ada.Snapshots.LatestBomb.X);
+        Assert.Equal(BombRules.SpawnY, ada.Snapshots.LatestBomb.Y);
     }
 
     [Fact]
