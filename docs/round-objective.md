@@ -80,11 +80,14 @@ Crowd-control effects and skills with an effect do not exist yet. `GameSession.A
 | --- | --- | --- |
 | The 40 s secure finishes | Conquer | `objective` |
 | Protect defuses | Protect | `objective` |
-| Either side is fully eliminated, before or after a plant | The other side | `elimination` |
+| Protect is fully eliminated before a plant | Conquer | `elimination` |
+| Conquer is fully eliminated, before or after a plant | Protect | `elimination` |
+| Protect is fully eliminated after a plant | The round stays live | none |
 | Both sides are eliminated on the same tick | Protect | `elimination` |
 | The 180 s timer expires before a plant | Protect | `timer` |
 
-- A side emptied by disconnects loses by elimination.
+- Before a plant, a side emptied by disconnects loses by elimination. After a plant, emptying protect by disconnects does not end the round.
+- After a plant, eliminating protect does not end the round. Protect can still defuse. Conquer wins when the bomb stays secure.
 - Once the bomb is planted, the 180 s timer no longer ends the round, and `timer` reports 0. The secure countdown is on `bomb`.
 - A plant that finishes at or before the timer expires succeeds.
 - If a plant or defuse finishes on the same tick its player dies, the death interrupts it.
@@ -144,7 +147,7 @@ The arena client draws flat site discs labeled A and B and a bomb marker. The ma
 
 ## Harness
 
-`dotnet run --project src/Antrax.Cli -- bomb-check` runs the earlier checks and then proves spawn, pickup, throw, plant on both sites, defuse, interrupts, death and disconnect drops, elimination after a plant, secure, and the round timer around a plant. A passing run prints `HARNESS_BOMB_CHECK_OK`. See [Harness](harness.md).
+`dotnet run --project src/Antrax.Cli -- bomb-check` runs the earlier checks and then proves spawn, pickup, throw, plant on both sites, defuse, interrupts, death and disconnect drops, that eliminating protect after a plant does not end the round, secure, and the round timer around a plant. A passing run prints `HARNESS_BOMB_CHECK_OK`. See [Harness](harness.md).
 
 ## Open details
 

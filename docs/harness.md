@@ -240,8 +240,8 @@ That command:
 3. Requires the server to reject unjoined and client-set bomb state
 4. Proves the bomb spawn, the C and G inputs, pickup, throw range, handoff, the thrower's re-pickup lock, and cover stopping a throw
 5. Proves plant and defuse interrupts, that damage does not interrupt, and a defuse win
-6. Proves a drop on carrier death, a plant on site B, and elimination after a plant
-7. Proves a drop on carrier disconnect and an interrupted defuse on defuser disconnect
+6. Proves a drop on carrier death, a plant on site B, and that eliminating protect after a plant does not end the round
+7. Proves a drop on carrier disconnect, an interrupted defuse on defuser disconnect, and that emptying protect after a plant does not end the round
 8. Starts a second server with a 1v1 match and proves that a planted round outlasts the 180-second timer, that the secure wins for conquer, and that an unfinished plant loses to the timer
 9. Stops the server
 
