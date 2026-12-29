@@ -66,6 +66,7 @@ A clean 1v1 kill takes 2.4 to 5 seconds from the first landed hit to the last.
 - Every character has a circular hitbox with a 0.4 m radius. Players pass through each other.
 - A melee swing hits each enemy whose hitbox touches the arc, unless cover lies between the two centers.
 - An accepted projectile attack resolves on the next arena tick, after that tick's movement. The bolt launches from the attacker's center at that moment and travels straight. Range is measured from that launch point and does not follow the moving shooter. Each later tick the server sweeps its path. It stops at the first enemy, cover block, or outer wall it touches, or at the end of its range.
+- On that finishing tick the server writes the impact point or the max-range point and keeps the projectile in that snapshot. The next tick removes it. A hit still applies on the finishing tick.
 - Cover blocks every attack.
 - Friendly fire is off. Attacks pass through teammates and dead bodies.
 - A projectile keeps flying if its owner dies and is removed if its owner disconnects.
@@ -116,7 +117,7 @@ The server refuses these requests with `error`:
 
 ## Client feedback
 
-The arena client draws a health bar, the player name, and the character name above each player. The local player is green, teammates are blue, and enemies are red. Projectiles and Brakk's swing use the owner's team color. A dead player is a flat gray marker. [Match HUD](match-hud.md) records the waiting view and the rest of the in-match display.
+The arena client draws a health bar, the player name, and the character name above each player. The local player is green, teammates are blue, and enemies are red. Projectiles and Brakk's swing use the owner's team color. When the latest arena snapshot no longer lists a projectile, the client drops that mesh at once, including on the per-frame draw. A dead player is a flat gray marker. [Match HUD](match-hud.md) records the waiting view and the rest of the in-match display.
 
 ## Harness
 

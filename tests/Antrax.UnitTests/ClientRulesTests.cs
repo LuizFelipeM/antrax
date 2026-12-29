@@ -76,6 +76,20 @@ public sealed class ClientRulesTests
     }
 
     [Fact]
+    public void LatestArenaDropsAProjectileTheDrawStillHolds()
+    {
+        var latest = new ProtocolMessage
+        {
+            Type = MessageTypes.Arena,
+            Projectiles = [],
+        };
+        Assert.Equal([7], CombatView.OmittedProjectileIds([7], latest));
+
+        latest.Projectiles = [new ProjectileState { ProjectileId = 7, OwnerId = 1, X = 8, Y = 0 }];
+        Assert.Empty(CombatView.OmittedProjectileIds([7], latest));
+    }
+
+    [Fact]
     public void LobbyStatusLinesMatchTheRoster()
     {
         Assert.Equal("Waiting for another player", ClientLobbySession.StatusFor([Player(1, ready: false)]));

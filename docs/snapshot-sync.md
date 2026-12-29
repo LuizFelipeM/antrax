@@ -55,6 +55,8 @@ The windowed client stores the last two arena snapshots and the last two bomb sn
 - other projectiles between those snapshots
 - the bomb between those snapshots
 
+A projectile that reaches max range or an impact stays in one snapshot at that final pose, then the next snapshot omits it. The client draws that final pose, then drops the mesh as soon as the latest arena snapshot no longer lists that projectile, including on the per-frame draw.
+
 The interpolation delay is 20 ms, one arena tick. The client does not predict the local character in this slice.
 
 ## UDP RPC

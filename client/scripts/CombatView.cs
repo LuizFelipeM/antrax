@@ -67,6 +67,20 @@ public partial class CombatView : Node3D
         return state.Phase == MatchPhases.RoundLive && player.Alive == false;
     }
 
+    /// <summary>
+    /// Drawn projectile ids that the latest arena snapshot no longer lists.
+    /// </summary>
+    public static IReadOnlyList<int> OmittedProjectileIds(IEnumerable<int> drawn, ProtocolMessage latest)
+    {
+        var live = new HashSet<int>();
+        foreach (var projectile in latest.Projectiles ?? [])
+        {
+            live.Add(projectile.ProjectileId);
+        }
+
+        return drawn.Where(id => !live.Contains(id)).ToArray();
+    }
+
     public static Color SideColor(string? side)
     {
         return side == LobbySides.Protect ? new Color(0.3f, 0.6f, 1f) : new Color(1f, 0.55f, 0.2f);
@@ -223,7 +237,9 @@ public partial class CombatView : Node3D
             }
         }
 
-        foreach (var projectile in state.Projectiles ?? [])
+        var latest = motion.Arena ?? state;
+        DropOmittedProjectiles(latest);
+        foreach (var projectile in latest.Projectiles ?? [])
         {
             if (!_projectiles.TryGetValue(projectile.ProjectileId, out var mesh))
             {
@@ -246,10 +262,8 @@ public partial class CombatView : Node3D
 
     private void ApplyProjectiles(ProtocolMessage state, int playerId, List<ProjectileState> projectiles)
     {
-        var seen = new HashSet<int>();
         foreach (var projectile in projectiles)
         {
-            seen.Add(projectile.ProjectileId);
             if (!_projectiles.TryGetValue(projectile.ProjectileId, out var mesh))
             {
                 var radius = (float)(Characters.Find(projectile.Character)?.ProjectileRadiusMeters ?? 0.2);
@@ -270,7 +284,12 @@ public partial class CombatView : Node3D
             mesh.Position = ArenaCamera.WorldFromMap(projectile.X, projectile.Y, 0.7);
         }
 
-        foreach (var id in _projectiles.Keys.Where(id => !seen.Contains(id)).ToArray())
+        DropOmittedProjectiles(state);
+    }
+
+    private void DropOmittedProjectiles(ProtocolMessage latest)
+    {
+        foreach (var id in OmittedProjectileIds(_projectiles.Keys, latest))
         {
             _projectiles[id].QueueFree();
             _projectiles.Remove(id);

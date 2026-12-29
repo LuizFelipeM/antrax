@@ -74,6 +74,21 @@ public sealed class TransportSyncTests
     }
 
     [Fact]
+    public void LatestSnapshotOmitsAProjectileThePreviousSnapshotStillHeld()
+    {
+        var buffer = new SnapshotBuffer();
+        var t0 = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        buffer.Ingest(Arena(tick: 1, x: 0, remoteX: 0, projectileX: 7.6), t0);
+        var gone = Arena(tick: 2, x: 0, remoteX: 0, projectileX: 8);
+        gone.Projectiles = [];
+        buffer.Ingest(gone, t0.AddMilliseconds(20));
+
+        var sample = buffer.Sample(t0.AddMilliseconds(40), TimeSpan.FromMilliseconds(20), localPlayerId: 1);
+        Assert.Empty(sample.Projectiles);
+        Assert.Empty(buffer.LatestArena?.Projectiles ?? []);
+    }
+
+    [Fact]
     public void FirstSnapshotHoldsUntilASecondSnapshotArrives()
     {
         var buffer = new SnapshotBuffer();
