@@ -608,7 +608,7 @@ internal static class HarnessLobbyClient
             cancellationToken.ThrowIfCancellationRequested();
             try
             {
-                return await TcpGameClient.OpenAsync(host, port, cancellationToken);
+                return await LiveGameClient.OpenAsync(host, port, cancellationToken);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {

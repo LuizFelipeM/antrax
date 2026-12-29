@@ -116,8 +116,10 @@ internal static class HarnessArenaClient
         var after = await AssertScreenMoveAsync(channel, playerId, view, "A", (false, true, false, false), new Vector2(-1, 0), timeout.Token);
         GD.Print($"CLIENT_WASD playerId={playerId} fromX={before.X} fromY={before.Y} wX={afterW.X} wY={afterW.Y} toX={after.X} toY={after.Y}");
 
-        await channel.SendAsync(new ProtocolMessage { Type = MessageTypes.Aim, AimX = 1.5, AimY = -2.5 }, timeout.Token);
-        var aimed = await channel.ReceiveAsync(timeout.Token);
+        var aimed = await LiveGameClient.ExchangeAsync(
+            channel,
+            new ProtocolMessage { Type = MessageTypes.Aim, AimX = 1.5, AimY = -2.5 },
+            timeout.Token);
         if (aimed.Type != MessageTypes.Arena)
         {
             throw new InvalidOperationException($"Expected arena after aim, got type={aimed.Type} error={aimed.Error}");
@@ -719,8 +721,10 @@ internal static class HarnessArenaClient
 
     private static async Task SendMoveAsync(IGameClient channel, bool w, bool a, bool s, bool d, CancellationToken cancellationToken)
     {
-        await channel.SendAsync(new ProtocolMessage { Type = MessageTypes.Move, W = w, A = a, S = s, D = d }, cancellationToken);
-        var reply = await channel.ReceiveAsync(cancellationToken);
+        var reply = await LiveGameClient.ExchangeAsync(
+            channel,
+            new ProtocolMessage { Type = MessageTypes.Move, W = w, A = a, S = s, D = d },
+            cancellationToken);
         if (reply.Type != MessageTypes.Arena)
         {
             throw new InvalidOperationException($"Expected arena after move, got type={reply.Type} error={reply.Error}");
@@ -735,7 +739,7 @@ internal static class HarnessArenaClient
             cancellationToken.ThrowIfCancellationRequested();
             try
             {
-                return await TcpGameClient.OpenAsync(host, port, cancellationToken);
+                return await LiveGameClient.OpenAsync(host, port, cancellationToken);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {

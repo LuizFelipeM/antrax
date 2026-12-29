@@ -713,7 +713,7 @@ internal sealed class HarnessMatchClient : IDisposable
 
     private async Task<Peer> JoinAsync(string name)
     {
-        var channel = await TcpGameClient.OpenAsync(_host, _port, _token);
+        var channel = await LiveGameClient.OpenAsync(_host, _port, _token);
         try
         {
             await channel.SendAsync(new ProtocolMessage { Type = MessageTypes.Join, Name = name }, _token);
@@ -762,8 +762,7 @@ internal sealed class HarnessMatchClient : IDisposable
         await peer.Gate.WaitAsync(_token);
         try
         {
-            await peer.Channel.SendAsync(message, _token);
-            var reply = await peer.Channel.ReceiveAsync(_token);
+            var reply = await LiveGameClient.ExchangeAsync(peer.Channel, message, _token);
             peer.LastSent = DateTime.UtcNow;
             return reply;
         }

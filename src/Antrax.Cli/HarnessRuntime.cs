@@ -102,6 +102,7 @@ internal sealed class HarnessRuntime
 
     public void WaitForServerOrFail(LogFile log, string label)
     {
+        Environment.SetEnvironmentVariable(Antrax.Rpc.RpcFingerprintPin.ServerLogVariable, LogPath("server.log"));
         if (!ServerClientCommands.WaitForServer(Host, Port))
         {
             log.TeeError($"{label} server is not accepting connections on {Host}:{PortText}");
@@ -245,6 +246,8 @@ internal sealed class HarnessRuntime
             ["ANTRAX_HOST"] = Host,
             ["ANTRAX_PORT"] = PortText,
             ["ANTRAX_JOIN_CODE"] = JoinCodeValue,
+            ["ANTRAX_FINGERPRINT"] = Antrax.Rpc.RpcFingerprintPin.TryReadFromFile(LogPath("server.log")),
+            ["ANTRAX_SERVER_LOG"] = LogPath("server.log"),
         };
     }
 }

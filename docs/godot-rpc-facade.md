@@ -2,7 +2,7 @@
 
 [Back to index](index.md)
 
-This page records the Godot node facade for Antrax UDP RPC. The live windowed client still joins over TCP newline JSON. A later cutover can point the lobby and arena at this facade.
+This page records the Godot node facade for Antrax UDP RPC. The live windowed client joins over encrypted UDP RPC through `IGameClient`. The lobby and arena do not instance the facade.
 
 Before any client build, install a .NET 10 SDK. A `dotnet` runtime alone is not enough, because `global.json` requires SDK 10.0.100. Godot .NET is required to build the client.
 
@@ -29,6 +29,6 @@ Move and aim use unreliable ordered delivery. Every other current client call us
 
 ## Live client
 
-`ClientLobbySession` still constructs `TcpGameClient`. `ArenaPlay` still sends intent through that session. The join screen, lobby, and arena scenes do not instance `AntraxRpcNode`. Default tests still start the C# server on TCP and do not start Godot.
+`ClientLobbySession` constructs `UdpGameClient`. `ArenaPlay` still sends intent through that session. The join screen, lobby, and arena scenes do not instance `AntraxRpcNode`. Default tests start the C# server on UDP and do not start Godot.
 
-The facade does not listen on UDP, does not run the auth handshake, and does not encrypt. Those pieces belong to the shared RPC project and a later live-path cutover.
+The facade does not listen on UDP, does not run the auth handshake, and does not encrypt. Those pieces belong to the shared RPC project and the live UDP client.

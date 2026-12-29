@@ -5,14 +5,6 @@ internal sealed class PlayerIds
     private readonly object _gate = new();
     private int _next;
 
-    public int Next()
-    {
-        lock (_gate)
-        {
-            return ++_next;
-        }
-    }
-
     public bool TryJoin(GameSession session, string name, out int playerId, out JoinAttempt attempt)
     {
         lock (_gate)

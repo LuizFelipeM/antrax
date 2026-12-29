@@ -8,6 +8,8 @@
     <InvariantGlobalization>true</InvariantGlobalization>
   </PropertyGroup>
   <ItemGroup>
+    <ProjectReference Include="..\Antrax.Protocol\Antrax.Protocol.csproj" />
+    <ProjectReference Include="..\Antrax.Rpc\Antrax.Rpc.csproj" />
     <InternalsVisibleTo Include="Antrax.UnitTests" />
   </ItemGroup>
 </Project>

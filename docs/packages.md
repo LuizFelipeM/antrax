@@ -28,7 +28,7 @@ The packaged server is a self-contained `linux-x64` build for Ubuntu. It needs n
 
 This step does not ship a Windows server package. This step does not ship an Alpine or musl server package. Alpine uses musl, so it would need a separate `linux-musl-x64` build. That choice is left for later.
 
-The packaged server listens on `127.0.0.1:17777` unless `ANTRAX_HOST` or `ANTRAX_PORT` override those values. That process binds TCP and UDP on the same port. Packaged clients still join over TCP. A server bound beyond loopback needs a join code. Developer starts use `--host`, `--port`, and `--join-code`. See [Client lobby](client-lobby.md) and [Developer CLI](cli.md).
+The packaged server listens on UDP `127.0.0.1:17777` unless `ANTRAX_HOST` or `ANTRAX_PORT` override those values. Packaged clients join over UDP RPC. A server bound beyond loopback needs a join code. Developer starts use `--host`, `--port`, and `--join-code`. See [Client lobby](client-lobby.md) and [Developer CLI](cli.md).
 
 ## Join screen
 
@@ -77,7 +77,7 @@ A passing run prints `EXPORTED_CLIENT_CHECK_OK`. Ordinary checks stay [Tests](te
    ```
 
 2. Extract the client archive for this machine and open the client two or more times.
-3. Join each window with a different name, `127.0.0.1`, port `17777`, and the same join code.
+3. Join each window with a different name, `127.0.0.1`, port `17777`, the server fingerprint, and the same join code. A loopback join may pin the fingerprint from the local server start.
 
 The packaged server archive remains available. Extract `Antrax-server-linux-x64.tar.gz` and run `./Antrax.Server` when Docker is not used. That loopback start needs no join code unless one is set.
 

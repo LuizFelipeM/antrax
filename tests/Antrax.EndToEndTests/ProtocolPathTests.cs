@@ -4,6 +4,7 @@ using System.Net;
 using System.Net.Sockets;
 using System.Text;
 using Antrax.Protocol;
+using Antrax.Rpc;
 
 namespace Antrax.EndToEndTests;
 
@@ -13,8 +14,8 @@ public sealed class ProtocolPathTests
     public async Task ShortClientAndServerPathOverTheProtocol()
     {
         await using var server = await TestServer.StartAsync();
-        await using var ada = await ProtocolClient.JoinAsync(server.Port, "ada");
-        await using var beau = await ProtocolClient.JoinAsync(server.Port, "beau");
+        await using var ada = await ProtocolClient.JoinAsync(server.Port, server.Fingerprint, "ada");
+        await using var beau = await ProtocolClient.JoinAsync(server.Port, server.Fingerprint, "beau");
 
         Assert.NotEqual(ada.PlayerId, beau.PlayerId);
 
@@ -57,11 +58,8 @@ public sealed class ProtocolPathTests
         Assert.Equal(MatchPhases.RoundLive, arena.Phase);
         Assert.All(arena.Players!, player => Assert.True(player.OnMap));
 
-        Assert.Equal(MessageTypes.Arena, (await ada.RequestAsync(new ProtocolMessage
-        {
-            Type = MessageTypes.Move,
-            W = true,
-        })).Type);
+        await ada.SendIntentAsync(new ProtocolMessage { Type = MessageTypes.Move, W = true });
+        Assert.Equal(MessageTypes.Arena, (await ada.RequestAsync(new ProtocolMessage { Type = MessageTypes.Arena })).Type);
 
         await ada.SendIntentAsync(new ProtocolMessage { Type = MessageTypes.Move, W = true });
         await ada.SendIntentAsync(new ProtocolMessage { Type = MessageTypes.Aim, AimX = 1, AimY = 0 });
@@ -81,8 +79,8 @@ public sealed class ProtocolPathTests
     public async Task ServerPushesArenaAndBombSnapshotsWithoutAPoll()
     {
         await using var server = await TestServer.StartAsync();
-        await using var ada = await ProtocolClient.JoinAsync(server.Port, "ada");
-        await using var beau = await ProtocolClient.JoinAsync(server.Port, "beau");
+        await using var ada = await ProtocolClient.JoinAsync(server.Port, server.Fingerprint, "ada");
+        await using var beau = await ProtocolClient.JoinAsync(server.Port, server.Fingerprint, "beau");
         await ada.RequestAsync(new ProtocolMessage { Type = MessageTypes.Ready });
         await beau.RequestAsync(new ProtocolMessage { Type = MessageTypes.Ready });
 
@@ -117,8 +115,8 @@ public sealed class ProtocolPathTests
     public async Task DuplicateNameSeventhJoinAndJoinCodeAreRefused()
     {
         await using var open = await TestServer.StartAsync();
-        await using var first = await ProtocolClient.JoinAsync(open.Port, "ada");
-        var duplicate = await ProtocolClient.TryJoinAsync(open.Port, "ada");
+        await using var first = await ProtocolClient.JoinAsync(open.Port, open.Fingerprint, "ada");
+        var duplicate = await ProtocolClient.TryJoinAsync(open.Port, open.Fingerprint, "ada");
         Assert.Equal("name already in use", duplicate.Error);
 
         var extras = new List<ProtocolClient>();
@@ -126,10 +124,10 @@ public sealed class ProtocolPathTests
         {
             for (var i = 2; i <= 6; i++)
             {
-                extras.Add(await ProtocolClient.JoinAsync(open.Port, $"p{i}"));
+                extras.Add(await ProtocolClient.JoinAsync(open.Port, open.Fingerprint, $"p{i}"));
             }
 
-            var seventh = await ProtocolClient.TryJoinAsync(open.Port, "p7");
+            var seventh = await ProtocolClient.TryJoinAsync(open.Port, open.Fingerprint, "p7");
             Assert.Equal("lobby is full", seventh.Error);
         }
         finally
@@ -141,11 +139,11 @@ public sealed class ProtocolPathTests
         }
 
         await using var locked = await TestServer.StartAsync(joinCode: "abcdefgh");
-        var missing = await ProtocolClient.TryJoinAsync(locked.Port, "ada");
+        var missing = await ProtocolClient.TryJoinAsync(locked.Port, locked.Fingerprint, "ada");
         Assert.Equal("invalid join code", missing.Error);
-        var wrong = await ProtocolClient.TryJoinAsync(locked.Port, "ada", "wrongcode");
+        var wrong = await ProtocolClient.TryJoinAsync(locked.Port, locked.Fingerprint, "ada", "wrongcode");
         Assert.Equal("invalid join code", wrong.Error);
-        await using var accepted = await ProtocolClient.JoinAsync(locked.Port, "ada", "abcdefgh");
+        await using var accepted = await ProtocolClient.JoinAsync(locked.Port, locked.Fingerprint, "ada", "abcdefgh");
         Assert.True(accepted.PlayerId > 0);
     }
 
@@ -153,12 +151,12 @@ public sealed class ProtocolPathTests
     public async Task PlayerIdsAreNotReusedAndALostConnectionLeavesTheOtherPlayer()
     {
         await using var server = await TestServer.StartAsync();
-        var ada = await ProtocolClient.JoinAsync(server.Port, "ada");
+        var ada = await ProtocolClient.JoinAsync(server.Port, server.Fingerprint, "ada");
         var firstId = ada.PlayerId;
         await ada.DisposeAsync();
 
-        await using var beau = await ProtocolClient.JoinAsync(server.Port, "beau");
-        await using var cam = await ProtocolClient.JoinAsync(server.Port, "cam");
+        await using var beau = await ProtocolClient.JoinAsync(server.Port, server.Fingerprint, "beau");
+        await using var cam = await ProtocolClient.JoinAsync(server.Port, server.Fingerprint, "cam");
         Assert.NotEqual(firstId, cam.PlayerId);
         var session = await beau.RequestAsync(new ProtocolMessage { Type = MessageTypes.Session });
         Assert.Equal(2, session.Players?.Count);
@@ -169,7 +167,7 @@ public sealed class ProtocolPathTests
     public async Task IdleClientIsDisconnectedAfterTheTimeout()
     {
         await using var server = await TestServer.StartAsync(idleScale: 60);
-        await using var ada = await ProtocolClient.JoinAsync(server.Port, "ada");
+        await using var ada = await ProtocolClient.JoinAsync(server.Port, server.Fingerprint, "ada");
         await Task.Delay(TimeSpan.FromSeconds(3));
         await Assert.ThrowsAnyAsync<Exception>(() => ada.RequestAsync(new ProtocolMessage { Type = MessageTypes.Ping, Id = "idle" }));
     }
@@ -314,11 +312,8 @@ internal sealed class TestServer : IAsyncDisposable
 
     private static int FreePort()
     {
-        var listener = new TcpListener(IPAddress.Loopback, 0);
-        listener.Start();
-        var port = ((IPEndPoint)listener.LocalEndpoint).Port;
-        listener.Stop();
-        return port;
+        using var socket = new UdpClient(new IPEndPoint(IPAddress.Loopback, 0));
+        return ((IPEndPoint)socket.Client.LocalEndPoint!).Port;
     }
 
     private static string ServerDllPath()
@@ -372,9 +367,9 @@ internal sealed class ProtocolClient : IAsyncDisposable
 
     public string? Error { get; private init; }
 
-    public static async Task<ProtocolClient> JoinAsync(int port, string name, string? joinCode = null)
+    public static async Task<ProtocolClient> JoinAsync(int port, string fingerprint, string name, string? joinCode = null)
     {
-        var attempt = await ConnectAndJoinAsync(port, name, joinCode);
+        var attempt = await ConnectAndJoinAsync(port, fingerprint, name, joinCode);
         if (attempt.Client is null)
         {
             throw new InvalidOperationException($"join failed: {attempt.Error}");
@@ -383,9 +378,9 @@ internal sealed class ProtocolClient : IAsyncDisposable
         return attempt.Client;
     }
 
-    public static async Task<(string? Error, int PlayerId)> TryJoinAsync(int port, string name, string? joinCode = null)
+    public static async Task<(string? Error, int PlayerId)> TryJoinAsync(int port, string fingerprint, string name, string? joinCode = null)
     {
-        var attempt = await ConnectAndJoinAsync(port, name, joinCode);
+        var attempt = await ConnectAndJoinAsync(port, fingerprint, name, joinCode);
         if (attempt.Client is not null)
         {
             await attempt.Client.DisposeAsync();
@@ -418,9 +413,9 @@ internal sealed class ProtocolClient : IAsyncDisposable
         return await _channel.RequestAsync(message, timeout.Token);
     }
 
-    private static async Task<(ProtocolClient? Client, string? Error)> ConnectAndJoinAsync(int port, string name, string? joinCode)
+    private static async Task<(ProtocolClient? Client, string? Error)> ConnectAndJoinAsync(int port, string fingerprint, string name, string? joinCode)
     {
-        var channel = await TcpGameClient.OpenAsync("127.0.0.1", port, CancellationToken.None);
+        var channel = await UdpGameClient.OpenAsync("127.0.0.1", port, fingerprint, CancellationToken.None);
         var result = await channel.JoinAsync(name, joinCode, CancellationToken.None);
         if (result.ConnectionLost)
         {

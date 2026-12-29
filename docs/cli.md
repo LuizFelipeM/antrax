@@ -29,7 +29,7 @@ Every parameter that used to be an environment variable is a flag. The join code
 | Flag | Short | Default | Meaning |
 | --- | --- | --- | --- |
 | `--host` | | `127.0.0.1` | Server bind address and client connect host |
-| `--port` | `-p` | `17777` | TCP port used by the CLI, whole number from 1 to 65535. The server also binds UDP on that same number |
+| `--port` | `-p` | `17777` | UDP port used by the CLI, whole number from 1 to 65535 |
 | `--join-code` | `-jc` | unset | Join code. Trimmed. Empty counts as unset. A set code must be at least 8 characters |
 | `--log-dir` | `-ld` | command-specific | Log directory for that command |
 | `--tools-dir` | `-td` | `~/.local` | Where `ensure-tools` installs Godot |

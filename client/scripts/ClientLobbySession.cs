@@ -1,5 +1,6 @@
 using System.Globalization;
 using Antrax.Protocol;
+using Antrax.Rpc;
 
 namespace Antrax.Client;
 
@@ -17,6 +18,7 @@ internal enum JoinField
     Host,
     Port,
     JoinCode,
+    Fingerprint,
 }
 
 internal sealed class LobbyRow
@@ -58,7 +60,7 @@ internal sealed class ClientLobbySession : IDisposable
     public const int LobbyRefreshMilliseconds = 250;
 
     private readonly SemaphoreSlim _io = new(1, 1);
-    private TcpGameClient? _client;
+    private UdpGameClient? _client;
     private bool _disposed;
     private bool _readyPending;
     private List<SessionPlayer> _players = [];
@@ -72,6 +74,8 @@ internal sealed class ClientLobbySession : IDisposable
     public string PortText { get; set; } = ProtocolDefaults.Port.ToString(CultureInfo.InvariantCulture);
 
     public string JoinCode { get; set; } = "";
+
+    public string Fingerprint { get; set; } = "";
 
     public string? FailureMessage { get; private set; }
 
@@ -118,6 +122,8 @@ internal sealed class ClientLobbySession : IDisposable
 
         var joinCode = Environment.GetEnvironmentVariable("ANTRAX_JOIN_CODE");
         session.JoinCode = string.IsNullOrWhiteSpace(joinCode) ? "" : joinCode.Trim();
+        var fingerprint = Environment.GetEnvironmentVariable(RpcFingerprintPin.EnvironmentVariable);
+        session.Fingerprint = string.IsNullOrWhiteSpace(fingerprint) ? "" : fingerprint.Trim();
         return session;
     }
 
@@ -147,6 +153,22 @@ internal sealed class ClientLobbySession : IDisposable
             return false;
         }
 
+        if (!string.IsNullOrWhiteSpace(Fingerprint) && !RpcFingerprintPin.TryNormalize(Fingerprint, out _))
+        {
+            reason = "Server fingerprint must be 64 hexadecimal characters";
+            FocusField = JoinField.Fingerprint;
+            return false;
+        }
+
+        if (!RpcFingerprintPin.IsLoopbackHost(Host)
+            && !RpcFingerprintPin.TryNormalize(Fingerprint, out _)
+            && !RpcFingerprintPin.TryNormalize(Environment.GetEnvironmentVariable(RpcFingerprintPin.EnvironmentVariable), out _))
+        {
+            reason = "Server fingerprint is required";
+            FocusField = JoinField.Fingerprint;
+            return false;
+        }
+
         reason = "";
         return true;
     }
@@ -173,10 +195,19 @@ internal sealed class ClientLobbySession : IDisposable
         }
         var name = Name.Trim();
         var joinCode = JoinCode.Trim();
+        if (!RpcFingerprintPin.TryResolve(host, Fingerprint, out var fingerprint, out var fingerprintReason))
+        {
+            Screen = ClientScreen.Join;
+            FailureMessage = fingerprintReason;
+            FocusField = JoinField.Fingerprint;
+            return;
+        }
+
         Name = name;
         Host = host;
         PortText = port.ToString(CultureInfo.InvariantCulture);
         JoinCode = joinCode;
+        Fingerprint = fingerprint;
         InvalidLaunchPort = null;
         Screen = ClientScreen.Connecting;
         await _io.WaitAsync();
@@ -184,7 +215,7 @@ internal sealed class ClientLobbySession : IDisposable
         {
             CloseChannel();
             using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(RequestTimeoutSeconds));
-            _client = new TcpGameClient { QueueReplies = false };
+            _client = OpenGameClient(fingerprint);
             await _client.ConnectAsync(host, port, timeout.Token);
             var result = await _client.JoinAsync(name, joinCode.Length > 0 ? joinCode : null, timeout.Token);
             if (result.ConnectionLost)
@@ -202,8 +233,14 @@ internal sealed class ClientLobbySession : IDisposable
             PlayerId = result.PlayerId;
             Screen = ClientScreen.Lobby;
         }
-        catch (Exception)
+        catch (Exception ex)
         {
+            if (IsFingerprintMismatch(ex))
+            {
+                FailFingerprint();
+                return;
+            }
+
             FailUnreachable(host, port);
             return;
         }
@@ -424,6 +461,12 @@ internal sealed class ClientLobbySession : IDisposable
         CloseChannel();
         ClearMatch();
         Screen = ClientScreen.Join;
+        if (string.Equals(error, RpcAuthReasons.FingerprintMismatch, StringComparison.Ordinal))
+        {
+            FailFingerprint();
+            return;
+        }
+
         if (string.Equals(error, "invalid join code", StringComparison.Ordinal))
         {
             FailureMessage = "Wrong or missing join code";
@@ -463,6 +506,29 @@ internal sealed class ClientLobbySession : IDisposable
         _readyPending = false;
     }
 
+    private void FailFingerprint()
+    {
+        CloseChannel();
+        ClearMatch();
+        Screen = ClientScreen.Join;
+        FailureMessage = "Server fingerprint does not match";
+        FocusField = JoinField.Fingerprint;
+        _readyPending = false;
+    }
+
+    private static bool IsFingerprintMismatch(Exception ex)
+    {
+        for (var current = ex; current is not null; current = current.InnerException)
+        {
+            if (current.Message.Contains(RpcAuthReasons.FingerprintMismatch, StringComparison.Ordinal))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     private void ClearMatch()
     {
         PlayerId = 0;
@@ -471,6 +537,11 @@ internal sealed class ClientLobbySession : IDisposable
     }
 
     private readonly SnapshotBuffer _emptySnapshots = new();
+
+    private static UdpGameClient OpenGameClient(string fingerprint)
+    {
+        return new UdpGameClient(fingerprint) { QueueReplies = false };
+    }
 
     private void CloseChannel()
     {

@@ -3,7 +3,7 @@ namespace Antrax.Cli;
 internal static class CommandCatalog
 {
     private static readonly ParameterSpec Host = new("host", null, "Server bind address and client connect host. localhost is treated as 127.0.0.1.", "127.0.0.1");
-    private static readonly ParameterSpec Port = new("port", "p", "TCP port, a whole number from 1 to 65535.", "17777");
+    private static readonly ParameterSpec Port = new("port", "p", "UDP port, a whole number from 1 to 65535.", "17777");
     private static readonly ParameterSpec Join = new("join-code", "jc", "Join code. Trimmed. Empty counts as unset. A set code must be at least 8 characters.", Secret: true);
     private static readonly ParameterSpec HarnessLog = new("log-dir", "ld", "Harness log directory.", "logs/harness");
     private static readonly ParameterSpec Tools = new("tools-dir", "td", "Directory where ensure-tools installs Godot.", "~/.local");

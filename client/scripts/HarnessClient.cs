@@ -103,7 +103,7 @@ public partial class HarnessClient : Node
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
 
         GD.Print($"CLIENT_CONNECT host={host} port={port}");
-        using var channel = await TcpGameClient.OpenAsync(host, port, timeout.Token);
+        using var channel = await LiveGameClient.OpenAsync(host, port, timeout.Token);
 
         var joinAck = await JoinAsync(channel, name, timeout.Token);
         GD.Print($"CLIENT_JOIN_ACK playerId={joinAck.PlayerId}");
@@ -131,7 +131,7 @@ public partial class HarnessClient : Node
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(45));
 
         GD.Print($"CLIENT_CONNECT host={host} port={port} role={role} name={name}");
-        using var channel = await TcpGameClient.OpenAsync(host, port, timeout.Token);
+        using var channel = await LiveGameClient.OpenAsync(host, port, timeout.Token);
 
         var joinAck = await JoinAsync(channel, name, timeout.Token);
         var playerId = joinAck.PlayerId!.Value;
@@ -205,7 +205,7 @@ public partial class HarnessClient : Node
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(90));
 
         GD.Print($"CLIENT_CONNECT host={host} port={port} role={role} name={name}");
-        using var channel = await TcpGameClient.OpenAsync(host, port, timeout.Token);
+        using var channel = await LiveGameClient.OpenAsync(host, port, timeout.Token);
 
         var joinAck = await JoinAsync(channel, name, timeout.Token);
         var playerId = joinAck.PlayerId!.Value;

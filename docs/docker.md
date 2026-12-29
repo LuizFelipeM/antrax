@@ -17,8 +17,8 @@ Before building the image, install Docker. The image build uses a .NET 10 SDK in
 | Windows server | Out of this step |
 | Local tag | `antrax-server` |
 | Join code | Passed in at start with `--join-code` / `-jc`. Never baked into the image |
-| Listen address | `0.0.0.0:17777` inside the container, TCP and UDP |
-| Host port | `17777`, the existing default. The published mapping stays TCP |
+| Listen address | `0.0.0.0:17777` inside the container, UDP |
+| Host port | `17777`, the existing default. The published mapping is UDP |
 
 The container binds beyond loopback so the published host port can reach the server. A server bound that way refuses to start without a join code of at least 8 characters. See [Client lobby](client-lobby.md).
 
@@ -44,7 +44,7 @@ dotnet run --project src/Antrax.Cli -- docker-start --join-code 'replace-with-yo
 
 That command builds `antrax-server` if the local image is missing, then runs it in the foreground. Stop it with Ctrl+C.
 
-Players join `127.0.0.1` on a local machine, or the host address for an online start, with port `17777` and the same join code. Client downloads stay the Windows and Linux packages.
+Players join `127.0.0.1` on a local machine, or the host address for an online start, with port `17777`, the server fingerprint printed as `SERVER_FINGERPRINT`, and the same join code. Client downloads stay the Windows and Linux packages.
 
 The equivalent Docker commands are:
 
@@ -52,7 +52,7 @@ The equivalent Docker commands are:
 docker build -t antrax-server .
 docker run --rm --name antrax-server \
   -e ANTRAX_JOIN_CODE='replace-with-your-code' \
-  -p 17777:17777 \
+  -p 17777:17777/udp \
   antrax-server
 ```
 

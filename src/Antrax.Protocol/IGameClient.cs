@@ -27,7 +27,7 @@ public interface IGameClient : IDisposable
 
     /// <summary>
     /// Sends intent without waiting for a snapshot. Move and aim are tagged
-    /// unreliable even though TCP still delivers them reliably.
+    /// unreliable ordered on the UDP adapter.
     /// </summary>
     Task SendIntentAsync(ProtocolMessage message, CancellationToken cancellationToken);
 

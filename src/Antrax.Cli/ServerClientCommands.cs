@@ -1,4 +1,4 @@
-using System.Net.Sockets;
+using Antrax.Rpc;
 
 namespace Antrax.Cli;
 
@@ -147,20 +147,19 @@ internal static class ServerClientCommands
     {
         for (var i = 0; i < 50; i++)
         {
-            try
+            var fingerprint = RpcFingerprintPin.TryReadFromEnvironmentOrLogs();
+            if (fingerprint is not null)
             {
-                using var client = new TcpClient();
-                var connect = client.ConnectAsync(host, port);
-                if (connect.Wait(200) && client.Connected)
+                try
                 {
+                    using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(2));
+                    var client = UdpGameClient.OpenAsync(host, port, fingerprint, timeout.Token).GetAwaiter().GetResult();
+                    client.Dispose();
                     return true;
                 }
-            }
-            catch (SocketException)
-            {
-            }
-            catch (AggregateException)
-            {
+                catch (Exception)
+                {
+                }
             }
 
             Thread.Sleep(100);
@@ -177,6 +176,8 @@ internal static class ServerClientCommands
             ["ANTRAX_PORT"] = CliDefaults.PortText(args),
             ["ANTRAX_JOIN_CODE"] = joinCode,
             ["ANTRAX_CLIENT_NAME"] = CliDefaults.OptionalFlagOrEnv(args, "client-name", "ANTRAX_CLIENT_NAME"),
+            ["ANTRAX_FINGERPRINT"] = RpcFingerprintPin.TryReadFromEnvironmentOrLogs(),
+            ["ANTRAX_SERVER_LOG"] = Path.Combine(CliDefaults.HarnessLogDir(args), "server.log"),
         };
     }
 

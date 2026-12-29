@@ -23,8 +23,7 @@ if (clock.IsScaled)
 
 using var identity = RpcServerIdentity.Create();
 Console.WriteLine($"SERVER_FINGERPRINT {identity.FingerprintHex}");
-var listener = TcpMessageTransport.Listen(bindAddress, port);
-var udpListener = UdpMessageTransport.Listen(bindAddress, port, identity);
+var listener = UdpMessageTransport.Listen(bindAddress, port, identity);
 Console.WriteLine($"SERVER_READY host={bindAddress} port={port}");
 Console.Out.Flush();
 
@@ -33,67 +32,31 @@ var session = new GameSession(clock);
 var joinedClients = new JoinedClients();
 _ = Task.Run(() => RunPhaseClockAsync(session, cts.Token), cts.Token);
 _ = Task.Run(() => RunArenaClockAsync(session, joinedClients, cts.Token), cts.Token);
-var tcpAccept = AcceptTcpAsync();
-var udpAccept = AcceptUdpAsync();
 try
 {
-    await Task.WhenAll(tcpAccept, udpAccept).ConfigureAwait(false);
+    while (!cts.IsCancellationRequested)
+    {
+        IMessageChannel channel;
+        try
+        {
+            channel = await listener.AcceptAsync(cts.Token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            break;
+        }
+
+        _ = Task.Run(() => HandleClientAsync(channel, session, joinedClients, joinCode, playerIds, cts.Token), cts.Token);
+    }
+}
+catch (OperationCanceledException)
+{
 }
 finally
 {
     listener.StopListening();
-    udpListener.StopListening();
-    udpListener.Dispose();
+    listener.Dispose();
     Console.WriteLine("SERVER_STOPPED");
-}
-
-async Task AcceptTcpAsync()
-{
-    try
-    {
-        while (!cts.IsCancellationRequested)
-        {
-            IMessageChannel channel;
-            try
-            {
-                channel = await listener.AcceptAsync(cts.Token).ConfigureAwait(false);
-            }
-            catch (OperationCanceledException)
-            {
-                break;
-            }
-
-            var playerId = playerIds.Next();
-            _ = Task.Run(() => HandleClientAsync(channel, playerId, session, joinedClients, joinCode, playerIds, cts.Token, assignPlayerIdOnJoin: false, replyToLiveMoveAim: true), cts.Token);
-        }
-    }
-    catch (OperationCanceledException)
-    {
-    }
-}
-
-async Task AcceptUdpAsync()
-{
-    try
-    {
-        while (!cts.IsCancellationRequested)
-        {
-            IMessageChannel channel;
-            try
-            {
-                channel = await udpListener.AcceptAsync(cts.Token).ConfigureAwait(false);
-            }
-            catch (OperationCanceledException)
-            {
-                break;
-            }
-
-            _ = Task.Run(() => HandleClientAsync(channel, playerId: 0, session, joinedClients, joinCode, playerIds, cts.Token, assignPlayerIdOnJoin: true, replyToLiveMoveAim: false), cts.Token);
-        }
-    }
-    catch (OperationCanceledException)
-    {
-    }
 }
 
 static int ReadPort()
@@ -200,15 +163,13 @@ static async Task RunArenaClockAsync(GameSession session, JoinedClients joinedCl
 
 static async Task HandleClientAsync(
     IMessageChannel channel,
-    int playerId,
     GameSession session,
     JoinedClients joinedClients,
     string? joinCode,
     PlayerIds playerIds,
-    CancellationToken cancellationToken,
-    bool assignPlayerIdOnJoin,
-    bool replyToLiveMoveAim)
+    CancellationToken cancellationToken)
 {
+    var playerId = 0;
     var remote = channel.RemoteEndPoint;
     Console.WriteLine($"CLIENT_CONNECTED playerId={playerId} remote={remote}");
     Console.Out.Flush();
@@ -262,7 +223,7 @@ static async Task HandleClientAsync(
                         break;
                     }
 
-                    if (joinCode is not null && !JoinCodeMatches(joinCode, message.JoinCode, assignPlayerIdOnJoin))
+                    if (joinCode is not null && !JoinCodeMatches(joinCode, message.JoinCode))
                     {
                         await SendErrorAsync(channel, "invalid join code", cancellationToken).ConfigureAwait(false);
                         await channel.FlushAsync(cancellationToken).ConfigureAwait(false);
@@ -272,17 +233,7 @@ static async Task HandleClientAsync(
                     }
 
                     var name = message.Name ?? "";
-                    JoinAttempt joinAttempt;
-                    int candidateId;
-                    if (assignPlayerIdOnJoin)
-                    {
-                        playerIds.TryJoin(session, name, out candidateId, out joinAttempt);
-                    }
-                    else
-                    {
-                        candidateId = playerId;
-                        joinAttempt = session.TryJoin(playerId, name);
-                    }
+                    playerIds.TryJoin(session, name, out var candidateId, out var joinAttempt);
                     if (joinAttempt == JoinAttempt.Full)
                     {
                         await SendErrorAsync(channel, "lobby is full", cancellationToken).ConfigureAwait(false);
@@ -547,11 +498,6 @@ static async Task HandleClientAsync(
                         break;
                     }
 
-                    if (replyToLiveMoveAim)
-                    {
-                        await channel.SendAsync(SnapshotMessages.Arena(session, push: false), cancellationToken).ConfigureAwait(false);
-                    }
-
                     Console.WriteLine($"MOVE playerId={playerId} w={message.W == true} a={message.A == true} s={message.S == true} d={message.D == true}");
                     Console.Out.Flush();
                     break;
@@ -579,11 +525,6 @@ static async Task HandleClientAsync(
                     {
                         await SendErrorAsync(channel, aimError, cancellationToken).ConfigureAwait(false);
                         break;
-                    }
-
-                    if (replyToLiveMoveAim)
-                    {
-                        await channel.SendAsync(SnapshotMessages.Arena(session, push: false), cancellationToken).ConfigureAwait(false);
                     }
 
                     Console.WriteLine($"AIM playerId={playerId} aimX={message.AimX} aimY={message.AimY}");
@@ -954,14 +895,9 @@ static Task SendErrorAsync(IMessageChannel channel, string error, CancellationTo
         cancellationToken);
 }
 
-static bool JoinCodeMatches(string expected, string? offered, bool fixedTime)
+static bool JoinCodeMatches(string expected, string? offered)
 {
     var trimmed = offered?.Trim() ?? "";
-    if (!fixedTime)
-    {
-        return string.Equals(trimmed, expected, StringComparison.Ordinal);
-    }
-
     var expectedBytes = System.Text.Encoding.UTF8.GetBytes(expected);
     var offeredBytes = System.Text.Encoding.UTF8.GetBytes(trimmed);
     var expectedHash = System.Security.Cryptography.SHA256.HashData(expectedBytes);

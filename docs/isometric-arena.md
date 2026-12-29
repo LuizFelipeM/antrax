@@ -22,7 +22,7 @@ Read this against the live lobby, the six-client session, and the recorded match
 
 - Godot 4 C# client in `client/`
 - Dedicated C# server in `src/Antrax.Server/`
-- Shared C# protocol in `src/Antrax.Protocol/` (TCP newline JSON)
+- Shared C# protocol in `src/Antrax.Protocol/` (UDP RPC)
 - Default endpoint `127.0.0.1:17777`, overridable with `ANTRAX_HOST` and `ANTRAX_PORT`
 - Messages: `join`, `join_ack`, `ping`, `pong`, `session`, `session_state`, `ready`, `unready`, `lobby`, `lobby_state`, `phase`, `timer`, `sides`, `score`, `move`, `aim`, `arena`, `character`, `attack`, `skill`, `combat`, `bomb`, `bomb_throw`, `bomb_plant`, `bomb_defuse`, `error`
 - `join_ack` returns a server-assigned `playerId`
@@ -210,7 +210,7 @@ A lobby disconnect before a live round still uses the lobby rule: remove that pl
 
 ## Protocol for this slice
 
-Keep the current TCP newline JSON framing.
+Keep the live UDP RPC path.
 
 | Direction | Type | Purpose |
 | --- | --- | --- |

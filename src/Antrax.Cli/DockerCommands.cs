@@ -1,7 +1,6 @@
-using System.Net.Sockets;
 using System.Security.Cryptography;
-using System.Text;
-using System.Text.Json;
+using Antrax.Protocol;
+using Antrax.Rpc;
 
 namespace Antrax.Cli;
 
@@ -41,7 +40,7 @@ internal static class DockerCommands
         Console.WriteLine("Pass the join code on the client join screen. The code is not printed here.");
         using var process = ProcessRunner.Start(
             "docker",
-            ["run", "--rm", "--name", name, "-e", "ANTRAX_JOIN_CODE=" + join, "-p", $"{Port}:{Port}", image],
+            ["run", "--rm", "--name", name, "-e", "ANTRAX_JOIN_CODE=" + join, "-p", $"{Port}:{Port}/udp", image],
             redirect: false);
         process.WaitForExit();
         return process.ExitCode;
@@ -150,7 +149,7 @@ internal static class DockerCommands
 
             log.Tee("Starting without a join code");
             var refuseLog = Path.Combine(logDir, "refuse-missing.log");
-            var missing = ProcessRunner.Run("docker", ["run", "--rm", "--name", name, "-p", $"{Port}:{Port}", image], stdoutPath: refuseLog);
+            var missing = ProcessRunner.Run("docker", ["run", "--rm", "--name", name, "-p", $"{Port}:{Port}/udp", image], stdoutPath: refuseLog);
             log.Append(File.Exists(refuseLog) ? File.ReadAllText(refuseLog) : missing.Output);
             if (missing.ExitCode == 0)
             {
@@ -165,7 +164,7 @@ internal static class DockerCommands
 
             var joinCode = "chk-" + Convert.ToHexString(RandomNumberGenerator.GetBytes(8)).ToLowerInvariant();
             log.Tee("Starting with a passed-in join code");
-            var started = ProcessRunner.Run("docker", ["run", "-d", "--name", name, "-e", "ANTRAX_JOIN_CODE=" + joinCode, "-p", $"{Port}:{Port}", image]);
+            var started = ProcessRunner.Run("docker", ["run", "-d", "--name", name, "-e", "ANTRAX_JOIN_CODE=" + joinCode, "-p", $"{Port}:{Port}/udp", image]);
             if (started.ExitCode != 0)
             {
                 throw new CliException(started.Output);
@@ -209,7 +208,9 @@ internal static class DockerCommands
                 throw new CliException("docker-check: server did not listen on 0.0.0.0:" + Port);
             }
 
-            ProbeJoins(joinCode);
+            var fingerprint = RpcFingerprintPin.ReadFromText(serverLogs.Output)
+                ?? throw new CliException("docker-check: server did not print SERVER_FINGERPRINT");
+            ProbeJoins(joinCode, fingerprint);
             log.Tee("JOIN_WITH_PASSED_IN_CODE_OK");
             log.Tee("DOCKER_SERVER_CHECK_OK");
             log.Tee("image=" + image);
@@ -224,36 +225,38 @@ internal static class DockerCommands
         }
     }
 
-    private static void ProbeJoins(string joinCode)
+    private static void ProbeJoins(string joinCode, string fingerprint)
     {
-        var missing = Request(new Dictionary<string, string> { ["type"] = "join", ["name"] = "missing-code" });
-        if (missing.GetProperty("type").GetString() != "error" || missing.GetProperty("error").GetString() != "invalid join code")
+        var missing = Join("missing-code", joinCode: null, fingerprint);
+        if (missing.Ok || missing.Error != "invalid join code")
         {
             throw new CliException("missing join code was not refused");
         }
 
-        var wrong = Request(new Dictionary<string, string> { ["type"] = "join", ["name"] = "wrong-code", ["joinCode"] = "wrong-code" });
-        if (wrong.GetProperty("type").GetString() != "error" || wrong.GetProperty("error").GetString() != "invalid join code")
+        var wrong = Join("wrong-code", "wrong-code", fingerprint);
+        if (wrong.Ok || wrong.Error != "invalid join code")
         {
             throw new CliException("wrong join code was not refused");
         }
 
-        var accepted = Request(new Dictionary<string, string> { ["type"] = "join", ["name"] = "docker-check", ["joinCode"] = joinCode });
-        if (accepted.GetProperty("type").GetString() != "join_ack" || !accepted.TryGetProperty("playerId", out _))
+        var accepted = Join("docker-check", joinCode, fingerprint);
+        if (!accepted.Ok || accepted.PlayerId <= 0)
         {
             throw new CliException("matching join code was not accepted");
         }
     }
 
-    private static JsonElement Request(Dictionary<string, string> payload)
+    private static JoinResult Join(string name, string? joinCode, string fingerprint)
     {
-        using var client = new TcpClient();
-        client.Connect("127.0.0.1", Port);
-        using var stream = client.GetStream();
-        var bytes = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(payload) + "\n");
-        stream.Write(bytes);
-        using var reader = new StreamReader(stream, Encoding.UTF8);
-        var line = reader.ReadLine() ?? throw new CliException("empty join response");
-        return JsonSerializer.Deserialize<JsonElement>(line);
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+        var client = UdpGameClient.OpenAsync("127.0.0.1", Port, fingerprint, timeout.Token).GetAwaiter().GetResult();
+        try
+        {
+            return client.JoinAsync(name, joinCode, timeout.Token).GetAwaiter().GetResult();
+        }
+        finally
+        {
+            client.Dispose();
+        }
     }
 }

@@ -86,7 +86,7 @@ A clean 1v1 kill takes 2.4 to 5 seconds from the first landed hit to the last.
 
 ## Protocol
 
-Combat keeps the TCP newline JSON framing. A combat query is still answered with a `combat` snapshot or an `error`. The windowed client sends `attack` without waiting for that snapshot, and draws projectiles from interpolated tick snapshots. See [Snapshot sync](snapshot-sync.md).
+Combat uses the live UDP RPC path. A combat query is still answered with a `combat` snapshot or an `error`. The windowed client sends `attack` without waiting for that snapshot, and draws projectiles from interpolated tick snapshots. See [Snapshot sync](snapshot-sync.md).
 
 | Message | Fields | Meaning |
 | --- | --- | --- |

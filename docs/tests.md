@@ -53,11 +53,11 @@ Protocol helpers for the map, characters, bomb sites, cover, and round-end order
 
 ## End-to-end tests
 
-The end-to-end tests start the dedicated server. The existing path still speaks newline JSON over TCP. A second path opens the UDP RPC adapter. They do not start Godot.
+The end-to-end tests start the dedicated server and open the UDP RPC adapter. They do not start Godot.
 
-The TCP path covers join, ping/pong, session view, a refused client-set position, ready-up, match start, the first live round, a move, intent sent without waiting for the previous snapshot, bomb state, and score. It also covers a pushed arena and bomb snapshot without a poll. That check waits until a live-round push shows the bomb on the floor, because match-start pushes still carry `none`. It also covers a duplicate name, a seventh join, a join code, unused player ids after a disconnect, and the idle timeout.
+The default path covers join, ping/pong, session view, a refused client-set position, ready-up, match start, the first live round, a move, intent sent without waiting for the previous snapshot, bomb state, and score. It also covers a pushed arena and bomb snapshot without a poll. That check waits until a live-round push shows the bomb on the floor, because match-start pushes still carry `none`. It also covers a duplicate name, a seventh join, a join code, unused player ids after a disconnect, and the idle timeout.
 
-The UDP path covers join, ping, a refused client-set position, live move and aim without an arena reply, a pushed snapshot, join-code refusal, fingerprint mismatch, protocol version mismatch, a truncated hello that does not stop a later join, a dropped unreliable snapshot that does not stall a reliable attack, and a capture that the join code and display name are not on the wire.
+The same UDP suite also covers live move and aim without an arena reply, join-code refusal, fingerprint mismatch, protocol version mismatch, a truncated hello that does not stop a later join, a dropped unreliable snapshot that does not stall a reliable attack, and a capture that the join code and display name are not on the wire.
 
 The end-to-end server uses the Debug clock speedup so match start stays short. Production still runs in real time.
 

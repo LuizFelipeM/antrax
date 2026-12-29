@@ -43,6 +43,6 @@ RUN chmod +x ./Antrax.Server
 ENV ANTRAX_HOST=0.0.0.0
 ENV ANTRAX_PORT=17777
 
-EXPOSE 17777
+EXPOSE 17777/udp
 USER antrax
 ENTRYPOINT ["./Antrax.Server"]
