@@ -62,7 +62,7 @@ public sealed class SnapshotBuffer
                 Arena = _currentArena?.Message,
                 Bomb = _currentBomb?.Message,
                 Players = InterpolatePlayers(_previousArena, _currentArena, now, delay, localPlayerId),
-                Projectiles = InterpolateProjectiles(_previousArena, _currentArena, now, delay),
+                Projectiles = InterpolateProjectiles(_previousArena, _currentArena, now, delay, localPlayerId),
                 BombX = InterpolateBombAxis(_previousBomb, _currentBomb, now, delay, axisX: true),
                 BombY = InterpolateBombAxis(_previousBomb, _currentBomb, now, delay, axisX: false),
             };
@@ -161,7 +161,8 @@ public sealed class SnapshotBuffer
         TimedSnapshot? previous,
         TimedSnapshot? current,
         DateTime now,
-        TimeSpan delay)
+        TimeSpan delay,
+        int localPlayerId)
     {
         var result = new Dictionary<int, MapPoint>();
         if (current?.Message.Projectiles is null)
@@ -172,6 +173,13 @@ public sealed class SnapshotBuffer
         var alpha = Alpha(previous, current, now, delay);
         foreach (var projectile in current.Message.Projectiles)
         {
+            // Local shots share the local body's latest-snapshot clock.
+            if (projectile.OwnerId == localPlayerId)
+            {
+                result[projectile.ProjectileId] = new MapPoint(projectile.X, projectile.Y);
+                continue;
+            }
+
             var from = previous?.Message.Projectiles?.FirstOrDefault(other => other.ProjectileId == projectile.ProjectileId);
             if (from is not null && alpha < 1)
             {

@@ -66,6 +66,75 @@ public sealed class CombatBombMatchTests
     }
 
     [Fact]
+    public void WalkingShotLaunchesFromTheResolveTickPose()
+    {
+        var driver = StartVexaDuel();
+        var conquer = driver.IdOnSide(LobbySides.Conquer);
+        driver.WalkToward(conquer, 0, 0, 0.4);
+        driver.Stop(conquer);
+        driver.Tick();
+
+        Assert.True(driver.Session.TryMove(conquer, false, false, false, true, out var moveError), moveError);
+        var accepted = driver.Body(conquer);
+        var (shotX, shotY) = ArenaMap.ScreenRelativeMove(false, false, false, true);
+        Assert.True(driver.Session.TryAttack(conquer, (accepted.X ?? 0) + (shotX * 8), (accepted.Y ?? 0) + (shotY * 8), out var attackError), attackError);
+        driver.Tick();
+
+        var launched = driver.Body(conquer);
+        var bolt = Assert.Single(driver.Session.ArenaSnapshot().Projectiles);
+        Assert.Equal(launched.X ?? 0, bolt.X, 3);
+        Assert.Equal(launched.Y ?? 0, bolt.Y, 3);
+        Assert.True(Distance(accepted, launched) > 0.05);
+        Assert.True(Distance(accepted.X ?? 0, accepted.Y ?? 0, bolt.X, bolt.Y) > 0.05);
+    }
+
+    [Fact]
+    public void RangeStaysMeasuredFromTheLaunchPointWhileTheShooterWalks()
+    {
+        var driver = StartVexaDuel();
+        var conquer = driver.IdOnSide(LobbySides.Conquer);
+        driver.WalkToward(conquer, 0, 0, 0.4);
+        driver.Stop(conquer);
+        driver.Tick();
+
+        var standing = driver.Body(conquer);
+        var (shotX, shotY) = ArenaMap.ScreenRelativeMove(false, false, false, true);
+        Assert.True(driver.Session.TryAttack(conquer, (standing.X ?? 0) + (shotX * 8), (standing.Y ?? 0) + (shotY * 8), out var attackError), attackError);
+        driver.Tick();
+
+        var spawn = Assert.Single(driver.Session.ArenaSnapshot().Projectiles);
+        var launchX = spawn.X;
+        var launchY = spawn.Y;
+        Assert.Equal(driver.Body(conquer).X ?? 0, launchX, 3);
+        Assert.Equal(driver.Body(conquer).Y ?? 0, launchY, 3);
+
+        Assert.True(driver.Session.TryMove(conquer, false, false, false, true, out var moveError), moveError);
+        ProjectileState? last = spawn;
+        var previousFromLaunch = 0.0;
+        for (var step = 0; step < 12; step++)
+        {
+            driver.Tick();
+            var bolts = driver.Session.ArenaSnapshot().Projectiles;
+            if (bolts.Count == 0)
+            {
+                break;
+            }
+
+            last = Assert.Single(bolts);
+            var fromLaunch = Distance(launchX, launchY, last.X, last.Y);
+            Assert.True(fromLaunch <= Characters.Vexa.RangeMeters + 1e-6);
+            Assert.True(fromLaunch > previousFromLaunch);
+            previousFromLaunch = fromLaunch;
+        }
+
+        Assert.NotNull(last);
+        Assert.True(previousFromLaunch > 4);
+        var shooter = driver.Body(conquer);
+        Assert.True(Distance(shooter.X ?? 0, shooter.Y ?? 0, launchX, launchY) > 0.4);
+        Assert.True(Distance(shooter.X ?? 0, shooter.Y ?? 0, last!.X, last.Y) < previousFromLaunch);
+    }
+
+    [Fact]
     public void EliminationEndsTheRoundAndTheNextRoundResetsHealth()
     {
         var driver = new SessionDriver();
@@ -295,6 +364,30 @@ public sealed class CombatBombMatchTests
         Assert.Equal(MatchPhases.RoundEnd, driver.Session.PhaseSnapshot().Phase);
         Assert.Equal(LobbySides.Protect, driver.Session.PhaseSnapshot().LastRoundWinner);
         Assert.Equal(RoundEndOrder.Elimination, driver.Session.PhaseSnapshot().LastRoundEndCause);
+    }
+
+    private static SessionDriver StartVexaDuel()
+    {
+        var driver = new SessionDriver();
+        driver.StartMatch((1, "ada"), (2, "beau"));
+        var conquer = driver.IdOnSide(LobbySides.Conquer);
+        var protect = driver.IdOnSide(LobbySides.Protect);
+        Assert.True(driver.Session.TryPickCharacter(conquer, "vexa", out var pickError), pickError);
+        Assert.True(driver.Session.TryPickCharacter(protect, "oryn", out pickError), pickError);
+        driver.EnterLiveRound();
+        return driver;
+    }
+
+    private static double Distance(SessionPlayer from, SessionPlayer to)
+    {
+        return Distance(from.X ?? 0, from.Y ?? 0, to.X ?? 0, to.Y ?? 0);
+    }
+
+    private static double Distance(double fromX, double fromY, double toX, double toY)
+    {
+        var dx = toX - fromX;
+        var dy = toY - fromY;
+        return Math.Sqrt((dx * dx) + (dy * dy));
     }
 
     private static void PlantAtSiteA(SessionDriver driver, int conquer)

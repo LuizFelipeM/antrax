@@ -4,7 +4,10 @@ namespace Antrax.Server;
 
 /// <summary>
 /// Server-owned health, attacks, and projectiles on the shared map.
-/// Accepted attacks resolve on the next arena tick, and every hit on that tick applies together.
+/// Accepted attacks resolve on the next arena tick, after that tick's movement.
+/// A projectile launches from the owner's center on that resolve tick. Range stays
+/// measured from that launch point and does not follow the moving shooter.
+/// Every hit on that tick applies together.
 /// </summary>
 internal sealed partial class ArenaSimulation
 {
@@ -119,16 +122,22 @@ internal sealed partial class ArenaSimulation
                 continue;
             }
 
+            if (!_bodies.TryGetValue(attack.OwnerId, out var owner) || !owner.OnMap)
+            {
+                continue;
+            }
+
+            // Launch from the pose after this tick's movement, not from accept time.
             _projectiles.Add(new Projectile
             {
                 Id = ++_nextProjectileId,
                 OwnerId = attack.OwnerId,
                 Side = attack.Side,
                 Character = attack.Character,
-                LaunchX = attack.X,
-                LaunchY = attack.Y,
-                X = attack.X,
-                Y = attack.Y,
+                LaunchX = owner.X,
+                LaunchY = owner.Y,
+                X = owner.X,
+                Y = owner.Y,
                 DirX = attack.DirX,
                 DirY = attack.DirY,
             });

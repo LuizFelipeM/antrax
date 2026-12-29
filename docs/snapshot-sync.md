@@ -8,7 +8,7 @@ Before any harness run, install a .NET 10 SDK. A `dotnet` runtime alone is not e
 
 ## Purpose
 
-The old windowed loop sent `move`, waited for a snapshot, then sent `aim`, waited again, then polled `arena` and `bomb`. Bodies, projectiles, and the bomb jumped to each reply. The server still owns every position. The client now sends intent without waiting for the previous snapshot, the server pushes snapshots on its ~20 ms arena tick, and the client interpolates remote bodies, projectiles, and the bomb between those snapshots.
+The old windowed loop sent `move`, waited for a snapshot, then sent `aim`, waited again, then polled `arena` and `bomb`. Bodies, projectiles, and the bomb jumped to each reply. The server still owns every position. The client now sends intent without waiting for the previous snapshot, the server pushes snapshots on its ~20 ms arena tick, and the client draws the local body and that player's projectiles from the latest snapshot while interpolating remote bodies, other projectiles, and the bomb between those snapshots.
 
 ## Transport boundary
 
@@ -50,8 +50,9 @@ A snapshot with a tick older than the one already held is ignored.
 The windowed client stores the last two arena snapshots and the last two bomb snapshots. Each frame it draws:
 
 - the local body at the latest server position
+- the local player's projectiles at those same latest positions
 - remote bodies between the previous and current snapshots
-- projectiles between those snapshots
+- other projectiles between those snapshots
 - the bomb between those snapshots
 
 The interpolation delay is 20 ms, one arena tick. The client does not predict the local character in this slice.
