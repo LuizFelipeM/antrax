@@ -40,7 +40,7 @@ The unit tests cover server and client rules without starting Godot and without 
 | Session and roster | Two players share a session, a disconnect removes only that player, six players fill the roster, a seventh join is refused, and names stay unique |
 | Lobby | Sides stay unassigned until start, ready can be cleared, odd counts stay in the lobby, even counts start, a late join fills a side and waits, and disconnects stay short-handed or in the lobby |
 | Phases | Match start leads into a live round, protect wins on timer expiry, sides swap after 2 rounds, first to 3 returns to the lobby, and round end lasts 5 seconds |
-| Arena | Role spawns, screen-relative WASD, walls, cover, late-join wait, and spawns after the swap |
+| Arena | Role spawns, screen-relative WASD, the 0.4 m movement circle staying outside walls and cover, late-join wait, and spawns after the swap |
 | Combat | Character picks, fallback assignment, friendly fire off, cover blocking a shot, a walking shot launching from the resolve-tick pose, range staying measured from that launch point, a shot's final pose on the finishing snapshot, elimination, and the next-round health reset |
 | Bomb | Floor spawn, conquer pickup, plant interrupt, secure, defuse, a drop on carrier death, and that eliminating protect after a plant does not end the round |
 | Match | A timer match can reach first to 3 and return to a cleared lobby |

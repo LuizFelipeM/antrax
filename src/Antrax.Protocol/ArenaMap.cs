@@ -14,6 +14,9 @@ public static class ArenaMap
     public const double ProtectSpawnX = 16;
     public const double CoverSizeMeters = 2;
     public const double CoverHalfSizeMeters = CoverSizeMeters / 2;
+    public const double WallThicknessMeters = 0.4;
+    public const double WallHalfThicknessMeters = WallThicknessMeters / 2;
+    public const double CollisionRadiusMeters = Characters.HitboxRadiusMeters;
     public const double CameraYawDegrees = 45;
     public const double CameraPitchDownDegrees = 30;
     public const double CameraHeightMeters = 18;
@@ -87,23 +90,79 @@ public static class ArenaMap
         return !IsInsideWalls(x, y) || IsInsideCover(x, y);
     }
 
+    /// <summary>
+    /// True when a movement circle of <see cref="CollisionRadiusMeters"/> overlaps a drawn outer wall or cover block.
+    /// Touching a face is allowed. The drawn walls are 0.4 m thick and centered on the map edge.
+    /// </summary>
+    public static bool IsBodyBlocked(double x, double y)
+    {
+        return CircleOverlapsWalls(x, y) || CircleOverlapsCover(x, y);
+    }
+
     public static (double X, double Y) ResolveMove(double fromX, double fromY, double toX, double toY)
     {
-        if (!IsBlocked(toX, toY))
+        if (!IsBodyBlocked(toX, toY))
         {
             return (toX, toY);
         }
 
-        if (!IsBlocked(toX, fromY))
+        if (!IsBodyBlocked(toX, fromY))
         {
             return (toX, fromY);
         }
 
-        if (!IsBlocked(fromX, toY))
+        if (!IsBodyBlocked(fromX, toY))
         {
             return (fromX, toY);
         }
 
         return (fromX, fromY);
+    }
+
+    private static bool CircleOverlapsWalls(double x, double y)
+    {
+        var outerX = HalfWidthMeters + WallHalfThicknessMeters;
+        var outerY = HalfDepthMeters + WallHalfThicknessMeters;
+        var innerX = HalfWidthMeters - WallHalfThicknessMeters;
+        var innerY = HalfDepthMeters - WallHalfThicknessMeters;
+        return CircleOverlapsBox(x, y, -outerX, -innerX, -outerY, outerY)
+            || CircleOverlapsBox(x, y, innerX, outerX, -outerY, outerY)
+            || CircleOverlapsBox(x, y, -outerX, outerX, -outerY, -innerY)
+            || CircleOverlapsBox(x, y, -outerX, outerX, innerY, outerY);
+    }
+
+    private static bool CircleOverlapsCover(double x, double y)
+    {
+        foreach (var (coverX, coverY) in CoverCenters)
+        {
+            if (CircleOverlapsBox(
+                x,
+                y,
+                coverX - CoverHalfSizeMeters,
+                coverX + CoverHalfSizeMeters,
+                coverY - CoverHalfSizeMeters,
+                coverY + CoverHalfSizeMeters))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static bool CircleOverlapsBox(
+        double x,
+        double y,
+        double minX,
+        double maxX,
+        double minY,
+        double maxY)
+    {
+        var closestX = Math.Clamp(x, minX, maxX);
+        var closestY = Math.Clamp(y, minY, maxY);
+        var dx = x - closestX;
+        var dy = y - closestY;
+        const double touchEpsilon = 1e-9;
+        return (dx * dx) + (dy * dy) < (CollisionRadiusMeters * CollisionRadiusMeters) - touchEpsilon;
     }
 }
