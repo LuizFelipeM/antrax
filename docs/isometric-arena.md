@@ -115,11 +115,13 @@ The round objective is a bomb plant on that map. The map has two bomb sites. See
 
 ## Collision
 
-Outer walls sit on the map edge.
+Outer walls sit on the map edge. Each outer wall is 0.4 m thick and centered on that edge.
 
 Four cover blocks, each 2 by 2 meters, sit at (-8, 6), (-8, -6), (8, 6), and (8, -6). The center stays open.
 
-The server keeps a player inside the outer walls and outside the cover blocks. A client does not declare collision.
+Movement collides a 0.4 m circle, the same radius as the combat hitbox. The drawn body radius is 0.35 m. The server keeps that 0.4 m circle outside the drawn outer walls and outside the cover blocks, and it keeps the circle on the interior side of the outer walls. A circle may touch a wall or cover face. A client does not declare collision.
+
+Point checks such as whether a map point sits in a cover block stay on the cover and wall geometry. Shot range is unchanged.
 
 ## Spawns
 

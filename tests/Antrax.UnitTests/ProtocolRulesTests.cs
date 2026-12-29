@@ -19,9 +19,41 @@ public sealed class ProtocolRulesTests
         Assert.True(ArenaMap.IsInsideCover(-8, 6));
         Assert.True(ArenaMap.IsBlocked(-21, 0));
         Assert.False(ArenaMap.IsBlocked(0, 0));
+        Assert.True(ArenaMap.IsInsideWalls(-20, 0));
+        Assert.True(ArenaMap.IsBodyBlocked(-20, 0));
+        Assert.True(ArenaMap.IsBodyBlocked(-21.1, 0));
+        Assert.True(ArenaMap.IsInsideCover(-8, 5));
+        Assert.True(ArenaMap.IsBodyBlocked(-8, 5));
+        Assert.False(ArenaMap.IsBodyBlocked(-19.4, 0));
+        Assert.False(ArenaMap.IsBodyBlocked(-8, 4.6));
+        var jumpedWall = ArenaMap.ResolveMove(-19.4, 0, -21.1, 0);
+        Assert.Equal(-19.4, jumpedWall.X);
+        Assert.Equal(0, jumpedWall.Y);
+        Assert.False(ArenaMap.IsBodyBlocked(jumpedWall.X, jumpedWall.Y));
         var stopped = ArenaMap.ResolveMove(-8, 4, -8, 6);
         Assert.Equal(-8, stopped.X);
         Assert.Equal(4, stopped.Y);
+        Assert.False(ArenaMap.IsBodyBlocked(stopped.X, stopped.Y));
+
+        var towardWall = (-18.0, 0.0);
+        for (var step = 0; step < 40; step++)
+        {
+            towardWall = ArenaMap.ResolveMove(towardWall.Item1, towardWall.Item2, towardWall.Item1 - 0.12, towardWall.Item2);
+            Assert.False(ArenaMap.IsBodyBlocked(towardWall.Item1, towardWall.Item2));
+        }
+
+        Assert.True(towardWall.Item1 >= -19.4 - 1e-9);
+        Assert.True(towardWall.Item1 < -19.2);
+
+        var towardCover = (-8.0, 4.0);
+        for (var step = 0; step < 40; step++)
+        {
+            towardCover = ArenaMap.ResolveMove(towardCover.Item1, towardCover.Item2, towardCover.Item1, towardCover.Item2 + 0.12);
+            Assert.False(ArenaMap.IsBodyBlocked(towardCover.Item1, towardCover.Item2));
+        }
+
+        Assert.True(towardCover.Item2 <= 4.6 + 1e-9);
+        Assert.True(towardCover.Item2 > 4.4);
     }
 
     [Fact]

@@ -49,8 +49,12 @@ public sealed class CombatBombMatchTests
         Assert.True(driver.Session.TryPickCharacter(protect, "oryn", out pickError), pickError);
         driver.EnterLiveRound();
 
-        driver.WalkToward(conquer, -6.2, 6, 0.8);
-        driver.WalkToward(protect, -9.8, 6, 0.8);
+        driver.WalkToward(conquer, driver.Body(conquer).X ?? 0, 0, 0.4);
+        driver.WalkToward(conquer, -5.5, 0, 0.4);
+        driver.WalkToward(conquer, -5.5, 6, 0.4);
+        driver.WalkToward(protect, driver.Body(protect).X ?? 0, 0, 0.4);
+        driver.WalkToward(protect, -10.5, 0, 0.4);
+        driver.WalkToward(protect, -10.5, 6, 0.4);
         var blocked = driver.Body(protect).Health;
         Assert.True(driver.Session.TryAttack(conquer, driver.Body(protect).X, driver.Body(protect).Y, out var attackError), attackError);
         driver.Tick(30);
@@ -178,8 +182,12 @@ public sealed class CombatBombMatchTests
         var driver = StartVexaDuel();
         var conquer = driver.IdOnSide(LobbySides.Conquer);
         var protect = driver.IdOnSide(LobbySides.Protect);
-        driver.WalkToward(conquer, -6.2, 6, 0.15);
-        driver.WalkToward(protect, -9.8, 6, 0.15);
+        driver.WalkToward(conquer, driver.Body(conquer).X ?? 0, 0, 0.4);
+        driver.WalkToward(conquer, -5.5, 0, 0.4);
+        driver.WalkToward(conquer, -5.5, 6, 0.4);
+        driver.WalkToward(protect, driver.Body(protect).X ?? 0, 0, 0.4);
+        driver.WalkToward(protect, -10.5, 0, 0.4);
+        driver.WalkToward(protect, -10.5, 6, 0.4);
         var blocked = driver.Body(protect).Health;
         var poses = CollectShotPoses(driver, conquer, driver.Body(protect).X ?? 0, driver.Body(protect).Y ?? 0);
 

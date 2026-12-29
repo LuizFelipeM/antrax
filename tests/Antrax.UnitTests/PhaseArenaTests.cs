@@ -94,16 +94,20 @@ public sealed class PhaseArenaTests
         var driver = new SessionDriver();
         driver.StartMatch((1, "ada"), (2, "beau"));
         var conquer = driver.IdOnSide(LobbySides.Conquer);
-        driver.WalkToward(conquer, -19.4, driver.Body(conquer).Y ?? 0, 0.8);
+        driver.WalkToward(conquer, -19.0, driver.Body(conquer).Y ?? 0, 0.8);
         var beforeWall = driver.Body(conquer);
         Assert.True(driver.Session.TryMove(conquer, true, true, false, false, out var error), error);
         for (var i = 0; i < 40; i++)
         {
             driver.Tick();
             var body = driver.Body(conquer);
-            Assert.True(ArenaMap.IsInsideWalls(body.X ?? 0, body.Y ?? 0));
-            Assert.False(ArenaMap.IsInsideCover(body.X ?? 0, body.Y ?? 0));
+            Assert.False(ArenaMap.IsBodyBlocked(body.X ?? 0, body.Y ?? 0));
+            Assert.True((body.X ?? 0) >= -19.4 - 1e-9);
         }
+
+        var atWall = driver.Body(conquer);
+        Assert.True((atWall.X ?? 0) >= -19.4 - 1e-9);
+        Assert.True((atWall.X ?? 0) <= -19.05);
 
         driver.WalkToward(conquer, -8, 4.2, 0.8);
         Assert.True(driver.Session.TryMove(conquer, false, false, true, false, out error), error);
@@ -111,8 +115,16 @@ public sealed class PhaseArenaTests
         {
             driver.Tick();
             var body = driver.Body(conquer);
-            Assert.False(ArenaMap.IsInsideCover(body.X ?? 0, body.Y ?? 0));
+            Assert.False(ArenaMap.IsBodyBlocked(body.X ?? 0, body.Y ?? 0));
         }
+
+        var atCover = driver.Body(conquer);
+        var cover = ArenaMap.CoverCenters[0];
+        var nearestX = Math.Clamp(atCover.X ?? 0, cover.X - ArenaMap.CoverHalfSizeMeters, cover.X + ArenaMap.CoverHalfSizeMeters);
+        var nearestY = Math.Clamp(atCover.Y ?? 0, cover.Y - ArenaMap.CoverHalfSizeMeters, cover.Y + ArenaMap.CoverHalfSizeMeters);
+        var coverDx = (atCover.X ?? 0) - nearestX;
+        var coverDy = (atCover.Y ?? 0) - nearestY;
+        Assert.True((coverDx * coverDx) + (coverDy * coverDy) >= (ArenaMap.CollisionRadiusMeters * ArenaMap.CollisionRadiusMeters) - 1e-9);
 
         Assert.True((beforeWall.X ?? 0) < -18);
     }
