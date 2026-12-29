@@ -25,7 +25,7 @@ Start here, then follow the page that matches the job.
 | [Tests](tests.md) | Default unit and end-to-end tests, what they cover, and the explicit full-harness command |
 | [Harness](harness.md) | How an agent builds, starts the server, runs the one-client, two-player, six-client, lobby, phase, arena, combat, bomb, match, client-lobby, and match-HUD checks, and finds logs |
 | [Commit guardrails](commits.md) | Conventional Commits rule, hook install, and rejected examples |
-| [Code review](code-review.md) | Static analysis, tests skip unless the diff touches server, client, tests, or the project files those checks build, specification-task analysis skip, the matching CI skip from changed files, code rubric scored from the diff, pass bar, code-review agent loop, and required review results in the pull request description |
+| [Code review](code-review.md) | Static analysis, tests skip unless the diff touches server, client, tests, or the project files those checks build, specification-task analysis skip, the matching CI skip from changed files, 13 categories scored from the diff or marked N/A, overall score, pass bar of 4, code-review agent loop, and required review results in the pull request description |
 | [Developer CLI](cli.md) | One C# CLI for analysis, tests, harness, packages, Docker, and wiki export |
 | [Publishing](publishing.md) | How to deploy these pages as a wiki later |
 
