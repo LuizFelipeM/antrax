@@ -592,9 +592,7 @@ internal sealed partial class ArenaSimulation
         body.SkillState.Dash.Left -= step;
         if (body.SkillState.Dash.GrabbedId is int carrying && _bodies.TryGetValue(carrying, out var carried) && carried.Alive)
         {
-            var push = ArenaMap.ResolveMove(carried.X, carried.Y, body.X + (body.SkillState.Dash.DirX * 0.9), body.Y + (body.SkillState.Dash.DirY * 0.9));
-            carried.X = push.X;
-            carried.Y = push.Y;
+            PlaceGrabbedInFront(carried, body, body.SkillState.Dash.DirX, body.SkillState.Dash.DirY);
         }
 
         if (body.SkillState.Dash.Scorch)
@@ -667,13 +665,10 @@ internal sealed partial class ArenaSimulation
 
         if (dash.GrabbedId is int grabbed && _bodies.TryGetValue(grabbed, out var grabbedBody) && grabbedBody.Alive)
         {
-            grabbedBody.X = body.X + (dash.DirX * 0.9);
-            grabbedBody.Y = body.Y + (dash.DirY * 0.9);
-            var target = grabbedBody;
-            var pushed = ArenaMap.ResolveMove(target.X, target.Y, target.X, target.Y);
-            var intoWall = ArenaMap.IsBodyBlocked(target.X, target.Y) || hitWall;
-            target.X = pushed.X;
-            target.Y = pushed.Y;
+            var desiredX = body.X + (dash.DirX * 0.9);
+            var desiredY = body.Y + (dash.DirY * 0.9);
+            var intoWall = ArenaMap.IsBodyBlocked(desiredX, desiredY) || hitWall;
+            PlaceGrabbedInFront(grabbedBody, body, dash.DirX, dash.DirY);
             if (dash.Heroic && !dash.HeroicBurstDone && (intoWall || dash.Left <= 1e-6))
             {
                 HeroicBurst(playerId, body, damage);
@@ -1328,12 +1323,28 @@ internal sealed partial class ArenaSimulation
 
     private void Knockback(ArenaBody target, double dirX, double dirY, double meters)
     {
-        var nextX = target.X + (dirX * meters);
-        var nextY = target.Y + (dirY * meters);
-        var resolved = ArenaMap.ResolveMove(target.X, target.Y, nextX, nextY);
-        target.X = resolved.X;
-        target.Y = resolved.Y;
+        PlaceBodyOutsideWalls(target, target.X + (dirX * meters), target.Y + (dirY * meters));
         InterruptBombAction(BodyId(target));
+    }
+
+    /// <summary>
+    /// Places a grabbed body in front of the charger. Cover and outer walls stop
+    /// that pose, so the pushed circle stays outside and can still move.
+    /// </summary>
+    private static void PlaceGrabbedInFront(ArenaBody grabbed, ArenaBody charger, double dirX, double dirY)
+    {
+        PlaceBodyOutsideWalls(grabbed, charger.X + (dirX * 0.9), charger.Y + (dirY * 0.9));
+    }
+
+    /// <summary>
+    /// Moves a skill-displaced body toward a pose without letting the 0.4 m
+    /// circle enter cover or an outer wall.
+    /// </summary>
+    private static void PlaceBodyOutsideWalls(ArenaBody body, double desiredX, double desiredY)
+    {
+        var placed = ArenaMap.ResolveMove(body.X, body.Y, desiredX, desiredY);
+        body.X = placed.X;
+        body.Y = placed.Y;
     }
 
     private static double MoveDirX(ArenaBody body)
