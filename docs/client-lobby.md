@@ -48,7 +48,7 @@ The windowed client always opens on the join screen. The join screen shows the c
 | Server address | An IP address or a host name |
 | Port | A whole number from 1 to 65535 |
 | Join code | A masked field. Surrounding spaces are trimmed. It may be left empty for a local server that has no code |
-| Server fingerprint | Not typed on the join screen. After the handshake signature checks out, the client saves the fingerprint for that host and port. The saved file holds only the host, port, and public fingerprint. A later different fingerprint is refused before Join and never sends the join code. A loopback join may pin the fingerprint from the local server start |
+| Server fingerprint | Not typed on the join screen. After the handshake signature checks out, the client saves the fingerprint for that host and port. The saved file holds only the host, port, and public fingerprint. Stopping and starting the same server keeps that fingerprint, so a later join still matches. A later different fingerprint, from a different server identity, is refused before Join and never sends the join code. A loopback join may pin the fingerprint from the local server start |
 | Join | Click Join, or press Enter in any field |
 | While connecting | The button reads "Connecting..." and the fields are locked |
 | Time limit | 5 seconds to connect and receive `join_ack` |

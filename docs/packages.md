@@ -77,9 +77,9 @@ A passing run prints `EXPORTED_CLIENT_CHECK_OK`. Ordinary checks stay [Tests](te
    ```
 
 2. Extract the client archive for this machine and open the client two or more times.
-3. Join each window with a different name, `127.0.0.1`, port `17777`, and the same join code. The client saves the server fingerprint after the first handshake. A loopback join may pin the fingerprint from the local server start.
+3. Join each window with a different name, `127.0.0.1`, port `17777`, and the same join code. The client saves the server fingerprint after the first handshake. Stopping and starting the same server keeps that fingerprint. A loopback join may pin the fingerprint from the local server start.
 
-The packaged server archive remains available. Extract `Antrax-server-linux-x64.tar.gz` and run `./Antrax.Server` when Docker is not used. That loopback start needs no join code unless one is set.
+The packaged server archive remains available. Extract `Antrax-server-linux-x64.tar.gz` and run `./Antrax.Server` when Docker is not used. That loopback start needs no join code unless one is set. The server saves its identity under the user data directory and reuses it on the next start.
 
 ## Out of this step
 

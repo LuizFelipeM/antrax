@@ -22,12 +22,113 @@ public sealed class RpcServerIdentity : IDisposable
 
     public string FingerprintHex { get; }
 
+    public const string PathVariable = "ANTRAX_SERVER_IDENTITY";
+    public const string UnreadableMessage = "server identity is unreadable";
+
     public static RpcServerIdentity Create()
     {
         var identity = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        return FromKey(identity);
+    }
+
+    /// <summary>
+    /// Loads the saved server identity, or creates and stores one on the first start.
+    /// A later start of the same server keeps the same fingerprint.
+    /// </summary>
+    public static RpcServerIdentity LoadOrCreate(string? path = null)
+    {
+        path = string.IsNullOrWhiteSpace(path) ? ResolvePath() : path.Trim();
+        var directory = Path.GetDirectoryName(path);
+        if (!string.IsNullOrEmpty(directory))
+        {
+            Directory.CreateDirectory(directory);
+        }
+
+        using var identityLock = new FileStream(path + ".lock", FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+        if (File.Exists(path))
+        {
+            return Load(path);
+        }
+
+        var created = Create();
+        try
+        {
+            created.Save(path);
+            return created;
+        }
+        catch
+        {
+            created.Dispose();
+            throw;
+        }
+    }
+
+    public static string ResolvePath()
+    {
+        var configured = Environment.GetEnvironmentVariable(PathVariable);
+        if (!string.IsNullOrWhiteSpace(configured))
+        {
+            return configured.Trim();
+        }
+
+        var root = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        if (string.IsNullOrWhiteSpace(root))
+        {
+            root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".local", "share");
+        }
+
+        return Path.Combine(root, "Antrax", "server-identity");
+    }
+
+    private static RpcServerIdentity Load(string path)
+    {
+        ECDsa? identity = null;
+        try
+        {
+            var bytes = File.ReadAllBytes(path);
+            identity = ECDsa.Create();
+            identity.ImportPkcs8PrivateKey(bytes, out var read);
+            if (read != bytes.Length || identity.KeySize != 256)
+            {
+                throw new InvalidDataException(UnreadableMessage);
+            }
+
+            var loaded = FromKey(identity);
+            identity = null;
+            return loaded;
+        }
+        catch (Exception ex) when (ex is CryptographicException or IOException or UnauthorizedAccessException)
+        {
+            throw new InvalidDataException(UnreadableMessage, ex);
+        }
+        finally
+        {
+            identity?.Dispose();
+        }
+    }
+
+    private static RpcServerIdentity FromKey(ECDsa identity)
+    {
         var publicKey = identity.ExportSubjectPublicKeyInfo();
         var fingerprint = SHA256.HashData(publicKey);
         return new RpcServerIdentity(identity, publicKey, Convert.ToHexString(fingerprint).ToLowerInvariant());
+    }
+
+    private void Save(string path)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        var temp = path + ".tmp";
+        File.WriteAllBytes(temp, _identity.ExportPkcs8PrivateKey());
+        if (!OperatingSystem.IsWindows())
+        {
+            File.SetUnixFileMode(temp, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+        }
+
+        File.Move(temp, path, overwrite: true);
+        if (!OperatingSystem.IsWindows())
+        {
+            File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+        }
     }
 
     public byte[] Sign(ReadOnlySpan<byte> transcript)

@@ -30,7 +30,7 @@ Portable Windows and Linux client packages, and the Ubuntu server package, are r
 
 ## Protocol
 
-The live windowed client, harness clients, default end-to-end tests, CLI, and Docker path use encrypted UDP RPC. Game code talks through `IGameClient` and `IMessageChannel`. UDP join uses an auth handshake, ECDSA server identity, a pinned server fingerprint, and AES-256-GCM. On start the server prints `SERVER_FINGERPRINT`. Players join with the server address and the join code. The client saves the first fingerprint it sees for that host and port, then refuses a later change. A mismatch stops before Join and never sends the join code. A loopback join may pin the fingerprint from the local server start. See [Client lobby](client-lobby.md) and [Snapshot sync](snapshot-sync.md).
+The live windowed client, harness clients, default end-to-end tests, CLI, and Docker path use encrypted UDP RPC. Game code talks through `IGameClient` and `IMessageChannel`. UDP join uses an auth handshake, ECDSA server identity, a pinned server fingerprint, and AES-256-GCM. On start the server prints `SERVER_FINGERPRINT`. The server identity is saved on first start and reused on later starts of that same server. Players join with the server address and the join code. The client saves the first fingerprint it sees for that host and port, then refuses a later change. A mismatch stops before Join and never sends the join code. A loopback join may pin the fingerprint from the local server start. See [Client lobby](client-lobby.md) and [Snapshot sync](snapshot-sync.md).
 
 | Direction | Type | Purpose |
 | --- | --- | --- |

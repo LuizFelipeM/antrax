@@ -253,11 +253,12 @@ internal sealed class TestServer : IAsyncDisposable
 {
     private readonly Process _process;
 
-    private TestServer(Process process, int port, string fingerprint, StringBuilder log)
+    private TestServer(Process process, int port, string fingerprint, string identityPath, StringBuilder log)
     {
         _process = process;
         Port = port;
         Fingerprint = fingerprint;
+        IdentityPath = identityPath;
         Log = log;
     }
 
@@ -265,11 +266,14 @@ internal sealed class TestServer : IAsyncDisposable
 
     public string Fingerprint { get; }
 
+    public string IdentityPath { get; }
+
     public StringBuilder Log { get; }
 
-    public static async Task<TestServer> StartAsync(string? joinCode = null, int idleScale = 1, bool dropNextUdpSnapshot = false)
+    public static async Task<TestServer> StartAsync(string? joinCode = null, int idleScale = 1, bool dropNextUdpSnapshot = false, int? port = null, string? identityPath = null)
     {
-        var port = FreePort();
+        port ??= FreePort();
+        identityPath ??= Path.Combine(Path.GetTempPath(), "antrax-e2e-identity-" + Guid.NewGuid().ToString("N"));
         var dll = ServerDllPath();
         var start = new ProcessStartInfo
         {
@@ -280,9 +284,10 @@ internal sealed class TestServer : IAsyncDisposable
             UseShellExecute = false,
         };
         start.Environment["ANTRAX_HOST"] = "127.0.0.1";
-        start.Environment["ANTRAX_PORT"] = port.ToString(CultureInfo.InvariantCulture);
+        start.Environment["ANTRAX_PORT"] = port.Value.ToString(CultureInfo.InvariantCulture);
         start.Environment["ANTRAX_HARNESS_CLOCK_SCALE"] = "20";
         start.Environment["ANTRAX_HARNESS_IDLE_SCALE"] = idleScale.ToString(CultureInfo.InvariantCulture);
+        start.Environment[RpcServerIdentity.PathVariable] = identityPath;
         start.Environment.Remove("ANTRAX_JOIN_CODE");
         start.Environment.Remove("ANTRAX_UDP_DROP_NEXT_SNAPSHOT");
         if (joinCode is not null)
@@ -305,7 +310,7 @@ internal sealed class TestServer : IAsyncDisposable
             throw new InvalidOperationException($"server did not print SERVER_READY: {error}");
         }
 
-        return new TestServer(process, port, ready.Fingerprint, log);
+        return new TestServer(process, port.Value, ready.Fingerprint, identityPath, log);
     }
 
     public async ValueTask DisposeAsync()

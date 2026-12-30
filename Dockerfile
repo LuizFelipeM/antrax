@@ -37,12 +37,15 @@ RUN apt-get update \
 
 WORKDIR /opt/antrax
 COPY --from=build --chown=antrax:antrax /out/ ./
-RUN chmod +x ./Antrax.Server
+RUN chmod +x ./Antrax.Server \
+    && mkdir -p /var/lib/antrax \
+    && chown antrax:antrax /var/lib/antrax
 
 # Bind beyond loopback so a published host port can reach the server.
 # A server bound this way refuses to start without ANTRAX_JOIN_CODE.
 ENV ANTRAX_HOST=0.0.0.0
 ENV ANTRAX_PORT=17777
+ENV ANTRAX_SERVER_IDENTITY=/var/lib/antrax/server-identity
 
 EXPOSE 17777/udp
 USER antrax

@@ -51,15 +51,27 @@ public sealed class ClientLobbyFingerprintTests
 
             session.Leave();
             await first.StopAsync();
-            await using var restarted = await FingerprintTestServer.StartAsync(first.Port);
-            Assert.NotEqual(first.Fingerprint, restarted.Fingerprint);
+            await using var restarted = await FingerprintTestServer.StartAsync(first.Port, first.IdentityPath);
+            Assert.Equal(first.Fingerprint, restarted.Fingerprint);
             session.Name = "cam";
+            session.Host = "127.0.0.1";
+            session.PortText = first.Port.ToString(CultureInfo.InvariantCulture);
+            await session.JoinAsync();
+            Assert.Equal(ClientScreen.Lobby, session.Screen);
+            Assert.True(RpcFingerprintStore.TryRead("127.0.0.1", first.Port, out var savedRestart));
+            Assert.Equal(first.Fingerprint, savedRestart);
+
+            session.Leave();
+            await restarted.StopAsync();
+            await using var replaced = await FingerprintTestServer.StartAsync(first.Port);
+            Assert.NotEqual(first.Fingerprint, replaced.Fingerprint);
+            session.Name = "dee";
             session.Host = "127.0.0.1";
             session.PortText = first.Port.ToString(CultureInfo.InvariantCulture);
             await session.JoinAsync();
             Assert.Equal(ClientScreen.Join, session.Screen);
             Assert.Equal("Server fingerprint does not match", session.FailureMessage);
-            Assert.DoesNotContain("JOIN_ACK", restarted.Log, StringComparison.Ordinal);
+            Assert.DoesNotContain("JOIN_ACK", replaced.Log, StringComparison.Ordinal);
         }
         finally
         {
@@ -102,11 +114,12 @@ internal sealed class FingerprintTestServer : IAsyncDisposable
 {
     private readonly Process _process;
 
-    private FingerprintTestServer(Process process, int port, string fingerprint, StringBuilder log)
+    private FingerprintTestServer(Process process, int port, string fingerprint, string identityPath, StringBuilder log)
     {
         _process = process;
         Port = port;
         Fingerprint = fingerprint;
+        IdentityPath = identityPath;
         LogBuilder = log;
     }
 
@@ -114,13 +127,16 @@ internal sealed class FingerprintTestServer : IAsyncDisposable
 
     public string Fingerprint { get; }
 
+    public string IdentityPath { get; }
+
     public string Log => LogBuilder.ToString();
 
     private StringBuilder LogBuilder { get; }
 
-    public static async Task<FingerprintTestServer> StartAsync(int? port = null)
+    public static async Task<FingerprintTestServer> StartAsync(int? port = null, string? identityPath = null)
     {
         var chosen = port ?? FreePort();
+        identityPath ??= Path.Combine(Path.GetTempPath(), "antrax-lobby-identity-" + Guid.NewGuid().ToString("N"));
         var start = new ProcessStartInfo
         {
             FileName = "dotnet",
@@ -131,6 +147,7 @@ internal sealed class FingerprintTestServer : IAsyncDisposable
         };
         start.Environment["ANTRAX_HOST"] = "127.0.0.1";
         start.Environment["ANTRAX_PORT"] = chosen.ToString(CultureInfo.InvariantCulture);
+        start.Environment[RpcServerIdentity.PathVariable] = identityPath;
         start.Environment.Remove("ANTRAX_JOIN_CODE");
         var process = Process.Start(start) ?? throw new InvalidOperationException("server process did not start");
         var log = new StringBuilder();
@@ -153,7 +170,7 @@ internal sealed class FingerprintTestServer : IAsyncDisposable
             if (line.Contains("SERVER_READY", StringComparison.Ordinal))
             {
                 _ = DrainAsync(process, log);
-                return new FingerprintTestServer(process, chosen, fingerprint, log);
+                return new FingerprintTestServer(process, chosen, fingerprint, identityPath, log);
             }
         }
 

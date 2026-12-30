@@ -40,7 +40,7 @@ internal static class DockerCommands
         Console.WriteLine("Pass the join code on the client join screen. The code is not printed here.");
         using var process = ProcessRunner.Start(
             "docker",
-            ["run", "--rm", "--name", name, "-e", "ANTRAX_JOIN_CODE=" + join, "-p", $"{Port}:{Port}/udp", image],
+            ["run", "--rm", "--name", name, "-e", "ANTRAX_JOIN_CODE=" + join, "-p", $"{Port}:{Port}/udp", "-v", "antrax-server-identity:/var/lib/antrax", image],
             redirect: false);
         process.WaitForExit();
         return process.ExitCode;

@@ -232,6 +232,33 @@ public sealed class UdpRpcTests
     }
 
     [Fact]
+    public void SavedServerIdentityKeepsTheSameFingerprintAcrossLoads()
+    {
+        var directory = Path.Combine(Path.GetTempPath(), "antrax-identity-" + Guid.NewGuid().ToString("N"));
+        var path = Path.Combine(directory, "server-identity");
+        try
+        {
+            using var first = RpcServerIdentity.LoadOrCreate(path);
+            using var second = RpcServerIdentity.LoadOrCreate(path);
+            Assert.Equal(first.FingerprintHex, second.FingerprintHex);
+            Assert.Equal(first.PublicKey, second.PublicKey);
+            using var other = RpcServerIdentity.LoadOrCreate(Path.Combine(directory, "other-identity"));
+            Assert.NotEqual(first.FingerprintHex, other.FingerprintHex);
+
+            File.WriteAllBytes(path, [1, 2, 3, 4]);
+            var unreadable = Assert.Throws<InvalidDataException>(() => RpcServerIdentity.LoadOrCreate(path));
+            Assert.Equal(RpcServerIdentity.UnreadableMessage, unreadable.Message);
+        }
+        finally
+        {
+            if (Directory.Exists(directory))
+            {
+                Directory.Delete(directory, recursive: true);
+            }
+        }
+    }
+
+    [Fact]
     public void FingerprintIsSha256OfTheIdentityPublicKey()
     {
         using var identity = RpcServerIdentity.Create();
