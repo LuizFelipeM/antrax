@@ -131,27 +131,38 @@ public sealed class ClientRulesTests
     }
 
     [Fact]
-    public void AimMarkerLiesOnTheFloorAndPointsAlongFacing()
+    public void AimMarkerIsACircularGroundRing()
     {
-        Assert.Equal(new Godot.Vector3(0.35f, 0.7f, 0.08f), CombatView.AimMarkerSize);
+        Assert.True(CombatView.AimRingInnerRadius > ArenaCamera.BodyRadius);
+        Assert.True(CombatView.AimRingOuterRadius > CombatView.AimRingInnerRadius);
+        Assert.Equal(0.03f, CombatView.AimRingHeight);
+        Assert.Equal(Godot.Colors.White, CombatView.AimRingColor(local: true, MatchHudModel.TeamBlue));
+        Assert.Equal(MatchHudModel.TeamBlue, CombatView.AimRingColor(local: false, MatchHudModel.TeamBlue));
+        Assert.Equal(MatchHudModel.TeamRed, CombatView.AimRingColor(local: false, MatchHudModel.TeamRed));
+    }
 
-        Godot.Vector2[] facings =
-        [
-            new(1, 0),
-            new(-1, 0),
-            new(0, 1),
-            new(0, -1),
-            new Godot.Vector2(0.6f, 0.8f).Normalized(),
-        ];
+    [Fact]
+    public void MeleeSwingFollowsTheCaster()
+    {
+        var start = CombatView.AttachedEffectPosition(0, 0);
+        var moved = CombatView.AttachedEffectPosition(2.5, -1.25);
+        Assert.Equal(CombatView.SwingHeight, start.Y);
+        Assert.Equal(0f, start.X);
+        Assert.Equal(0f, start.Z);
+        Assert.Equal(2.5f, moved.X);
+        Assert.Equal(-1.25f, moved.Z);
+        Assert.Equal(CombatView.SwingHeight, moved.Y);
+        Assert.NotEqual(start, moved);
+    }
 
-        foreach (var facing in facings)
-        {
-            var apex = Godot.Basis.FromEuler(CombatView.AimMarkerRotation(facing)) * Godot.Vector3.Up;
-            Assert.True(Godot.Mathf.Abs(apex.Y) < 0.001f, $"The aim marker stayed upright for facing {facing}.");
-            Assert.True(
-                (apex.X * facing.X) + (apex.Z * facing.Y) > 0.999f,
-                $"The aim marker apex did not follow facing {facing}; apex was {apex}.");
-        }
+    [Fact]
+    public void BloodAxeDrawsWithAVisibleRadius()
+    {
+        Assert.Equal(0, Characters.Brakk.ProjectileRadiusMeters);
+        Assert.Equal(0.35f, CombatView.DrawnProjectileRadius("brakk"));
+        Assert.Equal((float)Characters.Vexa.ProjectileRadiusMeters, CombatView.DrawnProjectileRadius("vexa"));
+        Assert.Equal((float)Characters.Oryn.ProjectileRadiusMeters, CombatView.DrawnProjectileRadius("oryn"));
+        Assert.True(CombatView.DrawnProjectileRadius("brakk") > 0);
     }
 
     [Fact]

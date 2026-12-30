@@ -58,7 +58,7 @@ Battlerite movement speed is not copied.
 
 These attacks keep the input, effect, numbers, and cooldown already defined. Damage calculation and stat checks use basic-attack stats: `basicAttackDamage`, `defenseBasic`, `basicCooldownReduction`, and range. `abilityPower`, `defenseSkill`, and `skillCooldownReduction` do not apply.
 
-- Brakk RMB Blood Axe: 16 damage, plus 4 per weapon charge. Cooldown 3.5 s. Cast 0.5 s. Range 12 m, radius 0.35. Does not go over cover.
+- Brakk RMB Blood Axe: 16 damage, plus 4 per weapon charge. Cooldown 3.5 s. Cast 0.5 s. Range 12 m, radius 0.35. Does not go over cover. After the cast, the client draws the axe as a flying projectile at that 0.35 m radius, so enemies can see the throw.
 - Vexa RMB Fire Storm: 3 bolts, 16 damage each, Ignite, knockback. Channel 1 s. Cooldown 7 s. Cast 1 s. Range 10 m, radius 0.25. Does not go over cover.
 - Oryn RMB Steady Shot: 28 damage. Consumes Seeker's Mark. Recast if the bow is fully charged. Cooldown 6 s. Cast 1 s. Range 14 m, radius 0.3. Does not go over cover.
 

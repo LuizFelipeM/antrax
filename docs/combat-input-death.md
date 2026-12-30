@@ -123,7 +123,7 @@ The server refuses these requests with `error`:
 
 ## Client feedback
 
-The arena client draws a health bar, the player name, and the character name above each player. The local player is green, teammates are blue, and enemies are red. Projectiles and Brakk's swing use the owner's team color. When the latest arena snapshot no longer lists a projectile, the client drops that mesh at once, including on the per-frame draw. A dead player is a flat gray marker. [Match HUD](match-hud.md) records the waiting view and the rest of the in-match display.
+The arena client draws a health bar, the player name, and the character name above each player. The local player is green, teammates are blue, and enemies are red. Projectiles and Brakk's swing use the owner's team color. A melee swing stays on the caster while it is shown, so walking does not leave the swing behind. A flying shot, including Blood Axe, draws at a visible radius even when the caster's LMB is melee. When the latest arena snapshot no longer lists a projectile, the client drops that mesh at once, including on the per-frame draw. A circular ring sits on the floor under each living player. A dead player is a flat gray marker. [Match HUD](match-hud.md) records the waiting view and the rest of the in-match display.
 
 ## Harness
 
