@@ -27,6 +27,9 @@ public static class MessageTypes
     public const string BombThrow = "bomb_throw";
     public const string BombPlant = "bomb_plant";
     public const string BombDefuse = "bomb_defuse";
+    public const string CyberCredits = "cyber credits";
+    public const string Purchases = "purchases";
+    public const string Items = "items";
     public const string Error = "error";
 
     public static bool IsPushedSnapshot(ProtocolMessage message)

@@ -502,6 +502,16 @@ public sealed class UdpGameClient : IGameClient
             return true;
         }
 
+        if (message.CyberCredits is not null
+            || message.SaveCredits is not null
+            || message.Catalog is not null
+            || message.StorePlayers is not null
+            || message.CanBuy is not null)
+        {
+            refusal.Error = "client cannot set store state";
+            return true;
+        }
+
         return false;
     }
 
@@ -520,6 +530,9 @@ public sealed class UdpGameClient : IGameClient
             MessageTypes.Arena => [MessageTypes.Arena],
             MessageTypes.Character or MessageTypes.Attack or MessageTypes.Skill or MessageTypes.Combat => [MessageTypes.Combat],
             MessageTypes.Bomb or MessageTypes.BombThrow or MessageTypes.BombPlant or MessageTypes.BombDefuse => [MessageTypes.Bomb],
+            MessageTypes.CyberCredits => [MessageTypes.CyberCredits],
+            MessageTypes.Purchases => [MessageTypes.Purchases],
+            MessageTypes.Items => [MessageTypes.Items],
             _ => [],
         };
     }

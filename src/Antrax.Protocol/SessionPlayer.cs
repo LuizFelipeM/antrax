@@ -52,6 +52,9 @@ public sealed class SessionPlayer
     [JsonPropertyName("attackCount")]
     public int? AttackCount { get; set; }
 
+    [JsonPropertyName("items")]
+    public List<string>? Items { get; set; }
+
     [JsonPropertyName("skillRmb")]
     public double? SkillRmb { get; set; }
 

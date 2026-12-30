@@ -550,7 +550,7 @@ internal sealed class MatchHudModel
             var winner = bomb?.Side ?? arena.Side;
             var cause = bomb?.RoundEndCause ?? arena.RoundEndCause;
             var nextRole = self?.Side;
-            var swap = round == ProtocolDefaults.RoundsBeforeSwap;
+            var swap = round > 0 && round % ProtocolDefaults.RoundsBeforeSwap == 0;
             var upcoming = swap
                 ? (nextRole == LobbySides.Protect ? LobbySides.Conquer : LobbySides.Protect)
                 : nextRole;

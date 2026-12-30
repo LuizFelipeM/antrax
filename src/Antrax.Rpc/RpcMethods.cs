@@ -6,12 +6,12 @@ public static class RpcMethods
 {
     public static readonly ushort[] ClientToServer =
     [
-        16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36,
+        16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39,
     ];
 
     public static readonly ushort[] ServerToClient =
     [
-        48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59,
+        48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62,
     ];
 
     public static bool IsKnown(RpcMethodId method)
@@ -57,6 +57,12 @@ public static class RpcMethods
             MessageTypes.BombThrow => RpcMethodId.BombThrow,
             MessageTypes.BombPlant => RpcMethodId.BombPlant,
             MessageTypes.BombDefuse => RpcMethodId.BombDefuse,
+            MessageTypes.CyberCredits when message.StorePlayers is null && message.CyberCredits is null => RpcMethodId.CyberCredits,
+            MessageTypes.CyberCredits => RpcMethodId.CyberCreditsState,
+            MessageTypes.Purchases when message.StorePlayers is null => RpcMethodId.Purchases,
+            MessageTypes.Purchases => RpcMethodId.PurchasesState,
+            MessageTypes.Items when message.StorePlayers is null && message.Catalog is null => RpcMethodId.Items,
+            MessageTypes.Items => RpcMethodId.ItemsState,
             MessageTypes.JoinAck => RpcMethodId.JoinAck,
             MessageTypes.Pong => RpcMethodId.Pong,
             MessageTypes.SessionState => RpcMethodId.SessionState,
@@ -91,6 +97,9 @@ public static class RpcMethods
             RpcMethodId.BombThrow => MessageTypes.BombThrow,
             RpcMethodId.BombPlant => MessageTypes.BombPlant,
             RpcMethodId.BombDefuse => MessageTypes.BombDefuse,
+            RpcMethodId.CyberCredits or RpcMethodId.CyberCreditsState => MessageTypes.CyberCredits,
+            RpcMethodId.Purchases or RpcMethodId.PurchasesState => MessageTypes.Purchases,
+            RpcMethodId.Items or RpcMethodId.ItemsState => MessageTypes.Items,
             RpcMethodId.JoinAck => MessageTypes.JoinAck,
             RpcMethodId.Pong => MessageTypes.Pong,
             RpcMethodId.SessionState => MessageTypes.SessionState,

@@ -31,9 +31,15 @@ internal sealed partial class ArenaSimulation
 
     public bool BombPlanted => _bombState == BombStates.Planted;
 
+    public int LastPlanterId { get; private set; }
+
+    public int LastDefuserId { get; private set; }
+
     public void SpawnBomb(DateTime phaseNow)
     {
         ClearBomb();
+        LastPlanterId = 0;
+        LastDefuserId = 0;
         _bombNow = phaseNow;
         _bombState = BombStates.Floor;
         _bombX = BombRules.SpawnX;
@@ -273,6 +279,7 @@ internal sealed partial class ArenaSimulation
                 _secureEndsAt = plant.EndsAt.AddMilliseconds(BombRules.SecureMilliseconds);
                 _hold = null;
                 _heldKeys.Remove(plant.PlayerId);
+                LastPlanterId = plant.PlayerId;
             }
         }
 
@@ -283,6 +290,7 @@ internal sealed partial class ArenaSimulation
 
         if (_hold is { Action: BombActions.Defuse } defuse && now >= defuse.EndsAt && defuse.EndsAt < _secureEndsAt)
         {
+            LastDefuserId = defuse.PlayerId;
             return LobbySides.Protect;
         }
 

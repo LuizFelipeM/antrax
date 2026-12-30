@@ -137,6 +137,16 @@ internal sealed partial class ArenaSimulation
         _trails.Clear();
     }
 
+    private static double WithItemRange(ArenaBody body, double range)
+    {
+        return range + body.Loadout.Range;
+    }
+
+    private static double SkillCooldown(ArenaBody body, double seconds)
+    {
+        return EconomyMath.CooldownSeconds(seconds, body.Loadout.SkillCooldownReduction);
+    }
+
     private double SkillCooldownLeft(ArenaBody body, string slot)
     {
         if (!body.SkillReadyAt.TryGetValue(slot, out var ready))
@@ -163,7 +173,7 @@ internal sealed partial class ArenaSimulation
         }
         else
         {
-            body.SkillReadyAt[slot] = _now.AddSeconds(skill.CooldownSeconds);
+            body.SkillReadyAt[slot] = _now.AddSeconds(SkillCooldown(body, skill.CooldownSeconds));
         }
 
         InterruptBombAction(playerId);
@@ -189,7 +199,7 @@ internal sealed partial class ArenaSimulation
         var dx = body.AimX - body.X;
         var dy = body.AimY - body.Y;
         var distance = Math.Sqrt((dx * dx) + (dy * dy));
-        var range = skill.RangeMeters > 0 ? skill.RangeMeters : skill.DashMeters;
+        var range = WithItemRange(body, skill.RangeMeters > 0 ? skill.RangeMeters : skill.DashMeters);
         if (distance <= range || distance < 1e-6)
         {
             return (body.AimX, body.AimY);
@@ -269,10 +279,10 @@ internal sealed partial class ArenaSimulation
                 ApplyWarShout(body, skill);
                 break;
             case ("brakk", "space"):
-                StartDash(body, skill.RangeMeters, grab: true, immaterial: false);
+                StartDash(body, WithItemRange(body, skill.RangeMeters), grab: true, immaterial: false);
                 break;
             case ("brakk", "f"):
-                StartDash(body, skill.RangeMeters, grab: true, immaterial: false, heroic: true);
+                StartDash(body, WithItemRange(body, skill.RangeMeters), grab: true, immaterial: false, heroic: true);
                 break;
             case ("vexa", "q"):
                 _bursts.Add(new GroundBurst
@@ -288,13 +298,13 @@ internal sealed partial class ArenaSimulation
                 });
                 break;
             case ("vexa", "e"):
-                StartDash(body, skill.RangeMeters, grab: false, immaterial: true, molten: true);
+                StartDash(body, WithItemRange(body, skill.RangeMeters), grab: false, immaterial: true, molten: true);
                 break;
             case ("vexa", "space"):
                 StartJump(body, cast.TargetX, cast.TargetY, skill);
                 break;
             case ("vexa", "f"):
-                StartDash(body, skill.RangeMeters, grab: false, immaterial: false, scorch: true);
+                StartDash(body, WithItemRange(body, skill.RangeMeters), grab: false, immaterial: false, scorch: true);
                 break;
             case ("oryn", "rmb"):
                 FireSkillBolt(body, skill, PlaytestNumbers.Current.NeededDefaults.OrynSkillArrowSpeedMetersPerSecond, ignite: false, mark: true, knockback: 0);
@@ -319,7 +329,7 @@ internal sealed partial class ArenaSimulation
                 PlaceTrap(playerId, body, cast, skill);
                 break;
             case ("oryn", "space"):
-                StartDash(body, skill.DashMeters, grab: false, immaterial: true, blackArrow: true);
+                StartDash(body, WithItemRange(body, skill.DashMeters), grab: false, immaterial: true, blackArrow: true);
                 break;
         }
 
@@ -351,7 +361,7 @@ internal sealed partial class ArenaSimulation
                 return false;
             }
 
-            body.SkillReadyAt["f"] = _now.AddSeconds(skill.CooldownSeconds);
+            body.SkillReadyAt["f"] = _now.AddSeconds(SkillCooldown(body, skill.CooldownSeconds));
             InterruptBombAction(playerId);
             body.Cast = new CastState { Slot = "f", Remaining = skill.CastSeconds, Charge = 0, LocksMove = true, TargetX = body.AimX, TargetY = body.AimY };
             error = "";
@@ -382,7 +392,7 @@ internal sealed partial class ArenaSimulation
         var span = Math.Max(0.001, skill.CastSeconds - skill.MinCastSeconds);
         var t = Math.Clamp((charge - skill.MinCastSeconds) / span, 0, 1);
         var damage = (int)Math.Round(skill.MinDamage + ((skill.MaxDamage - skill.MinDamage) * t));
-        var range = skill.MinRangeMeters + ((skill.RangeMeters - skill.MinRangeMeters) * t);
+        var range = WithItemRange(body, skill.MinRangeMeters + ((skill.RangeMeters - skill.MinRangeMeters) * t));
         _projectiles.Add(new Projectile
         {
             Id = ++_nextProjectileId,
@@ -455,7 +465,7 @@ internal sealed partial class ArenaSimulation
             DirX = body.FacingX,
             DirY = body.FacingY,
             Speed = speed,
-            RangeMeters = skill.RangeMeters,
+            RangeMeters = WithItemRange(body, skill.RangeMeters),
             Radius = skill.RadiusMeters,
             Damage = damage,
             Kind = kind,
@@ -479,9 +489,9 @@ internal sealed partial class ArenaSimulation
             DirX = attack.DirX,
             DirY = attack.DirY,
             Speed = attack.Character.ProjectileSpeedMetersPerSecond,
-            RangeMeters = attack.Character.RangeMeters,
+            RangeMeters = attack.Character.RangeMeters + owner.Loadout.Range,
             Radius = attack.Character.ProjectileRadiusMeters,
-            Damage = attack.Character.Damage,
+            Damage = attack.Character.Damage + owner.Loadout.BasicAttackDamage,
             Kind = "basic",
             ApplyIgnite = ignite,
             ConsumeMark = mark,
@@ -602,7 +612,7 @@ internal sealed partial class ArenaSimulation
                 dash.GrabbedId = targetId;
                 if (dash.Heroic)
                 {
-                    ApplyDamageNow(targetId, Skills.For("brakk", "f").Damage);
+                    ApplyDamageNow(targetId, playerId, Skills.For("brakk", "f").Damage, skill: true);
                     HeroicBurst(playerId, body, damage);
                     dash.HeroicBurstDone = true;
                     if (!target.Alive)
@@ -644,7 +654,7 @@ internal sealed partial class ArenaSimulation
             }
             else if (intoWall)
             {
-                ApplyDamageNow(grabbed, Skills.For("brakk", "space").WallDamage);
+                ApplyDamageNow(grabbed, playerId, Skills.For("brakk", "space").WallDamage, skill: true);
                 Stun(grabbed, Skills.For("brakk", "space").StunSeconds);
             }
             else
@@ -676,7 +686,7 @@ internal sealed partial class ArenaSimulation
         {
             if (Distance(body.X, body.Y, target.X, target.Y) <= PlaytestNumbers.Current.NeededDefaults.HeroicChargeAreaRadiusMeters + Characters.HitboxRadiusMeters)
             {
-                AddDamage(damage, targetId, skill.AreaDamage);
+                AddDamage(damage, targetId, playerId, skill.AreaDamage, skill: true);
                 Stun(targetId, skill.StunSeconds);
             }
         }
@@ -718,7 +728,7 @@ internal sealed partial class ArenaSimulation
             if (Distance(body.X, body.Y, target.X, target.Y) <= skill.RadiusMeters + Characters.HitboxRadiusMeters)
             {
                 body.Dash!.HitIds.Add(targetId);
-                AddDamage(damage, targetId, skill.Damage);
+                AddDamage(damage, targetId, playerId, skill.Damage, skill: true);
                 Stun(targetId, skill.StunSeconds);
             }
         }
@@ -754,7 +764,7 @@ internal sealed partial class ArenaSimulation
         {
             if (Distance(body.X, body.Y, target.X, target.Y) <= jump.Radius + Characters.HitboxRadiusMeters)
             {
-                AddDamage(damage, targetId, jump.Damage);
+                AddDamage(damage, targetId, playerId, jump.Damage, skill: true);
             }
         }
 
@@ -816,15 +826,11 @@ internal sealed partial class ArenaSimulation
         {
             if (second is not null && second.Side != body.Side)
             {
-                ApplyDamageNow(BodyId(second), pull.WallDamage);
+                ApplyDamageNow(BodyId(second), pull.OwnerId, pull.WallDamage, skill: true);
                 Stun(BodyId(second), pull.StunSeconds);
             }
 
             Stun(BodyId(body), pull.StunSeconds);
-            if (second is null)
-            {
-                ApplyDamageNow(BodyId(body), 0);
-            }
         }
     }
 
@@ -842,7 +848,7 @@ internal sealed partial class ArenaSimulation
             {
                 if (Distance(burst.X, burst.Y, target.X, target.Y) <= burst.Radius + Characters.HitboxRadiusMeters && !target.Untargetable(_now))
                 {
-                    AddDamage(damage, targetId, burst.Damage);
+                    AddDamage(damage, targetId, burst.OwnerId, burst.Damage, skill: true);
                     Stun(targetId, burst.StunSeconds);
                 }
             }
@@ -875,7 +881,7 @@ internal sealed partial class ArenaSimulation
                 var whole = Math.Min(rain.Damage - dealt, (int)Math.Floor(rain.Accumulated[targetId] - dealt + 1e-9));
                 if (whole > 0)
                 {
-                    AddDamage(damage, targetId, whole);
+                    AddDamage(damage, targetId, rain.OwnerId, whole, skill: true);
                     rain.Dealt[targetId] = dealt + whole;
                 }
 
@@ -911,7 +917,7 @@ internal sealed partial class ArenaSimulation
                 var left = rain.Damage - rain.Dealt.GetValueOrDefault(targetId);
                 if (left > 0 && rain.Accumulated.GetValueOrDefault(targetId) > 0)
                 {
-                    AddDamage(damage, targetId, left);
+                    AddDamage(damage, targetId, rain.OwnerId, left, skill: true);
                 }
             }
 
@@ -961,7 +967,7 @@ internal sealed partial class ArenaSimulation
                 var whole = Math.Min(skill.TrailDamage - dealt, (int)Math.Floor(trail.Accumulated[targetId] - dealt + 1e-9));
                 if (whole > 0)
                 {
-                    AddDamage(damage, targetId, whole);
+                    AddDamage(damage, targetId, trail.OwnerId, whole, skill: true);
                     trail.Dealt[targetId] = dealt + whole;
                     ApplyIgnite(targetId, trail.OwnerId);
                 }
@@ -986,7 +992,7 @@ internal sealed partial class ArenaSimulation
                 var left = skill.TrailDamage - trail.Dealt.GetValueOrDefault(targetId);
                 if (left > 0 && trail.Accumulated.GetValueOrDefault(targetId) > 0)
                 {
-                    AddDamage(damage, targetId, left);
+                    AddDamage(damage, targetId, trail.OwnerId, left, skill: true);
                     ApplyIgnite(targetId, trail.OwnerId);
                 }
             }
@@ -1096,7 +1102,7 @@ internal sealed partial class ArenaSimulation
             return false;
         }
 
-        if (!CombatGeometry.InMeleeArc(target.X, target.Y, target.FacingX, target.FacingY, Skills.For("brakk", "q").RangeMeters, Skills.For("brakk", "q").ArcDegrees, attack.X, attack.Y))
+        if (!CombatGeometry.InMeleeArc(target.X, target.Y, target.FacingX, target.FacingY, WithItemRange(target, Skills.For("brakk", "q").RangeMeters), Skills.For("brakk", "q").ArcDegrees, attack.X, attack.Y))
         {
             return false;
         }
@@ -1157,7 +1163,7 @@ internal sealed partial class ArenaSimulation
 
     private void OnProjectileHit(Projectile projectile, int targetId, Dictionary<int, int> damage)
     {
-        AddDamage(damage, targetId, projectile.Damage);
+        AddDamage(damage, targetId, projectile.OwnerId, projectile.Damage, skill: projectile.Kind != "basic");
         if (projectile.Kind == "basic")
         {
             OnBasicHit(projectile.OwnerId, targetId);
@@ -1182,6 +1188,7 @@ internal sealed partial class ArenaSimulation
         {
             pulled.Pull = new PullState
             {
+                OwnerId = projectile.OwnerId,
                 ToX = owner.X,
                 ToY = owner.Y,
                 WallDamage = projectile.WallDamage,
@@ -1193,25 +1200,47 @@ internal sealed partial class ArenaSimulation
 
     private void ApplyQueuedDamage(Dictionary<int, int> damage)
     {
-        foreach (var (targetId, amount) in damage)
+        _ = damage;
+        foreach (var hit in _queuedHits)
         {
-            ApplyDamageNow(targetId, amount);
+            ApplyDamageNow(hit.TargetId, hit.AttackerId, hit.Amount, hit.Skill);
         }
+
+        _queuedHits.Clear();
     }
 
-    private void ApplyDamageNow(int targetId, int amount)
+    private void ApplyDamageNow(int targetId, int attackerId, int amount, bool skill, bool abilityPower = true)
     {
-        if (!_bodies.TryGetValue(targetId, out var target) || !target.Alive || target.Untargetable(_now))
+        if (!_bodies.TryGetValue(targetId, out var target) || !target.Alive || target.Untargetable(_now) || amount <= 0)
         {
             return;
         }
 
-        var remaining = amount;
+        var incoming = amount;
+        if (skill && abilityPower && attackerId != 0 && _bodies.TryGetValue(attackerId, out var attacker))
+        {
+            incoming += attacker.Loadout.AbilityPower;
+        }
+
+        var defense = skill ? target.Loadout.DefenseSkill : target.Loadout.DefenseBasic;
+        var remaining = EconomyMath.DamageTaken(incoming, defense);
+        if (remaining <= 0)
+        {
+            return;
+        }
+
+        var dealt = remaining;
         if (target.Shield > 0 && _now < target.ShieldUntil)
         {
             var absorbed = Math.Min(target.Shield, remaining);
             target.Shield -= absorbed;
             remaining -= absorbed;
+        }
+
+        NoteDamage(targetId, attackerId, dealt);
+        if (remaining <= 0)
+        {
+            return;
         }
 
         target.Health = Math.Max(0, target.Health - remaining);
@@ -1228,6 +1257,10 @@ internal sealed partial class ArenaSimulation
             {
                 DropBomb();
             }
+
+            var death = KillCredit(targetId);
+            _deaths.Add(death);
+            _roundDeaths.Add(death);
         }
     }
 
@@ -1253,7 +1286,7 @@ internal sealed partial class ArenaSimulation
                 }
                 else
                 {
-                    ApplyDamageNow(targetId, per);
+                    ApplyDamageNow(targetId, body.IgniteOwnerId ?? 0, per, skill: true, abilityPower: false);
                 }
             }
 
@@ -1302,7 +1335,7 @@ internal sealed partial class ArenaSimulation
         }
 
         target.MarkOwnerId = null;
-        owner.Health = Math.Min(owner.Character?.Health ?? owner.Health, owner.Health + PlaytestNumbers.Current.Passives.SeekersMarkHeal);
+        owner.Health = Math.Min(MaxHealth(owner), owner.Health + PlaytestNumbers.Current.Passives.SeekersMarkHeal);
     }
 
     private void Stun(int playerId, double seconds)
@@ -1435,6 +1468,8 @@ internal sealed partial class ArenaSimulation
 
     private sealed class PullState
     {
+        public int OwnerId { get; init; }
+
         public double ToX { get; init; }
 
         public double ToY { get; init; }

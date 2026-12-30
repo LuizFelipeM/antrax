@@ -14,7 +14,7 @@ Start here, then follow the page that matches the job.
 | [Two-player session](two-player-session.md) | Two clients on one dedicated server, unique ids, and a shared session view |
 | [Session up to 3v3](session-up-to-3v3.md) | One session sized for up to six clients, short-handed even rosters, and no in-game bots |
 | [Lobby](lobby.md) | Lobby slots, random server side assignment at match start, ready-up, even-side start, smaller-side late join, match disconnect hold, and lobby disconnect removal |
-| [Match reconnect](reconnect.md) | Reconnect token, reserved player id until match end, next-round resume, held cash stub, and the 3-minute idle timeout |
+| [Match reconnect](reconnect.md) | Reconnect token, reserved player id until match end, next-round resume, held cyber credits, and the 3-minute idle timeout |
 | [Client lobby](client-lobby.md) | Windowed client join screen, join code, lobby view, ready toggle, and retry after a failure |
 | [Godot RPC facade](godot-rpc-facade.md) | Godot node calls for Antrax UDP RPC, delivery modes, and sender peer id. The live client uses UDP RPC through `IGameClient` |
 | [Packages](packages.md) | Windows and Linux client downloads, the Ubuntu server package, and how to build and run them |
@@ -24,6 +24,7 @@ Start here, then follow the page that matches the job.
 | [Round objective](round-objective.md) | Bomb sites, pickup, throw, 3.2-second plant, 40-second secure, 10-second defuse, interrupts, and round-end order |
 | [Combat, input, and death](combat-input-death.md) | Brakk, Vexa, and Oryn, character picks, basic attacks, hit detection, cover, death, and elimination |
 | [Character skills](character-skills.md) | Settled RMB, Q, E, SPACE, and F kits, passives, cover rules, and adjustable playtest numbers |
+| [Economy and item store](economy-and-item-store.md) | Cyber credits, the buy phase, the shared catalog, item effects, and `playtest.json` |
 | [Match HUD](match-hud.md) | Score, timer, round and match results, team identification, refused-action feedback, the waiting view, and window size |
 | [Tests](tests.md) | Default unit and end-to-end tests, what they cover, and the explicit full-harness command |
 | [Harness](harness.md) | How an agent builds, starts the server, runs the one-client, two-player, six-client, lobby, phase, arena, combat, bomb, match, client-lobby, and match-HUD checks, and finds logs |

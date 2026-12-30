@@ -28,7 +28,7 @@ Lobby rules stay in [Lobby](lobby.md). Match phases stay in [Match and round pha
 - Held cash is discarded if the player never returns before the match ends.
 - Late joiners still start with 400.
 
-This slice does not implement character skills, the item store, or economy earnings. Cash hold is a server stub until the store exists. The reconnect path restores held cash when that amount exists. Late joiners start with 400 on that same stub.
+Reconnect restores the held cyber credits from the item store. Late joiners still start with 400. Character skills stay later.
 
 ## Token
 
@@ -48,7 +48,7 @@ A disconnect during match start, a live round, round end, intermission, or match
 
 - The `playerId`, side, and display name stay reserved until the match ends.
 - The match continues short-handed. Remaining connected players keep their sides.
-- During a live round, that disconnect is a death. The bomb drops if that player carried it. A plant or defuse that player was holding is interrupted. Items would be lost; the item store is not built yet.
+- During a live round, that disconnect is a death. The bomb drops if that player carried it. A plant or defuse that player was holding is interrupted. Items are lost.
 - A side emptied by that death still loses by elimination, except that emptying protect after a plant does not end the round.
 - `session_state`, `lobby_state`, and `sides` list currently connected players. The reserved slot still occupies roster capacity and that player's side.
 
@@ -71,7 +71,7 @@ When the match ends and players return to the lobby, reserved holds drop. A play
 
 A server restart drops every hold, because holds live only in that server process.
 
-The cash stub starts a match player and a late joiner at 400. Earnings, purchases, and the cash maximum stay out of this slice.
+A match player and a late joiner start with 400 cyber credits. Purchases and earnings change that amount. The hold keeps the cyber credits the player had at disconnect.
 
 ## Idle timeout
 
@@ -91,8 +91,6 @@ The server remains the source of the token, the reserved slot, held cash, and wh
 ## What this slice does not cover
 
 - Character skills
-- The item store
-- Economy earnings
 - Automatic client retry
 - Persisting a hold across a server restart
 

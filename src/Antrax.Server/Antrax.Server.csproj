@@ -16,6 +16,7 @@
     <InternalsVisibleTo Include="Antrax.UnitTests" />
   </ItemGroup>
   <ItemGroup>
+    <None Include="..\..\playtest.json" CopyToOutputDirectory="PreserveNewest" Link="playtest.json" />
     <None Include="..\..\playtest-numbers.json" Link="playtest-numbers.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

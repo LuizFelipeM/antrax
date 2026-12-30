@@ -29,6 +29,7 @@ internal sealed partial class MatchHudView : CanvasLayer
     private Label? _yourMarkers;
     private Label? _enemyMarkers;
     private Label? _bombArrow;
+    private Label? _items;
     private readonly List<Label> _skillIcons = [];
     private Label? _passiveIcon;
     private Control? _root;
@@ -70,6 +71,8 @@ internal sealed partial class MatchHudView : CanvasLayer
         _healthBar = AddBar(new Vector2(440, 642), new Vector2(400, 14));
         _cooldown = AddBar(new Vector2(440, 660), new Vector2(400, 10));
         _bombArrow = AddRootLabel(Vector2.Zero, new Vector2(24, 24), 20, HorizontalAlignment.Center);
+        _items = AddLabel(new Vector2(40, 640), new Vector2(360, 48), 14, HorizontalAlignment.Left);
+        _items.MouseFilter = Control.MouseFilterEnum.Stop;
         BuildSkillBar();
         Visible = false;
     }
@@ -115,6 +118,35 @@ internal sealed partial class MatchHudView : CanvasLayer
         _healthBar.Visible = hud.LocalBarsVisible;
         _cooldown.Visible = hud.LocalBarsVisible;
         PlaceBombArrow(camera, bombWorld, viewport);
+    }
+
+    public void ApplyItems(ProtocolMessage? store, int playerId, string? phase)
+    {
+        if (_items is null)
+        {
+            return;
+        }
+
+        var live = phase == MatchPhases.RoundLive;
+        var mine = store?.StorePlayers?.FirstOrDefault(player => player.PlayerId == playerId);
+        var owned = mine?.Items ?? [];
+        _items.Visible = live && owned.Count > 0;
+        if (!_items.Visible)
+        {
+            _items.Text = "";
+            _items.TooltipText = "";
+            return;
+        }
+
+        var names = owned.Select(id => store?.Catalog?.FirstOrDefault(entry => entry.Id == id)?.Name ?? id);
+        _items.Text = string.Join(" · ", names);
+        _items.TooltipText = string.Join(
+            "\n",
+            owned.Select(id =>
+            {
+                var entry = store?.Catalog?.FirstOrDefault(item => item.Id == id);
+                return entry is null ? id : $"{entry.Name}: {StoreView.EffectText(entry)}";
+            }));
     }
 
     public void SetShown(bool shown)

@@ -66,14 +66,20 @@ public sealed class ReconnectTests
     public void ReconnectResumesFromTheNextRoundWithHeldCashOnly()
     {
         var driver = new SessionDriver();
-        driver.StartMatch((1, "ada"), (2, "beau"));
+        driver.StartMatch((1, "ada"), (2, "beau"), (3, "cam"), (4, "dee"));
         Assert.Equal(ProtocolDefaults.StartingCash, driver.Session.CashOf(1));
+        Assert.True(driver.Session.TryPurchase(1, PurchaseActions.Buy, "crystal-chip", null, out var error), error);
+        Assert.Equal(200, driver.Session.CashOf(1));
         driver.EnterLiveRound();
         var token = driver.Session.TokenOf(1);
         driver.Session.Remove(1);
+        Assert.Equal(MatchPhases.RoundLive, driver.Session.PhaseSnapshot().Phase);
+        Assert.Equal(200, driver.Session.CashOf(1));
+        Assert.Empty(driver.Session.ItemsOf(1));
         Assert.True(driver.Session.TryReconnect(token, out var playerId, out _));
         Assert.Equal(1, playerId);
-        Assert.Equal(ProtocolDefaults.StartingCash, driver.Session.CashOf(1));
+        Assert.Equal(200, driver.Session.CashOf(1));
+        Assert.Empty(driver.Session.ItemsOf(1));
         var waiting = driver.Session.SidesSnapshot().Players.Single(player => player.PlayerId == 1);
         Assert.False(waiting.CanPlay);
         Assert.False(driver.Body(1).OnMap);
@@ -84,7 +90,8 @@ public sealed class ReconnectTests
         var playing = driver.Session.SidesSnapshot().Players.Single(player => player.PlayerId == 1);
         Assert.True(playing.CanPlay);
         Assert.True(driver.Body(1).OnMap);
-        Assert.Equal(ProtocolDefaults.StartingCash, driver.Session.CashOf(1));
+        Assert.True(driver.Session.CashOf(1) is 200 + 1800 or 200 + 1400);
+        Assert.Empty(driver.Session.ItemsOf(1));
     }
 
     [Fact]
@@ -132,7 +139,8 @@ public sealed class ReconnectTests
         driver.StartMatch((1, "ada"), (2, "beau"));
         driver.EnterLiveRound();
         driver.Session.Remove(1);
-        Assert.Equal(ProtocolDefaults.StartingCash, driver.Session.CashOf(1));
+        Assert.True(driver.Session.IsReserved(1));
+        Assert.Equal(400 + 1400 + 100, driver.Session.CashOf(1));
 
         for (var round = 1; round <= 5 && driver.Session.PhaseSnapshot().Phase != MatchPhases.MatchEnd; round++)
         {

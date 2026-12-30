@@ -21,6 +21,9 @@ public partial class ArenaPlay : Node3D
     private CombatView? _combat;
     private readonly MatchHudModel _hud = new();
     private MatchHudView? _hudView;
+    private StoreView? _storeView;
+    private ProtocolMessage? _storeMessage;
+    private bool _storeToggleQueued;
     private ProtocolMessage? _phaseMessage;
     private ProtocolMessage? _timerMessage;
     private ProtocolMessage? _sidesMessage;
@@ -60,6 +63,7 @@ public partial class ArenaPlay : Node3D
         DisplayServer.WindowSetMinSize(new Vector2I(640, 360));
         BuildWorld();
         BuildOverlay();
+        PlaytestNumbers.Reload();
         _session = ClientLobbySession.FromLaunchSettings();
         ShowJoinScreen();
         _ = RunAsync();
@@ -136,6 +140,11 @@ public partial class ArenaPlay : Node3D
 
         if (@event is InputEventKey { Pressed: true, Echo: false } key)
         {
+            if (key.PhysicalKeycode == Key.B)
+            {
+                _storeToggleQueued = true;
+            }
+
             var index = (int)(key.PhysicalKeycode - Key.Key1);
             if (index >= 0 && index < Characters.All.Count)
             {
@@ -245,6 +254,7 @@ public partial class ArenaPlay : Node3D
 
         await SendCombatInputAsync(mouseWorld);
         await SendBombInputAsync();
+        await RefreshStoreAsync();
         await RefreshHudAsync(_state?.Phase);
     }
 
@@ -503,7 +513,10 @@ public partial class ArenaPlay : Node3D
         AddChild(_bombView);
 
         _hudView = new MatchHudView();
+        _storeView = new StoreView();
+        _storeView.PurchaseRequested += (action, item, target) => _ = SendPurchaseAsync(action, item, target);
         AddChild(_hudView);
+        AddChild(_storeView);
     }
 
     private void BuildOverlay()
@@ -988,6 +1001,71 @@ public partial class ArenaPlay : Node3D
             ? ArenaCamera.WorldFromMap(x, y, 0.4)
             : null;
         _hudView.Apply(_hud, _camera, bombWorld, GetViewport().GetVisibleRect().Size);
+        _hudView.ApplyItems(_storeMessage, _playerId, _state.Phase);
+        var giveTarget = _storeMessage?.StorePlayers?
+            .FirstOrDefault(player => player.PlayerId != _playerId && player.CyberCredits is not null)
+            ?.PlayerId;
+        _storeView?.Apply(_storeMessage, _playerId, giveTarget);
+    }
+
+    private async Task RefreshStoreAsync()
+    {
+        if (_session is null)
+        {
+            return;
+        }
+
+        var phase = _state?.Phase ?? _phaseMessage?.Phase;
+        if (_storeToggleQueued)
+        {
+            _storeToggleQueued = false;
+            if (MatchPhases.AllowsBuying(phase ?? ""))
+            {
+                _storeView?.SetOpen(_storeView.Open != true);
+            }
+            else
+            {
+                _storeView?.SetOpen(false);
+            }
+        }
+
+        if (!MatchPhases.AllowsBuying(phase ?? "") && _storeView?.Open == true)
+        {
+            _storeView.SetOpen(false);
+        }
+
+        if (_storeView?.Open == true || phase == MatchPhases.RoundLive)
+        {
+            var reply = await _session.RequestAsync(new ProtocolMessage { Type = MessageTypes.Items });
+            if (reply.Type != MessageTypes.Error)
+            {
+                _storeMessage = reply;
+            }
+        }
+    }
+
+    private async Task SendPurchaseAsync(string action, string item, int? targetId)
+    {
+        if (_session is null)
+        {
+            return;
+        }
+
+        var reply = await _session.RequestAsync(new ProtocolMessage
+        {
+            Type = MessageTypes.Purchases,
+            Purchase = action,
+            Item = item,
+            TargetId = targetId,
+        });
+        if (reply.Type == MessageTypes.Error)
+        {
+            _storeView?.Note(reply.Error ?? "purchase refused");
+            return;
+        }
+
+        _storeMessage = reply;
+        _storeView?.Note("");
     }
 
     private void UpdateRing(SessionPlayer player, bool dead)

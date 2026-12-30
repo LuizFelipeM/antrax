@@ -24,6 +24,8 @@ public static class RpcProtocol
     public const int MaxRefusalBytes = 128;
     public const int MaxPlayers = 6;
     public const int MaxProjectiles = 32;
+    public const int MaxCatalogItems = 32;
+    public const int MaxItemSlots = 8;
 }
 
 public enum RpcPacketKind : byte
@@ -75,6 +77,9 @@ public enum RpcMethodId : ushort
     BombThrow = 34,
     BombPlant = 35,
     BombDefuse = 36,
+    CyberCredits = 37,
+    Purchases = 38,
+    Items = 39,
     JoinAck = 48,
     Pong = 49,
     SessionState = 50,
@@ -87,6 +92,9 @@ public enum RpcMethodId : ushort
     CombatState = 57,
     BombState = 58,
     Refusal = 59,
+    CyberCreditsState = 60,
+    PurchasesState = 61,
+    ItemsState = 62,
 }
 
 public static class RpcAuthReasons

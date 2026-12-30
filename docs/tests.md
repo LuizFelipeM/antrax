@@ -39,7 +39,7 @@ The unit tests cover server and client rules without starting Godot and without 
 | --- | --- |
 | Session and roster | Two players share a session, a disconnect removes only that player, six players fill the roster, a seventh join is refused, and names stay unique |
 | Lobby | Sides stay unassigned until start, ready can be cleared, odd counts stay in the lobby, even counts start, a late join fills a side and waits, a lobby disconnect removes that player, and a match disconnect holds the reserved slot |
-| Reconnect | A match reconnect with `reconnectToken` returns the reserved `playerId`, resumes from the next round, restores held cash, a name alone does not reconnect, a late join cannot take a reserved slot, a lobby disconnect still removes the player, and idle timeout is 3 minutes |
+| Reconnect | A match reconnect with `reconnectToken` returns the reserved `playerId`, resumes from the next round, restores held cyber credits, drops items lost on a live-round disconnect, a name alone does not reconnect, a late join cannot take a reserved slot, a lobby disconnect still removes the player, and idle timeout is 3 minutes |
 | Phases | Match start leads into a live round, protect wins on timer expiry, sides swap after 2 rounds, first to 3 returns to the lobby, and round end lasts 5 seconds |
 | Arena | Role spawns, screen-relative WASD, the 0.4 m movement circle staying outside walls and cover, late-join wait, and spawns after the swap |
 | Combat | Character picks, fallback assignment, friendly fire off, cover blocking a shot, a walking shot launching from the resolve-tick pose, range staying measured from that launch point, a shot's final pose on the finishing snapshot, elimination, and the next-round health reset |
@@ -48,6 +48,7 @@ The unit tests cover server and client rules without starting Godot and without 
 | Match | A timer match can reach first to 3 and return to a cleared lobby |
 | Client lobby | Join-screen validation, lobby status lines, and a saved fingerprint that stays with its host and port |
 | Match HUD | Score mapping, the swap-safe score read, round results, team colors, refused-action feedback, spectating a living teammate, and the floor aim marker pointing along facing |
+| Economy and store | Starting cash, buy, undo, sell, give, save bonus, cash cap, death item loss, defense math, hidden enemy items during the buy phase, the skills roster ignoring `playtest.json` character stats, and one shared assist reward |
 | Snapshot sync | Delivery tags, ignored late ticks, interpolation of remote bodies, remote projectiles, and the bomb, local shots drawn on the latest snapshot, and a dropped projectile omitted from the next sample |
 | UDP RPC | Byte round-trip, method ids, seal and fingerprint checks, saved fingerprints per host and port, nonce reorder, and local cheat refusals |
 

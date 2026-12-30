@@ -2,13 +2,204 @@ using System.Text.Json;
 
 namespace Antrax.Protocol;
 
+public sealed class PlaytestFile
+{
+    public PlaytestMatch Match { get; set; } = new();
+
+    public PlaytestEconomy Economy { get; set; } = new();
+
+    public List<PlaytestCharacter> Characters { get; set; } = [];
+
+    public List<PlaytestItem> Items { get; set; } = [];
+}
+
+public sealed class PlaytestMatch
+{
+    public int BestOf { get; set; } = 5;
+
+    public int ItemSlots { get; set; } = 3;
+}
+
+public sealed class PlaytestEconomy
+{
+    public int StartingCyberCredits { get; set; } = 400;
+
+    public int CashMaximum { get; set; } = 8000;
+
+    public int SaveBonus { get; set; } = 100;
+
+    public int Kill { get; set; } = 200;
+
+    public int Assist { get; set; } = 100;
+
+    public int RoundWin { get; set; } = 1800;
+
+    public int FirstLoss { get; set; } = 1400;
+
+    public int LossIncrement { get; set; } = 200;
+
+    public int LossCap { get; set; } = 2000;
+
+    public int Plant { get; set; } = 200;
+
+    public int Defuse { get; set; } = 200;
+}
+
+public sealed class PlaytestCharacter
+{
+    public string Id { get; set; } = "";
+
+    public int Health { get; set; }
+
+    public double Speed { get; set; }
+
+    public int Damage { get; set; }
+
+    public double Cooldown { get; set; }
+
+    public double Range { get; set; }
+
+    public string Passive { get; set; } = "";
+}
+
+public sealed class PlaytestItem
+{
+    public string Id { get; set; } = "";
+
+    public string Name { get; set; } = "";
+
+    public int Price { get; set; }
+
+    public int Health { get; set; }
+
+    public int BasicAttackDamage { get; set; }
+
+    public double Speed { get; set; }
+
+    public double Range { get; set; }
+
+    public double DefenseBasic { get; set; }
+
+    public double DefenseSkill { get; set; }
+
+    public int AbilityPower { get; set; }
+
+    public double BasicCooldownReduction { get; set; }
+
+    public double SkillCooldownReduction { get; set; }
+
+    public int EnergyGain { get; set; }
+
+    public int SellBack => EconomyMath.SellBack(Price);
+}
+
+public sealed class ItemLoadout
+{
+    public int Health { get; init; }
+
+    public int BasicAttackDamage { get; init; }
+
+    public double Speed { get; init; }
+
+    public double Range { get; init; }
+
+    public double DefenseBasic { get; init; }
+
+    public double DefenseSkill { get; init; }
+
+    public int AbilityPower { get; init; }
+
+    public double BasicCooldownReduction { get; init; }
+
+    public double SkillCooldownReduction { get; init; }
+
+    public int EnergyGain { get; init; }
+
+    public static ItemLoadout Empty { get; } = new();
+
+    public static ItemLoadout FromItems(IEnumerable<PlaytestItem> items)
+    {
+        var health = 0;
+        var damage = 0;
+        var speed = 0.0;
+        var range = 0.0;
+        var defenseBasic = 0.0;
+        var defenseSkill = 0.0;
+        var ability = 0;
+        var basicCdr = 0.0;
+        var skillCdr = 0.0;
+        var energy = 0;
+        foreach (var item in items)
+        {
+            health += item.Health;
+            damage += item.BasicAttackDamage;
+            speed += item.Speed;
+            range += item.Range;
+            defenseBasic += item.DefenseBasic;
+            defenseSkill += item.DefenseSkill;
+            ability += item.AbilityPower;
+            basicCdr += item.BasicCooldownReduction;
+            skillCdr += item.SkillCooldownReduction;
+            energy += item.EnergyGain;
+        }
+
+        return new ItemLoadout
+        {
+            Health = health,
+            BasicAttackDamage = damage,
+            Speed = speed,
+            Range = range,
+            DefenseBasic = EconomyMath.ApplyDefense(defenseBasic),
+            DefenseSkill = EconomyMath.ApplyDefense(defenseSkill),
+            AbilityPower = ability,
+            BasicCooldownReduction = EconomyMath.ApplyCooldownReduction(basicCdr),
+            SkillCooldownReduction = EconomyMath.ApplyCooldownReduction(skillCdr),
+            EnergyGain = energy,
+        };
+    }
+}
+
 /// <summary>
-/// Settled roster, skill, and passive numbers. Loaded from playtest-numbers.json
-/// so a playtest can change them without a full rebuild.
+/// Combined view of the economy file and the skills numbers file.
+/// </summary>
+public sealed class PlaytestView
+{
+    internal PlaytestView(PlaytestFile economy, PlaytestCatalog catalog)
+    {
+        _economy = economy;
+        _catalog = catalog;
+    }
+
+    private readonly PlaytestFile _economy;
+    private readonly PlaytestCatalog _catalog;
+
+    public PlaytestMatch Match => _economy.Match;
+
+    public PlaytestEconomy Economy => _economy.Economy;
+
+    public List<PlaytestItem> Items => _economy.Items;
+
+    public double HitboxRadiusMeters => _catalog.HitboxRadiusMeters;
+
+    public PassiveNumbers Passives => _catalog.Passives;
+
+    public NeededDefaults NeededDefaults => _catalog.NeededDefaults;
+
+    public CharacterNumbers Character(string id) => _catalog.Character(id);
+
+    public SkillNumbers Skill(string characterId, string slot) => _catalog.Skill(characterId, slot);
+}
+
+/// <summary>
+/// Loads playtest.json for the economy and items, and playtest-numbers.json
+/// for the skills roster. A character block in playtest.json does not replace
+/// the skills roster. The server reloads both files between matches.
 /// </summary>
 public static class PlaytestNumbers
 {
     public const string FileName = "playtest-numbers.json";
+
+    public const string EconomyFileName = "playtest.json";
 
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -17,27 +208,108 @@ public static class PlaytestNumbers
         AllowTrailingCommas = true,
     };
 
-    private static PlaytestCatalog _current = PlaytestCatalog.Settled();
+    private static readonly object Gate = new();
+    private static PlaytestFile _economy = Defaults();
+    private static PlaytestCatalog _catalog = PlaytestCatalog.Settled();
+    private static string? _economyPath;
 
-    public static PlaytestCatalog Current => _current;
+    public static PlaytestView Current
+    {
+        get
+        {
+            lock (Gate)
+            {
+                return new PlaytestView(_economy, _catalog);
+            }
+        }
+    }
+
+    public static string? LoadedPath
+    {
+        get
+        {
+            lock (Gate)
+            {
+                return _economyPath;
+            }
+        }
+    }
 
     static PlaytestNumbers()
     {
         Reload();
     }
 
+    public static PlaytestFile Defaults()
+    {
+        return new PlaytestFile
+        {
+            Match = new PlaytestMatch(),
+            Economy = new PlaytestEconomy(),
+            Characters =
+            [
+                new PlaytestCharacter { Id = "brakk", Health = 260, Speed = 6.8, Damage = 24, Cooldown = 0.6, Range = 2.0 },
+                new PlaytestCharacter { Id = "vexa", Health = 210, Speed = 6.0, Damage = 15, Cooldown = 0.3, Range = 8.0 },
+                new PlaytestCharacter { Id = "oryn", Health = 210, Speed = 5.4, Damage = 16, Cooldown = 0.25, Range = 9.0 },
+            ],
+            Items = DefaultItems(),
+        };
+    }
+
     public static void Reload(string? path = null)
     {
-        var resolved = path ?? FindFile();
-        if (resolved is null || !File.Exists(resolved))
+        if (path is null)
         {
-            _current = PlaytestCatalog.Settled();
+            ReloadEconomy(FindPath());
+            ReloadCatalog(FindFile());
             return;
         }
 
-        var loaded = JsonSerializer.Deserialize<PlaytestCatalog>(File.ReadAllText(resolved), JsonOptions);
-        _current = loaded ?? PlaytestCatalog.Settled();
-        _current.FillMissing();
+        if (!File.Exists(path))
+        {
+            return;
+        }
+
+        var json = File.ReadAllText(path);
+        if (LooksLikeCatalog(json))
+        {
+            ReloadCatalog(path, json);
+            return;
+        }
+
+        ReloadEconomy(path, json);
+    }
+
+    public static PlaytestFile Parse(string json)
+    {
+        var parsed = JsonSerializer.Deserialize<PlaytestFile>(json, JsonOptions) ?? Defaults();
+        return Normalize(parsed);
+    }
+
+    public static string? FindPath()
+    {
+        var env = Environment.GetEnvironmentVariable("ANTRAX_PLAYTEST");
+        if (!string.IsNullOrWhiteSpace(env) && File.Exists(env))
+        {
+            return Path.GetFullPath(env);
+        }
+
+        foreach (var start in new[] { AppContext.BaseDirectory, Directory.GetCurrentDirectory() })
+        {
+            var directory = new DirectoryInfo(start);
+            while (directory is not null)
+            {
+                var candidate = Path.Combine(directory.FullName, EconomyFileName);
+                if (File.Exists(candidate))
+                {
+                    return candidate;
+                }
+
+                directory = directory.Parent;
+            }
+        }
+
+        return null;
     }
 
     public static string? FindFile()
@@ -70,6 +342,159 @@ public static class PlaytestNumbers
 
         var beside = Path.Combine(AppContext.BaseDirectory, FileName);
         return File.Exists(beside) ? beside : null;
+    }
+
+    public static PlaytestItem? FindItem(string? id)
+    {
+        return Current.Items.FirstOrDefault(item => string.Equals(item.Id, id, StringComparison.Ordinal));
+    }
+
+    public static byte ItemByte(string? id)
+    {
+        if (string.IsNullOrEmpty(id))
+        {
+            return 0;
+        }
+
+        var index = Current.Items.FindIndex(item => string.Equals(item.Id, id, StringComparison.Ordinal));
+        if (index < 0 || index >= 255)
+        {
+            throw new InvalidDataException("item is malformed");
+        }
+
+        return (byte)(index + 1);
+    }
+
+    public static string? ItemId(byte value)
+    {
+        if (value == 0)
+        {
+            return null;
+        }
+
+        var items = Current.Items;
+        if (value > items.Count)
+        {
+            throw new InvalidDataException("item is malformed");
+        }
+
+        return items[value - 1].Id;
+    }
+
+    private static void ReloadEconomy(string? resolved, string? json = null)
+    {
+        PlaytestFile loaded;
+        if (resolved is not null && File.Exists(resolved))
+        {
+            loaded = Parse(json ?? File.ReadAllText(resolved));
+        }
+        else
+        {
+            loaded = Defaults();
+            resolved = null;
+        }
+
+        lock (Gate)
+        {
+            _economy = loaded;
+            _economyPath = resolved;
+        }
+    }
+
+    private static void ReloadCatalog(string? resolved, string? json = null)
+    {
+        PlaytestCatalog loaded;
+        if (resolved is not null && File.Exists(resolved))
+        {
+            loaded = JsonSerializer.Deserialize<PlaytestCatalog>(json ?? File.ReadAllText(resolved), JsonOptions)
+                ?? PlaytestCatalog.Settled();
+            loaded.FillMissing();
+        }
+        else
+        {
+            loaded = PlaytestCatalog.Settled();
+            resolved = null;
+        }
+
+        lock (Gate)
+        {
+            _catalog = loaded;
+        }
+
+        _ = resolved;
+    }
+
+    private static bool LooksLikeCatalog(string json)
+    {
+        using var document = JsonDocument.Parse(json);
+        var root = document.RootElement;
+        if (root.ValueKind != JsonValueKind.Object)
+        {
+            return false;
+        }
+
+        if (root.TryGetProperty("skills", out _)
+            || root.TryGetProperty("passives", out _)
+            || root.TryGetProperty("hitboxRadiusMeters", out _)
+            || root.TryGetProperty("neededDefaults", out _))
+        {
+            return true;
+        }
+
+        return root.TryGetProperty("characters", out var characters) && characters.ValueKind == JsonValueKind.Object;
+    }
+
+    private static PlaytestFile Normalize(PlaytestFile file)
+    {
+        var defaults = Defaults();
+        if (!EconomyMath.IsAllowedBestOf(file.Match.BestOf))
+        {
+            file.Match.BestOf = defaults.Match.BestOf;
+        }
+
+        if (file.Match.ItemSlots < 1)
+        {
+            file.Match.ItemSlots = defaults.Match.ItemSlots;
+        }
+
+        if (file.Characters.Count == 0)
+        {
+            file.Characters = defaults.Characters;
+        }
+
+        if (file.Items.Count == 0)
+        {
+            file.Items = defaults.Items;
+        }
+
+        return file;
+    }
+
+    private static List<PlaytestItem> DefaultItems()
+    {
+        return
+        [
+            new PlaytestItem { Id = "crystal-chip", Name = "Crystal Chip", Price = 200, Health = 8 },
+            new PlaytestItem { Id = "spare-battery", Name = "Spare Battery", Price = 200, EnergyGain = 1 },
+            new PlaytestItem { Id = "filed-edge", Name = "Filed Edge", Price = 250, BasicAttackDamage = 2 },
+            new PlaytestItem { Id = "worn-pads", Name = "Worn Pads", Price = 250, Speed = 0.15 },
+            new PlaytestItem { Id = "short-lens", Name = "Short Lens", Price = 300, Range = 0.25 },
+            new PlaytestItem { Id = "field-wrap", Name = "Field Wrap", Price = 400, Health = 18 },
+            new PlaytestItem { Id = "charge-cell", Name = "Charge Cell", Price = 400, EnergyGain = 2 },
+            new PlaytestItem { Id = "honed-bit", Name = "Honed Bit", Price = 450, BasicAttackDamage = 4 },
+            new PlaytestItem { Id = "grip-soles", Name = "Grip Soles", Price = 500, Speed = 0.3 },
+            new PlaytestItem { Id = "range-bead", Name = "Range Bead", Price = 550, Range = 0.5 },
+            new PlaytestItem { Id = "crystal-vest", Name = "Crystal Vest", Price = 900, Health = 30, DefenseBasic = 3 },
+            new PlaytestItem { Id = "strike-tuner", Name = "Strike Tuner", Price = 1000, BasicAttackDamage = 6, BasicCooldownReduction = 0.05 },
+            new PlaytestItem { Id = "pulse-capacitor", Name = "Pulse Capacitor", Price = 1100, AbilityPower = 8, EnergyGain = 3 },
+            new PlaytestItem { Id = "twin-plate", Name = "Twin Plate", Price = 1100, DefenseBasic = 5, DefenseSkill = 5 },
+            new PlaytestItem { Id = "long-sight", Name = "Long Sight", Price = 1200, Range = 1.0 },
+            new PlaytestItem { Id = "heartstone", Name = "Heartstone", Price = 1600, Health = 50 },
+            new PlaytestItem { Id = "fortress-plate", Name = "Fortress Plate", Price = 1700, DefenseBasic = 10, DefenseSkill = 10 },
+            new PlaytestItem { Id = "breach-core", Name = "Breach Core", Price = 1800, BasicAttackDamage = 12, Range = 0.8 },
+            new PlaytestItem { Id = "overclock-matrix", Name = "Overclock Matrix", Price = 1900, SkillCooldownReduction = 0.12, EnergyGain = 5 },
+            new PlaytestItem { Id = "phantom-drive", Name = "Phantom Drive", Price = 2000, Speed = 0.6, Range = 1.0 },
+        ];
     }
 }
 

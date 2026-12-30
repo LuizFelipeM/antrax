@@ -619,6 +619,59 @@ static async Task HandleClientAsync(
 
                     break;
 
+                case MessageTypes.CyberCredits:
+                case MessageTypes.Items:
+                    if (!joined)
+                    {
+                        await SendJoinRequiredAsync(channel, message.Type, cancellationToken).ConfigureAwait(false);
+                        break;
+                    }
+
+                    if (TryRejectArenaMutation(message, allowMove: false, allowAim: false, out var storeQueryReject)
+                        || TryRejectStoreMutation(message, purchase: false, out storeQueryReject))
+                    {
+                        await SendErrorAsync(channel, storeQueryReject, cancellationToken).ConfigureAwait(false);
+                        break;
+                    }
+
+                    var storeView = session.StoreSnapshot(playerId, itemsMessage: message.Type == MessageTypes.Items);
+                    if (storeView.Type == MessageTypes.Error)
+                    {
+                        await SendErrorAsync(channel, storeView.Error ?? "join required before items", cancellationToken).ConfigureAwait(false);
+                        break;
+                    }
+
+                    storeView.Type = message.Type;
+                    await channel.SendAsync(storeView, cancellationToken).ConfigureAwait(false);
+                    break;
+
+                case MessageTypes.Purchases:
+                    if (!joined)
+                    {
+                        await SendJoinRequiredAsync(channel, "purchases", cancellationToken).ConfigureAwait(false);
+                        break;
+                    }
+
+                    if (TryRejectArenaMutation(message, allowMove: false, allowAim: false, out var purchaseReject)
+                        || TryRejectStoreMutation(message, purchase: true, out purchaseReject))
+                    {
+                        await SendErrorAsync(channel, purchaseReject, cancellationToken).ConfigureAwait(false);
+                        break;
+                    }
+
+                    if (!session.TryPurchase(playerId, message.Purchase, message.Item, message.TargetId, out var purchaseError))
+                    {
+                        await SendErrorAsync(channel, purchaseError, cancellationToken).ConfigureAwait(false);
+                        break;
+                    }
+
+                    var afterPurchase = session.StoreSnapshot(playerId, itemsMessage: true);
+                    afterPurchase.Type = MessageTypes.Purchases;
+                    await channel.SendAsync(afterPurchase, cancellationToken).ConfigureAwait(false);
+                    Console.WriteLine($"PURCHASE playerId={playerId} action={message.Purchase} item={message.Item} target={message.TargetId?.ToString() ?? "-"} credits={afterPurchase.CyberCredits}");
+                    Console.Out.Flush();
+                    break;
+
                 case MessageTypes.Bomb:
                 case MessageTypes.BombThrow:
                 case MessageTypes.BombPlant:
@@ -879,6 +932,11 @@ static bool TryRejectArenaMutation(ProtocolMessage message, bool allowMove, bool
         return true;
     }
 
+    if (TryRejectStoreMutation(message, purchase: message.Type == MessageTypes.Purchases, out error))
+    {
+        return true;
+    }
+
     if (message.Phase is not null
         || message.Timer is not null
         || message.ConquerScore is not null
@@ -889,6 +947,30 @@ static bool TryRejectArenaMutation(ProtocolMessage message, bool allowMove, bool
         || message.Ready is not null)
     {
         error = "client cannot set match state";
+        return true;
+    }
+
+    error = "";
+    return false;
+}
+
+static bool TryRejectStoreMutation(ProtocolMessage message, bool purchase, out string error)
+{
+    if (message.CyberCredits is not null
+        || message.SaveCredits is not null
+        || message.SaveBonus is not null
+        || message.CanBuy is not null
+        || message.ItemSlots is not null
+        || message.Catalog is not null
+        || message.StorePlayers is not null)
+    {
+        error = "client cannot set store state";
+        return true;
+    }
+
+    if (!purchase && (message.Purchase is not null || message.Item is not null || message.TargetId is not null))
+    {
+        error = "client cannot send a purchase on this message";
         return true;
     }
 

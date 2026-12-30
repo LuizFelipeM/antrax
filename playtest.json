@@ -1,0 +1,70 @@
+{
+  "match": {
+    "bestOf": 5,
+    "itemSlots": 3
+  },
+  "economy": {
+    "startingCyberCredits": 400,
+    "cashMaximum": 8000,
+    "saveBonus": 100,
+    "kill": 200,
+    "assist": 100,
+    "roundWin": 1800,
+    "firstLoss": 1400,
+    "lossIncrement": 200,
+    "lossCap": 2000,
+    "plant": 200,
+    "defuse": 200
+  },
+  "characters": [
+    {
+      "id": "brakk",
+      "health": 160,
+      "speed": 6.8,
+      "damage": 24,
+      "cooldown": 0.6,
+      "range": 2.0,
+      "passive": ""
+    },
+    {
+      "id": "vexa",
+      "health": 120,
+      "speed": 6.0,
+      "damage": 15,
+      "cooldown": 0.5,
+      "range": 8.0,
+      "passive": ""
+    },
+    {
+      "id": "oryn",
+      "health": 100,
+      "speed": 5.4,
+      "damage": 28,
+      "cooldown": 1.0,
+      "range": 12.0,
+      "passive": ""
+    }
+  ],
+  "items": [
+    { "id": "crystal-chip", "name": "Crystal Chip", "price": 200, "health": 8 },
+    { "id": "spare-battery", "name": "Spare Battery", "price": 200, "energyGain": 1 },
+    { "id": "filed-edge", "name": "Filed Edge", "price": 250, "basicAttackDamage": 2 },
+    { "id": "worn-pads", "name": "Worn Pads", "price": 250, "speed": 0.15 },
+    { "id": "short-lens", "name": "Short Lens", "price": 300, "range": 0.25 },
+    { "id": "field-wrap", "name": "Field Wrap", "price": 400, "health": 18 },
+    { "id": "charge-cell", "name": "Charge Cell", "price": 400, "energyGain": 2 },
+    { "id": "honed-bit", "name": "Honed Bit", "price": 450, "basicAttackDamage": 4 },
+    { "id": "grip-soles", "name": "Grip Soles", "price": 500, "speed": 0.3 },
+    { "id": "range-bead", "name": "Range Bead", "price": 550, "range": 0.5 },
+    { "id": "crystal-vest", "name": "Crystal Vest", "price": 900, "health": 30, "defenseBasic": 3 },
+    { "id": "strike-tuner", "name": "Strike Tuner", "price": 1000, "basicAttackDamage": 6, "basicCooldownReduction": 0.05 },
+    { "id": "pulse-capacitor", "name": "Pulse Capacitor", "price": 1100, "abilityPower": 8, "energyGain": 3 },
+    { "id": "twin-plate", "name": "Twin Plate", "price": 1100, "defenseBasic": 5, "defenseSkill": 5 },
+    { "id": "long-sight", "name": "Long Sight", "price": 1200, "range": 1.0 },
+    { "id": "heartstone", "name": "Heartstone", "price": 1600, "health": 50 },
+    { "id": "fortress-plate", "name": "Fortress Plate", "price": 1700, "defenseBasic": 10, "defenseSkill": 10 },
+    { "id": "breach-core", "name": "Breach Core", "price": 1800, "basicAttackDamage": 12, "range": 0.8 },
+    { "id": "overclock-matrix", "name": "Overclock Matrix", "price": 1900, "skillCooldownReduction": 0.12, "energyGain": 5 },
+    { "id": "phantom-drive", "name": "Phantom Drive", "price": 2000, "speed": 0.6, "range": 1.0 }
+  ]
+}
