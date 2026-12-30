@@ -44,6 +44,19 @@ public partial class CombatView : Node3D
     }
 
     /// <summary>
+    /// Next world pose for an effect that stays on the caster. A missing caster drops the effect.
+    /// </summary>
+    internal static Vector3? AttachedEffectFollow(bool ownerOnMap, double? x, double? y)
+    {
+        if (!ownerOnMap || x is not { } mapX || y is not { } mapY)
+        {
+            return null;
+        }
+
+        return AttachedEffectPosition(mapX, mapY);
+    }
+
+    /// <summary>
     /// Drawn radius for a snapshot projectile. A melee character has no LMB bolt
     /// radius, so Blood Axe uses that character's RMB radius instead of zero.
     /// </summary>
@@ -378,25 +391,45 @@ public partial class CombatView : Node3D
 
     private void FollowAttachedEffects(Dictionary<int, MapPoint>? points, ProtocolMessage state)
     {
+        Dictionary<int, SessionPlayer>? owners = null;
         for (var i = _swings.Count - 1; i >= 0; i--)
         {
             var swing = _swings[i];
+            Vector3? next = null;
             if (points is not null && points.TryGetValue(swing.OwnerId, out var point))
             {
-                swing.Mesh.Position = AttachedEffectPosition(point.X, point.Y);
-                continue;
+                next = AttachedEffectFollow(ownerOnMap: true, point.X, point.Y);
             }
-
-            var owner = state.Players?.FirstOrDefault(player => player.PlayerId == swing.OwnerId);
-            if (owner is { OnMap: true, X: { } x, Y: { } y })
+            else
             {
-                swing.Mesh.Position = AttachedEffectPosition(x, y);
+                owners ??= IndexPlayers(state);
+                if (owners.TryGetValue(swing.OwnerId, out var owner))
+                {
+                    next = AttachedEffectFollow(owner.OnMap == true, owner.X, owner.Y);
+                }
+            }
+
+            if (next is { } pose)
+            {
+                swing.Mesh.Position = pose;
                 continue;
             }
 
+            // The caster left the map, died out of the snapshot, or disconnected during the flash.
             swing.Mesh.QueueFree();
             _swings.RemoveAt(i);
         }
+    }
+
+    private static Dictionary<int, SessionPlayer> IndexPlayers(ProtocolMessage state)
+    {
+        var owners = new Dictionary<int, SessionPlayer>();
+        foreach (var player in state.Players ?? [])
+        {
+            owners[player.PlayerId] = player;
+        }
+
+        return owners;
     }
 
     private Marker CreateMarker(Character character, SessionPlayer player, int localId, ProtocolMessage state, int attackCount)

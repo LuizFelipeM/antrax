@@ -153,6 +153,11 @@ public sealed class ClientRulesTests
         Assert.Equal(-1.25f, moved.Z);
         Assert.Equal(CombatView.SwingHeight, moved.Y);
         Assert.NotEqual(start, moved);
+
+        var followed = CombatView.AttachedEffectFollow(ownerOnMap: true, 2.5, -1.25);
+        Assert.Equal(moved, followed);
+        Assert.Null(CombatView.AttachedEffectFollow(ownerOnMap: false, 2.5, -1.25));
+        Assert.Null(CombatView.AttachedEffectFollow(ownerOnMap: true, x: null, y: -1.25));
     }
 
     [Fact]
