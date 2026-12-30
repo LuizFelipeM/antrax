@@ -1,9 +1,10 @@
+using Antrax.Protocol;
 using Godot;
 
 namespace Antrax.Client;
 
 /// <summary>
-/// Draws one KayKit body, turns it toward aim, and plays idle or walk.
+/// Draws one KayKit body, turns it toward aim, and plays idle, walk, attack, or death.
 /// Root motion stays off. The server pose stays the node position.
 /// </summary>
 internal sealed partial class CharacterView : Node3D
@@ -17,6 +18,11 @@ internal sealed partial class CharacterView : Node3D
     private double? _lastY;
     private string? _playing;
     private Color? _tint;
+    private bool _seenCombat;
+    private int _lastAttackCount;
+    private double _lastRmb;
+    private int _lastCharges;
+    private ClipAction _action;
 
     public void ShowCharacter(string? characterId)
     {
@@ -40,7 +46,16 @@ internal sealed partial class CharacterView : Node3D
         AttachClips();
     }
 
-    public void Place(double x, double y, double aimX, double aimY, Color tint, bool dead)
+    public void Place(
+        double x,
+        double y,
+        double aimX,
+        double aimY,
+        Color tint,
+        bool dead,
+        int attackCount,
+        double rmbCooldown,
+        int charges)
     {
         Position = ArenaCamera.WorldFromMap(x, y);
         FaceAim(x, y, aimX, aimY);
@@ -50,7 +65,45 @@ internal sealed partial class CharacterView : Node3D
             ApplyTint(shown);
             _tint = shown;
         }
-        PlayLocomotion(x, y, dead);
+
+        var attacked = _seenCombat && (attackCount > _lastAttackCount || rmbCooldown > _lastRmb + 0.001);
+        if (_seenCombat && _characterId == "oryn" && charges < _lastCharges)
+        {
+            attacked = true;
+        }
+
+        _seenCombat = true;
+        _lastAttackCount = attackCount;
+        _lastRmb = rmbCooldown;
+        _lastCharges = charges;
+
+        if (dead)
+        {
+            PlayDeath();
+        }
+        else
+        {
+            if (_action is ClipAction.Death or ClipAction.DeathHold)
+            {
+                _action = ClipAction.None;
+                _playing = null;
+                if (_player is not null)
+                {
+                    _player.SpeedScale = 1;
+                }
+            }
+
+            if (attacked)
+            {
+                StartAttack();
+            }
+
+            if (_action != ClipAction.Attack)
+            {
+                PlayLocomotion(x, y);
+            }
+        }
+
         _lastX = x;
         _lastY = y;
     }
@@ -112,6 +165,7 @@ internal sealed partial class CharacterView : Node3D
 
         _player = new AnimationPlayer { Name = "CharacterClips" };
         _model.AddChild(_player);
+        _player.AnimationFinished += OnClipFinished;
         var library = new AnimationLibrary();
         foreach (var path in CharacterClipFallback.AnimationLibraryPaths)
         {
@@ -153,10 +207,7 @@ internal sealed partial class CharacterView : Node3D
                 }
 
                 var clip = (Animation)sourceLibrary.GetAnimation(animationName).Duplicate();
-                if (animationName == CharacterClipFallback.IdleClip
-                    || animationName == CharacterClipFallback.WalkClip
-                    || animationName == "Idle_B"
-                    || animationName.ToString().StartsWith("Walking_", StringComparison.Ordinal))
+                if (CharacterClipFallback.ShouldLoop(animationName))
                 {
                     clip.LoopMode = Animation.LoopModeEnum.Linear;
                 }
@@ -195,7 +246,86 @@ internal sealed partial class CharacterView : Node3D
         Rotation = new Vector3(0, Mathf.Atan2(dx, dz), 0);
     }
 
-    private void PlayLocomotion(double x, double y, bool dead)
+    private void StartAttack()
+    {
+        if (_player is null)
+        {
+            return;
+        }
+
+        var requested = CharacterClipFallback.AttackClip(_characterId);
+        var clip = CharacterClipFallback.ResolveClip(requested, LoadedClipNames(), _characterId);
+        if (clip is null)
+        {
+            return;
+        }
+
+        var window = (Characters.Find(_characterId) ?? Characters.Vexa).CooldownSeconds;
+        var length = _player.GetAnimation(clip).Length;
+        _player.SpeedScale = (float)CharacterClipFallback.AttackSpeed(length, window);
+        _player.Play(clip);
+        _playing = clip;
+        _action = ClipAction.Attack;
+    }
+
+    private void PlayDeath()
+    {
+        if (_player is null || _action is ClipAction.Death or ClipAction.DeathHold)
+        {
+            return;
+        }
+
+        var clip = CharacterClipFallback.ResolveClip(CharacterClipFallback.DeathClip, LoadedClipNames());
+        _player.SpeedScale = 1;
+        if (clip is null)
+        {
+            _player.Stop(true);
+            _playing = null;
+            _action = ClipAction.DeathHold;
+            return;
+        }
+
+        _player.Play(clip);
+        _playing = clip;
+        _action = ClipAction.Death;
+    }
+
+    private void OnClipFinished(StringName animationName)
+    {
+        if (_player is null)
+        {
+            return;
+        }
+
+        if (_action == ClipAction.Death)
+        {
+            var hold = CharacterClipFallback.ResolveClip(
+                CharacterClipFallback.DeathHoldFor(animationName.ToString()),
+                LoadedClipNames());
+            if (hold is null)
+            {
+                _player.Stop(true);
+                _playing = null;
+            }
+            else
+            {
+                _player.Play(hold);
+                _playing = hold;
+            }
+
+            _action = ClipAction.DeathHold;
+            return;
+        }
+
+        if (_action == ClipAction.Attack && animationName.ToString() == _playing)
+        {
+            _action = ClipAction.None;
+            _playing = null;
+            _player.SpeedScale = 1;
+        }
+    }
+
+    private void PlayLocomotion(double x, double y)
     {
         if (_player is null)
         {
@@ -203,8 +333,7 @@ internal sealed partial class CharacterView : Node3D
         }
 
         var available = LoadedClipNames();
-        var moving = !dead
-            && _lastX is { } lastX
+        var moving = _lastX is { } lastX
             && _lastY is { } lastY
             && Distance(lastX, lastY, x, y) > WalkMoveMeters;
         var requested = moving ? CharacterClipFallback.WalkClip : CharacterClipFallback.IdleClip;
@@ -216,6 +345,7 @@ internal sealed partial class CharacterView : Node3D
             return;
         }
 
+        _player.SpeedScale = 1;
         if (_playing != clip)
         {
             _player.Play(clip);
@@ -286,6 +416,11 @@ internal sealed partial class CharacterView : Node3D
         _lastX = null;
         _lastY = null;
         _tint = null;
+        _seenCombat = false;
+        _lastAttackCount = 0;
+        _lastRmb = 0;
+        _lastCharges = 0;
+        _action = ClipAction.None;
     }
 
     private static Skeleton3D? FindSkeleton(Node? node)
@@ -373,5 +508,13 @@ internal sealed partial class CharacterView : Node3D
         var dx = toX - fromX;
         var dy = toY - fromY;
         return Math.Sqrt((dx * dx) + (dy * dy));
+    }
+
+    private enum ClipAction
+    {
+        None,
+        Attack,
+        Death,
+        DeathHold,
     }
 }

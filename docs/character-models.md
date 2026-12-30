@@ -2,7 +2,7 @@
 
 [Back to index](index.md)
 
-This page records the first character-model cut for Antrax. Players are KayKit Adventurers bodies, not capsules. The C# server still owns position, hits, and speed. The Godot client draws the bodies, turns them toward aim, and plays idle and walk.
+This page records the character-model cuts for Antrax. Players are KayKit Adventurers bodies, not capsules. The C# server still owns position, hits, and speed. The Godot client draws the bodies, turns them toward aim, and plays idle, walk, basic attack, and death.
 
 Before any harness run, install a .NET 10 SDK. A `dotnet` runtime alone is not enough, because `global.json` requires SDK 10.0.100. Godot .NET is required to run the client.
 
@@ -24,11 +24,21 @@ A player who has not picked yet draws as the Mage, matching Vexa's fallback move
 
 Brakk holds a sword and a shield. Blood Sword is the RMB throw. Combat numbers for that throw stay the settled damage, cooldown, and cast time.
 
-## Facing, idle, and walk
+## Facing, idle, walk, attack, and death
 
 Each body turns toward the aim point. Idle plays `Idle_A`. Walk plays `Walking_A` while the snapshot position changes. Root motion stays off. The server pose stays the body position.
 
-These clips come from the Adventurers Rig_Medium animation files bundled with the free pack. Attack and death clips are a later cut. A dead player stays in the current pose and turns gray. The body is not flattened.
+LMB and RMB are both basic attacks. When `attackCount` rises, or when the RMB cooldown rises, the body plays that character's attack clip. Oryn's RMB recast spends bow charges without restarting that cooldown, so a drop in charges also plays the same clip. If the clip is longer than that character's LMB cooldown, playback speeds up so the next attack can start.
+
+| Character | Attack clip |
+| --- | --- |
+| Brakk | `Melee_1H_Attack_Chop` |
+| Vexa | `Ranged_Magic_Shoot` |
+| Oryn | `Ranged_Bow_Release` |
+
+A death in a live round plays `Death_A`, then holds `Death_A_Pose`. The body turns gray and is not flattened. Outside a live round the body stands again.
+
+Idle, walk, and death come from the Adventurers Rig_Medium files. Attack clips come from the free KayKit Character Animations 1.1 Rig_Medium libraries, which share that skeleton. Both packs are CC0.
 
 ## Fallback
 
@@ -37,6 +47,8 @@ Missing-body and missing-clip stand-ins live in `client/scripts/CharacterClipFal
 - A missing character body uses the Rogue stand-in, still tinted and still holding that character's items.
 - A missing idle clip holds the rest pose. `Idle_B` is used when `Idle_A` is missing.
 - A missing walk clip keeps idle and lets the server position slide the body. `Walking_B` or `Walking_C` is used when `Walking_A` is missing.
+- A missing Brakk attack uses `Melee_1H_Attack_Slice_Diagonal`, then `Melee_2H_Attack_Chop`. A missing Vexa attack uses `Ranged_Magic_Spellcasting`, then `Ranged_Magic_Raise`. A missing Oryn attack uses `Ranged_Bow_Draw`, then `Ranged_Bow_Aiming_Idle`.
+- A missing `Death_A` plays `Death_B` and holds `Death_B_Pose`. If both death clips are missing, the body holds its last pose and turns gray.
 - A missing clip or body never brings back a capsule.
 
 ## Scale
@@ -52,7 +64,7 @@ Missing-body and missing-clip stand-ins live in `client/scripts/CharacterClipFal
 
 Names, health bars, the carried bomb, the local ring, and the camera body box follow the new height. A hat or a raised weapon may rise above 1.8 m. The camera box uses 2.2 m so the head stays on screen.
 
-Skill rings, trails, and extra skill drawings are not part of this cut. The existing melee swing, projectiles, and floor rings stay.
+Skill rings, trails, and extra skill drawings are not part of this cut. The existing melee swing, projectiles, and floor rings stay. Q, E, SPACE, and F do not play a body attack clip yet.
 
 ## Related pages
 

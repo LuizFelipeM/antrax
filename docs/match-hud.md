@@ -100,7 +100,7 @@ For the first 2 seconds of each live round, the screen shows **Round N** and the
 | The local player | Green body, a white circular ring on the floor, and a blue health bar |
 | Teammates | Blue body, a blue circular ring on the floor, and a blue health bar |
 | Enemies | Red body, a red circular ring on the floor, and a red health bar |
-| Dead players during a live round | The same body, tinted gray |
+| Dead players during a live round | The same body, death pose, tinted gray |
 
 - Colors are relative to the viewer and do not change at the side swap. The role is shown as text in the HUD.
 - Projectiles and Brakk's swing use the owner's team color, blue for the player's team and red for enemies.

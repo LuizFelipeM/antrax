@@ -207,6 +207,38 @@ public sealed class ClientRulesTests
     }
 
     [Fact]
+    public void AttackAndDeathClipsFallBackWithoutACapsule()
+    {
+        Assert.Equal("Melee_1H_Attack_Chop", CharacterClipFallback.AttackClip("brakk"));
+        Assert.Equal("Ranged_Magic_Shoot", CharacterClipFallback.AttackClip("vexa"));
+        Assert.Equal("Ranged_Bow_Release", CharacterClipFallback.AttackClip("oryn"));
+        Assert.Equal(
+            "Melee_1H_Attack_Chop",
+            CharacterClipFallback.ResolveClip("Melee_1H_Attack_Chop", ["Melee_1H_Attack_Chop"], "brakk"));
+        Assert.Equal(
+            "Melee_1H_Attack_Slice_Diagonal",
+            CharacterClipFallback.ResolveClip("Melee_1H_Attack_Chop", ["Melee_1H_Attack_Slice_Diagonal"], "brakk"));
+        Assert.Equal(
+            "Ranged_Magic_Spellcasting",
+            CharacterClipFallback.ResolveClip("Ranged_Magic_Shoot", ["Ranged_Magic_Spellcasting"], "vexa"));
+        Assert.Equal(
+            "Ranged_Bow_Draw",
+            CharacterClipFallback.ResolveClip("Ranged_Bow_Release", ["Ranged_Bow_Draw"], "oryn"));
+        Assert.Null(CharacterClipFallback.ResolveClip("Ranged_Bow_Release", ["Idle_A"], "oryn"));
+        Assert.Equal("Death_A", CharacterClipFallback.ResolveClip(CharacterClipFallback.DeathClip, ["Death_A", "Death_B"]));
+        Assert.Equal("Death_B", CharacterClipFallback.ResolveClip(CharacterClipFallback.DeathClip, ["Death_B"]));
+        Assert.Equal("Death_A_Pose", CharacterClipFallback.DeathHoldFor("Death_A"));
+        Assert.Equal("Death_B_Pose", CharacterClipFallback.DeathHoldFor("Death_B"));
+        Assert.Equal("Death_B_Pose", CharacterClipFallback.ResolveClip(CharacterClipFallback.DeathHoldClip, ["Death_B_Pose"]));
+        Assert.Null(CharacterClipFallback.ResolveClip(CharacterClipFallback.DeathClip, ["Idle_A"]));
+        Assert.Equal(1, CharacterClipFallback.AttackSpeed(0.5, 0.6));
+        Assert.Equal(1.333 / 0.25, CharacterClipFallback.AttackSpeed(1.333, 0.25), 3);
+        Assert.False(CharacterClipFallback.ShouldLoop(CharacterClipFallback.DeathClip));
+        Assert.True(CharacterClipFallback.ShouldLoop(CharacterClipFallback.IdleClip));
+        Assert.DoesNotContain("capsule", CharacterClipFallback.AttackClip("brakk"), StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
     public void DeadPlayerSpectatesALivingTeammate()
     {
         var model = new MatchHudModel();
