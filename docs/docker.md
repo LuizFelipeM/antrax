@@ -17,6 +17,7 @@ Before building the image, install Docker. The image build uses a .NET 10 SDK in
 | Windows server | Out of this step |
 | Local tag | `antrax-server` |
 | Join code | Passed in at start with `--join-code` / `-jc`. Never baked into the image |
+| Server identity | Stored in the Docker volume `antrax-server-identity` at `/var/lib/antrax/server-identity`. A stop and start, or a new container from the same volume, keeps the same fingerprint. The identity is never baked into the image |
 | Listen address | `0.0.0.0:17777` inside the container, UDP |
 | Host port | `17777`, the existing default. The published mapping is UDP |
 
@@ -44,7 +45,7 @@ dotnet run --project src/Antrax.Cli -- docker-start --join-code 'replace-with-yo
 
 That command builds `antrax-server` if the local image is missing, then runs it in the foreground. Stop it with Ctrl+C.
 
-Players join `127.0.0.1` on a local machine, or the host address for an online start, with port `17777` and the same join code. The client saves the first server fingerprint it sees for that host and port. The server still prints `SERVER_FINGERPRINT` for local pin checks. Client downloads stay the Windows and Linux packages.
+Players join `127.0.0.1` on a local machine, or the host address for an online start, with port `17777` and the same join code. The client saves the first server fingerprint it sees for that host and port. Stopping the container and starting it again keeps the same fingerprint, so those clients can join again. A different identity, such as a start without that volume, is refused. The server still prints `SERVER_FINGERPRINT` for local pin checks. Client downloads stay the Windows and Linux packages.
 
 The equivalent Docker commands are:
 
@@ -53,6 +54,7 @@ docker build -t antrax-server .
 docker run --rm --name antrax-server \
   -e ANTRAX_JOIN_CODE='replace-with-your-code' \
   -p 17777:17777/udp \
+  -v antrax-server-identity:/var/lib/antrax \
   antrax-server
 ```
 

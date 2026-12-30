@@ -126,6 +126,35 @@ public sealed class UdpRpcPathTests
     }
 
     [Fact]
+    public async Task RestartWithTheSavedIdentityKeepsTheFingerprintAndJoin()
+    {
+        var identityPath = Path.Combine(Path.GetTempPath(), "antrax-e2e-restart-identity-" + Guid.NewGuid().ToString("N"));
+        string fingerprint;
+        int port;
+        await using (var first = await TestServer.StartAsync(joinCode: "abcdefgh", identityPath: identityPath))
+        {
+            fingerprint = first.Fingerprint;
+            port = first.Port;
+            await using var joined = await UdpProtocolClient.JoinAsync(first.Port, first.Fingerprint, "ada", "abcdefgh");
+            Assert.True(joined.PlayerId > 0);
+        }
+
+        await using var restarted = await TestServer.StartAsync(joinCode: "abcdefgh", port: port, identityPath: identityPath);
+        Assert.Equal(fingerprint, restarted.Fingerprint);
+        await using var again = await UdpProtocolClient.JoinAsync(restarted.Port, fingerprint, "beau", "abcdefgh");
+        Assert.True(again.PlayerId > 0);
+
+        var otherIdentity = Path.Combine(Path.GetTempPath(), "antrax-e2e-changed-identity-" + Guid.NewGuid().ToString("N"));
+        await restarted.DisposeAsync();
+        await using var replaced = await TestServer.StartAsync(joinCode: "abcdefgh", port: port, identityPath: otherIdentity);
+        Assert.NotEqual(fingerprint, replaced.Fingerprint);
+        var refused = await UdpProtocolClient.TryJoinAsync(replaced.Port, fingerprint, "cam", "abcdefgh");
+        Assert.Equal(RpcAuthReasons.FingerprintMismatch, refused.Error);
+        Assert.DoesNotContain("abcdefgh", replaced.Log.ToString(), StringComparison.Ordinal);
+        Assert.DoesNotContain("JOIN_ACK", replaced.Log.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task FiledEdgeAddsBasicAttackDamageToRmbSteadyShot()
     {
         await using var server = await TestServer.StartAsync();

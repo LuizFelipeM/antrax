@@ -47,12 +47,12 @@ The unit tests cover server and client rules without starting Godot and without 
 | Character skills | Settled slots, SPACE instead of R, live-round refusal, Blood Axe cover, Ignite, Flamestrike over cover, War Shout shields, refused-skill plant interrupt, and playtest numbers without a rebuild |
 | Bomb | Floor spawn, conquer pickup, plant interrupt, secure, defuse, a drop on carrier death, and that eliminating protect after a plant does not end the round |
 | Match | A timer match can reach first to 3 and return to a cleared lobby |
-| Client lobby | Join-screen validation, lobby status lines, and a saved fingerprint that stays with its host and port |
+| Client lobby | Join-screen validation, lobby status lines, a saved fingerprint that stays with its host and port, a restart of the same server that still joins, and a different identity that is refused |
 | Match HUD | Score mapping, the swap-safe score read, round results, team colors, refused-action feedback, spectating a living teammate, and the floor aim marker pointing along facing |
 | Economy and store | Starting cash, buy, undo, sell, give, save bonus, cash cap, death item loss, defense math, hidden enemy items during the buy phase, the skills roster ignoring `playtest.json` character stats, and one shared assist reward |
 | Contract and seams | Reserved protocol names, playtest file ownership, handler registration, snapshot skill fields, and the empty arena item fill |
 | Snapshot sync | Delivery tags, ignored late ticks, interpolation of remote bodies, remote projectiles, and the bomb, local shots drawn on the latest snapshot, and a dropped projectile omitted from the next sample |
-| UDP RPC | Byte round-trip, method ids, seal and fingerprint checks, saved fingerprints per host and port, nonce reorder, and local cheat refusals |
+| UDP RPC | Byte round-trip, method ids, seal and fingerprint checks, saved fingerprints per host and port, a saved server identity that keeps the same fingerprint, nonce reorder, and local cheat refusals |
 
 Protocol helpers for the map, characters, bomb sites, cover, and round-end order are also covered.
 
@@ -62,7 +62,7 @@ The end-to-end tests start the dedicated server and open the UDP RPC adapter. Th
 
 The default path covers join, ping/pong, session view, a refused client-set position, ready-up, match start, the first live round, a move, intent sent without waiting for the previous snapshot, bomb state, and score. It also covers a pushed arena and bomb snapshot without a poll. That check waits until a live-round push shows the bomb on the floor, because match-start pushes still carry `none`. It also covers a duplicate name, a seventh join, a join code, unused player ids after a lobby disconnect, match reconnect with `reconnectToken`, a reserved slot that a late join cannot take, and the 3-minute idle timeout.
 
-The same UDP suite also covers live move and aim without an arena reply, join-code refusal, a first handshake that accepts the server fingerprint, a later fingerprint change that never sends the join code, protocol version mismatch, a truncated hello that does not stop a later join, a dropped unreliable snapshot that does not stall a reliable attack, a Filed Edge buy that raises RMB Steady Shot from 28 to 30, and a capture that the join code and display name are not on the wire.
+The same UDP suite also covers live move and aim without an arena reply, join-code refusal, a first handshake that accepts the server fingerprint, a restart that keeps the saved identity and fingerprint, a later fingerprint change that never sends the join code, protocol version mismatch, a truncated hello that does not stop a later join, a dropped unreliable snapshot that does not stall a reliable attack, a Filed Edge buy that raises RMB Steady Shot from 28 to 30, and a capture that the join code and display name are not on the wire.
 
 The end-to-end server uses the Debug clock speedup so match start stays short. Production still runs in real time.
 

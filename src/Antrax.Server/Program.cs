@@ -21,42 +21,56 @@ if (clock.IsScaled)
     Console.WriteLine($"HARNESS_CLOCK phaseScale={clock.PhaseScale} idleScale={clock.IdleScale}");
 }
 
-using var identity = RpcServerIdentity.Create();
-Console.WriteLine($"SERVER_FINGERPRINT {identity.FingerprintHex}");
-var listener = UdpMessageTransport.Listen(bindAddress, port, identity);
-Console.WriteLine($"SERVER_READY host={bindAddress} port={port}");
-Console.Out.Flush();
-
-var playerIds = new PlayerIds();
-var session = new GameSession(clock);
-var joinedClients = new JoinedClients();
-_ = Task.Run(() => RunPhaseClockAsync(session, cts.Token), cts.Token);
-_ = Task.Run(() => RunArenaClockAsync(session, joinedClients, cts.Token), cts.Token);
+RpcServerIdentity identity;
 try
 {
-    while (!cts.IsCancellationRequested)
-    {
-        IMessageChannel channel;
-        try
-        {
-            channel = await listener.AcceptAsync(cts.Token).ConfigureAwait(false);
-        }
-        catch (OperationCanceledException)
-        {
-            break;
-        }
+    identity = RpcServerIdentity.LoadOrCreate();
+}
+catch (InvalidDataException ex)
+{
+    Console.Error.WriteLine(ex.Message);
+    Environment.Exit(1);
+    return;
+}
 
-        _ = Task.Run(() => HandleClientAsync(channel, session, joinedClients, joinCode, playerIds, cts.Token), cts.Token);
+using (identity)
+{
+    Console.WriteLine($"SERVER_FINGERPRINT {identity.FingerprintHex}");
+    var listener = UdpMessageTransport.Listen(bindAddress, port, identity);
+    Console.WriteLine($"SERVER_READY host={bindAddress} port={port}");
+    Console.Out.Flush();
+
+    var playerIds = new PlayerIds();
+    var session = new GameSession(clock);
+    var joinedClients = new JoinedClients();
+    _ = Task.Run(() => RunPhaseClockAsync(session, cts.Token), cts.Token);
+    _ = Task.Run(() => RunArenaClockAsync(session, joinedClients, cts.Token), cts.Token);
+    try
+    {
+        while (!cts.IsCancellationRequested)
+        {
+            IMessageChannel channel;
+            try
+            {
+                channel = await listener.AcceptAsync(cts.Token).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                break;
+            }
+
+            _ = Task.Run(() => HandleClientAsync(channel, session, joinedClients, joinCode, playerIds, cts.Token), cts.Token);
+        }
     }
-}
-catch (OperationCanceledException)
-{
-}
-finally
-{
-    listener.StopListening();
-    listener.Dispose();
-    Console.WriteLine("SERVER_STOPPED");
+    catch (OperationCanceledException)
+    {
+    }
+    finally
+    {
+        listener.StopListening();
+        listener.Dispose();
+        Console.WriteLine("SERVER_STOPPED");
+    }
 }
 
 static int ReadPort()
