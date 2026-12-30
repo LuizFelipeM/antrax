@@ -60,8 +60,9 @@ Any of these resets a plant or defuse to zero:
 - Releasing C
 - Any movement input
 - The player's position changing, or the player leaving the site or defuse range
-- An accepted basic attack by that player
+- An accepted LMB or RMB basic attack by that player
 - Casting a skill, or a refused skill press
+- A refused RMB press
 - Crowd control from a skill, except snare and root
 - Throwing the bomb, for a plant
 - Death or disconnect of that player

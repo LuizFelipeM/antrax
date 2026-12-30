@@ -21,10 +21,10 @@ Start here, then follow the page that matches the job.
 | [Packages](packages.md) | Windows and Linux client downloads, the Ubuntu server package, and how to build and run them |
 | [Server Docker image](docker.md) | Ubuntu-based image for local and online server starts, with the join code passed in at start |
 | [Match and round phases](match-and-round-phases.md) | Lobby, match start, live rounds, the 180-second timer, side swap, late join, first to 3, and return to lobby |
-| [Isometric arena](isometric-arena.md) | Shared 40 by 24 meter map, role spawns, screen-relative WASD, mouse aim, the isometric semi-fixed camera, and skill inputs |
+| [Isometric arena](isometric-arena.md) | Shared 40 by 24 meter map, role spawns, screen-relative WASD, mouse aim, the isometric semi-fixed camera, LMB and RMB basic attacks, and skill inputs |
 | [Round objective](round-objective.md) | Bomb sites, pickup, throw, 3.2-second plant, 40-second secure, 10-second defuse, interrupts, and round-end order |
-| [Combat, input, and death](combat-input-death.md) | Brakk, Vexa, and Oryn, character picks, basic attacks, hit detection, cover, death, and elimination |
-| [Character skills](character-skills.md) | Settled RMB, Q, E, SPACE, and F kits, passives, cover rules, and adjustable playtest numbers |
+| [Combat, input, and death](combat-input-death.md) | Brakk, Vexa, and Oryn, character picks, LMB and RMB basic attacks, hit detection, cover, death, and elimination |
+| [Character skills](character-skills.md) | Settled RMB basic attacks, Q, E, SPACE, and F kits, passives, cover rules, and adjustable playtest numbers |
 | [Economy and item store](economy-and-item-store.md) | Cyber credits, the buy phase, the shared catalog, item effects, and `playtest.json` |
 | [Match HUD](match-hud.md) | Score, timer, round and match results, team identification, refused-action feedback, the waiting view, and window size |
 | [Tests](tests.md) | Default unit and end-to-end tests, what they cover, and the explicit full-harness command |
@@ -44,7 +44,7 @@ Before running analysis or the tests, install a .NET 10 SDK. A `dotnet` runtime 
 4. Before opening or updating a pull request, have the `code-review` agent run the [code review](code-review.md) loop, proceed only on `REVIEW_PASS`, and put that last review run in the pull request description
 5. Read logs in `logs/tests/` and `logs/analysis/`
 
-The unit tests cover session, roster, lobby, phases, arena, combat, bomb, match, reconnect, client lobby, match HUD, contract seams, snapshot interpolation, and UDP RPC codec rules without starting Godot. The end-to-end tests start the dedicated server on UDP and cover join, ping, ready-up, the first live round, a refused client-set position, a pushed snapshot without a poll, a join code, fingerprint pin and a later fingerprint change, unused player ids after a lobby disconnect, match reconnect with `reconnectToken`, a reserved slot that a late join cannot take, the 3-minute idle timeout, version mismatch, and a dropped snapshot that does not stall an attack. Run `dotnet run --project src/Antrax.Cli -- all-checks` only when someone explicitly asks for the full harness.
+The unit tests cover session, roster, lobby, phases, arena, combat, RMB basic-attack stats, bomb, match, reconnect, client lobby, match HUD, contract seams, snapshot interpolation, and UDP RPC codec rules without starting Godot. The end-to-end tests start the dedicated server on UDP and cover join, ping, ready-up, the first live round, a refused client-set position, a pushed snapshot without a poll, a join code, fingerprint pin and a later fingerprint change, unused player ids after a lobby disconnect, match reconnect with `reconnectToken`, a reserved slot that a late join cannot take, the 3-minute idle timeout, version mismatch, a dropped snapshot that does not stall an attack, and Filed Edge raising RMB Steady Shot damage. Run `dotnet run --project src/Antrax.Cli -- all-checks` only when someone explicitly asks for the full harness.
 
 ## Repo map
 

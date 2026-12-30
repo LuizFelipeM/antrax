@@ -167,7 +167,8 @@ During a match, the client also explains these presses itself:
 | 1, 2, or 3 after picking | Your character is locked for this match |
 | C or G as a living conquer player without the bomb during a live round | You are not carrying the bomb |
 | C as a living protect player before a plant during a live round | There is no planted bomb |
-| RMB, Q, E, SPACE, or F | Cast the matching skill |
+| RMB | Fire the matching RMB basic attack |
+| Q, E, SPACE, or F | Cast the matching skill |
 
 These stay silent:
 

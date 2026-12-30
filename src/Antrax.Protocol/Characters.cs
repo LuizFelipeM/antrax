@@ -7,7 +7,8 @@ public enum AttackKind
 }
 
 /// <summary>
-/// One playable character and its single basic attack.
+/// One playable character and its LMB basic attack. RMB is the second basic
+/// attack and keeps its settled numbers in the skill catalog.
 /// </summary>
 public sealed record Character(
     string Id,

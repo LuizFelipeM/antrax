@@ -2,7 +2,7 @@
 
 [Back to index](index.md)
 
-This page records the first combat slice for Antrax. Three characters each have one basic attack on LMB. The C# server owns health, hits, death, and elimination. Clients send intent.
+This page records the first combat slice for Antrax. Three characters each have two basic attacks, on LMB and RMB. The C# server owns health, hits, death, and elimination. Clients send intent.
 
 Before any harness run, install a .NET 10 SDK. A `dotnet` runtime alone is not enough, because `global.json` requires SDK 10.0.100. Godot .NET is required to run the client.
 
@@ -17,7 +17,8 @@ Combat runs during live rounds on the shared [Isometric arena](isometric-arena.m
 | WASD | Screen-relative movement |
 | Mouse | Aim |
 | LMB | Basic attack. Hold to repeat when the cooldown is ready. |
-| RMB, Q, E, SPACE, F | Skill inputs. See [Character skills](character-skills.md) |
+| RMB | Basic attack. Each character keeps the RMB attack already defined. See [Character skills](character-skills.md) |
+| Q, E, SPACE, F | Skill inputs. See [Character skills](character-skills.md) |
 | 1, 2, 3 | Pick Brakk, Vexa, or Oryn during match start |
 | C, G | Plant or defuse, and throw the bomb. See [Round objective](round-objective.md) |
 
@@ -41,7 +42,7 @@ All three are mercenaries fighting over the alien planet's crystals. Any charact
 | Shape | 100° arc | 20 m/s, radius 0.2 m | 30 m/s, radius 0.25 m |
 | Targets | Every enemy in the arc | First enemy hit | First enemy hit |
 
-A clean 1v1 kill takes about 3 to 6 seconds from the first landed hit to the last. Ignite, weapon charges, and Seeker's Mark are not counted in that time. Cover blocks every basic attack. Skill cover rules are on [Character skills](character-skills.md).
+A clean 1v1 kill takes about 3 to 6 seconds from the first landed hit to the last. Ignite, weapon charges, and Seeker's Mark are not counted in that time. Cover blocks every LMB basic attack. RMB cover stays as recorded on [Character skills](character-skills.md). Skill cover rules are on that same page.
 
 ## Picking a character
 
@@ -54,11 +55,16 @@ A clean 1v1 kill takes about 3 to 6 seconds from the first landed hit to the las
 
 ## Basic attack
 
+LMB and RMB are both basic attacks. Each character keeps the RMB attack already defined. Same input, same effect, same numbers, same cooldown, and the same HUD presentation, unless a label must say basic attack for accuracy. The only change is type: RMB damage calculation and stat checks use basic-attack stats, not skill stats.
+
 - Players fight only during a live round. A dead player and a late joiner waiting for the next round cannot fight.
-- Attacks release immediately, and players move at full speed while attacking.
+- LMB attacks release immediately, and players move at full speed while attacking. RMB keeps the cast or channel already defined for that attack.
 - There is no ammo, reload, critical hit, or damage falloff.
 - The attack goes from the character toward the aim point. If the aim point is on the character, the server uses the last valid direction, which starts facing the enemy spawn.
-- The cooldown starts when the server accepts the attack, even if the attack misses.
+- The LMB cooldown starts when the server accepts the attack, even if the attack misses. The RMB cooldown stays the settled cooldown for that attack.
+- `basicAttackDamage`, `defenseBasic`, `basicCooldownReduction`, and range apply to RMB the same way they apply to LMB.
+- `abilityPower`, `defenseSkill`, and `skillCooldownReduction` apply to Q, E, SPACE, and F. They do not apply to RMB.
+- Q, E, SPACE, and F stay skills.
 
 ## Hit detection
 
@@ -67,7 +73,7 @@ A clean 1v1 kill takes about 3 to 6 seconds from the first landed hit to the las
 - A melee swing hits each enemy whose hitbox touches the arc, unless cover lies between the two centers.
 - An accepted projectile attack resolves on the next arena tick, after that tick's movement. The bolt launches from the attacker's center at that moment and travels straight. Range is measured from that launch point and does not follow the moving shooter. Each later tick the server sweeps its path. It stops at the first enemy, cover block, or outer wall it touches, or at the end of its range.
 - On that finishing tick the server writes the impact point or the max-range point and keeps the projectile in that snapshot. The next tick removes it. A hit still applies on the finishing tick.
-- Cover blocks every basic attack. Skill cover rules are on [Character skills](character-skills.md).
+- Cover blocks every LMB basic attack. RMB and skill cover rules are on [Character skills](character-skills.md).
 - Friendly fire is off. Attacks pass through teammates and dead bodies.
 - A projectile keeps flying if its owner dies. A match disconnect is a death in the round, so that projectile keeps flying. See [Match reconnect](reconnect.md).
 - All hits on one tick apply together, so two players can trade kills.
@@ -92,8 +98,8 @@ Combat uses the live UDP RPC path. A combat query is still answered with a `comb
 | Message | Fields | Meaning |
 | --- | --- | --- |
 | `character` | `character` | Pick `brakk`, `vexa`, or `oryn` |
-| `attack` | optional `aimX`, `aimY` | Fire the basic attack, updating aim first if given |
-| `skill` | `slot`, optional `aimX`, `aimY`, `held` | Skill input: `rmb`, `q`, `e`, `space`, or `f` |
+| `attack` | optional `aimX`, `aimY` | Fire the LMB basic attack, updating aim first if given |
+| `skill` | `slot`, optional `aimX`, `aimY`, `held` | RMB basic attack uses slot `rmb`. Skill input: `q`, `e`, `space`, or `f` |
 | `combat` | none | Read combat state |
 
 The `combat` reply carries `phase`, `canFight`, `players`, `projectiles`, `roundEndCause`, and `side` as the last round winner. Each player carries `side`, `character`, `health`, `maxHealth`, `alive`, `cooldown`, and `attackCount`. Each projectile carries `projectileId`, `ownerId`, `character`, `x`, and `y`. The `arena` reply also carries these player fields and `projectiles`.

@@ -57,8 +57,8 @@ The live windowed client, harness clients, default end-to-end tests, CLI, and Do
 | Client → server | `arena` | Ask for current server positions. Requires a prior join |
 | Server → client | `arena` | Reply with server positions, aim, who is on the map, and combat state. During a match the server also pushes this snapshot on each arena tick |
 | Client → server | `character` | Pick a character during match start. Requires a prior join |
-| Client → server | `attack` | Fire the basic attack. Requires a prior join |
-| Client → server | `skill` | Send a skill input. Requires a prior join |
+| Client → server | `attack` | Fire the LMB basic attack. Requires a prior join |
+| Client → server | `skill` | Send the RMB basic attack or a skill input. Requires a prior join |
 | Client → server | `combat` | Ask for current combat state. Requires a prior join |
 | Server → client | `combat` | Reply with characters, health, cooldowns, projectiles, and the last round end |
 | Client → server | `bomb` | Ask for current bomb state. Requires a prior join |

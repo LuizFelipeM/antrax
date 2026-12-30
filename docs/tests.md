@@ -43,6 +43,7 @@ The unit tests cover server and client rules without starting Godot and without 
 | Phases | Match start leads into a live round, protect wins on timer expiry, sides swap after 2 rounds, first to 3 returns to the lobby, and round end lasts 5 seconds |
 | Arena | Role spawns, screen-relative WASD, the 0.4 m movement circle staying outside walls and cover, late-join wait, and spawns after the swap |
 | Combat | Character picks, fallback assignment, friendly fire off, cover blocking a shot, a walking shot launching from the resolve-tick pose, range staying measured from that launch point, a shot's final pose on the finishing snapshot, elimination, and the next-round health reset |
+| RMB basic attack | Filed Edge raises Steady Shot and Blood Axe damage, ability power and skill cooldown reduction leave RMB unchanged, Crystal Vest reduces Steady Shot, Strike Tuner shortens Steady Shot, Range Bead extends Steady Shot, and Flamestrike still uses ability power |
 | Character skills | Settled slots, SPACE instead of R, live-round refusal, Blood Axe cover, Ignite, Flamestrike over cover, War Shout shields, refused-skill plant interrupt, and playtest numbers without a rebuild |
 | Bomb | Floor spawn, conquer pickup, plant interrupt, secure, defuse, a drop on carrier death, and that eliminating protect after a plant does not end the round |
 | Match | A timer match can reach first to 3 and return to a cleared lobby |
@@ -61,7 +62,7 @@ The end-to-end tests start the dedicated server and open the UDP RPC adapter. Th
 
 The default path covers join, ping/pong, session view, a refused client-set position, ready-up, match start, the first live round, a move, intent sent without waiting for the previous snapshot, bomb state, and score. It also covers a pushed arena and bomb snapshot without a poll. That check waits until a live-round push shows the bomb on the floor, because match-start pushes still carry `none`. It also covers a duplicate name, a seventh join, a join code, unused player ids after a lobby disconnect, match reconnect with `reconnectToken`, a reserved slot that a late join cannot take, and the 3-minute idle timeout.
 
-The same UDP suite also covers live move and aim without an arena reply, join-code refusal, a first handshake that accepts the server fingerprint, a later fingerprint change that never sends the join code, protocol version mismatch, a truncated hello that does not stop a later join, a dropped unreliable snapshot that does not stall a reliable attack, and a capture that the join code and display name are not on the wire.
+The same UDP suite also covers live move and aim without an arena reply, join-code refusal, a first handshake that accepts the server fingerprint, a later fingerprint change that never sends the join code, protocol version mismatch, a truncated hello that does not stop a later join, a dropped unreliable snapshot that does not stall a reliable attack, a Filed Edge buy that raises RMB Steady Shot from 28 to 30, and a capture that the join code and display name are not on the wire.
 
 The end-to-end server uses the Debug clock speedup so match start stays short. Production still runs in real time.
 
