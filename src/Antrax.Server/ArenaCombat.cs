@@ -48,14 +48,24 @@ internal sealed partial class ArenaSimulation
         _queuedHits.Clear();
         foreach (var body in _bodies.Values)
         {
-            body.Alive = true;
-            body.Health = MaxHealth(body);
-            body.ReadyAt = DateTime.MinValue;
-            body.AttackCount = 0;
-            body.ResetSkills();
+            ResetCombatForRound(body);
+            ResetSkillsForRound(body);
         }
 
         ClearSkillWorld();
+    }
+
+    private static void ResetCombatForRound(ArenaBody body)
+    {
+        body.Alive = true;
+        body.Health = MaxHealth(body);
+        body.ReadyAt = DateTime.MinValue;
+        body.AttackCount = 0;
+    }
+
+    private static void ResetSkillsForRound(ArenaBody body)
+    {
+        body.ResetSkills();
     }
 
     public void ClearAttacks()
@@ -104,7 +114,7 @@ internal sealed partial class ArenaSimulation
             return false;
         }
 
-        if (_now < body.StunUntil)
+        if (_now < body.SkillState.StunUntil)
         {
             error = "cannot fight while stunned";
             return false;

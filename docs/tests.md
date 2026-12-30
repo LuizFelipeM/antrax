@@ -49,6 +49,7 @@ The unit tests cover server and client rules without starting Godot and without 
 | Client lobby | Join-screen validation, lobby status lines, and a saved fingerprint that stays with its host and port |
 | Match HUD | Score mapping, the swap-safe score read, round results, team colors, refused-action feedback, spectating a living teammate, and the floor aim marker pointing along facing |
 | Economy and store | Starting cash, buy, undo, sell, give, save bonus, cash cap, death item loss, defense math, hidden enemy items during the buy phase, the skills roster ignoring `playtest.json` character stats, and one shared assist reward |
+| Contract and seams | Reserved protocol names, playtest file ownership, handler registration, snapshot skill fields, and the empty arena item fill |
 | Snapshot sync | Delivery tags, ignored late ticks, interpolation of remote bodies, remote projectiles, and the bomb, local shots drawn on the latest snapshot, and a dropped projectile omitted from the next sample |
 | UDP RPC | Byte round-trip, method ids, seal and fingerprint checks, saved fingerprints per host and port, nonce reorder, and local cheat refusals |
 

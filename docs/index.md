@@ -10,6 +10,7 @@ Start here, then follow the page that matches the job.
 | --- | --- |
 | [Game concept](game-concept.md) | High-level idea for Antrax and what exists today |
 | [Architecture](architecture.md) | Client, dedicated server, shared protocol, live UDP RPC, transport boundary, and developer CLI |
+| [Contract and seams](contract-and-seams.md) | Reserved protocol names, snapshot fields, playtest files, HUD slots, closed match pipelines, and the message handler table |
 | [Snapshot sync](snapshot-sync.md) | Server-push snapshots, input that does not wait, interpolation, and the live UDP RPC transport |
 | [Two-player session](two-player-session.md) | Two clients on one dedicated server, unique ids, and a shared session view |
 | [Session up to 3v3](session-up-to-3v3.md) | One session sized for up to six clients, short-handed even rosters, and no in-game bots |
@@ -43,7 +44,7 @@ Before running analysis or the tests, install a .NET 10 SDK. A `dotnet` runtime 
 4. Before opening or updating a pull request, have the `code-review` agent run the [code review](code-review.md) loop, proceed only on `REVIEW_PASS`, and put that last review run in the pull request description
 5. Read logs in `logs/tests/` and `logs/analysis/`
 
-The unit tests cover session, roster, lobby, phases, arena, combat, bomb, match, reconnect, client lobby, match HUD, snapshot interpolation, and UDP RPC codec rules without starting Godot. The end-to-end tests start the dedicated server on UDP and cover join, ping, ready-up, the first live round, a refused client-set position, a pushed snapshot without a poll, a join code, fingerprint pin and a later fingerprint change, unused player ids after a lobby disconnect, match reconnect with `reconnectToken`, a reserved slot that a late join cannot take, the 3-minute idle timeout, version mismatch, and a dropped snapshot that does not stall an attack. Run `dotnet run --project src/Antrax.Cli -- all-checks` only when someone explicitly asks for the full harness.
+The unit tests cover session, roster, lobby, phases, arena, combat, bomb, match, reconnect, client lobby, match HUD, contract seams, snapshot interpolation, and UDP RPC codec rules without starting Godot. The end-to-end tests start the dedicated server on UDP and cover join, ping, ready-up, the first live round, a refused client-set position, a pushed snapshot without a poll, a join code, fingerprint pin and a later fingerprint change, unused player ids after a lobby disconnect, match reconnect with `reconnectToken`, a reserved slot that a late join cannot take, the 3-minute idle timeout, version mismatch, and a dropped snapshot that does not stall an attack. Run `dotnet run --project src/Antrax.Cli -- all-checks` only when someone explicitly asks for the full harness.
 
 ## Repo map
 

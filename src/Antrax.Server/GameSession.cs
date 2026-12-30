@@ -12,7 +12,7 @@ namespace Antrax.Server;
 /// intermission, match end, and return to lobby. Round end lasts 5 seconds
 /// and match end lasts 10 seconds on the phase clock.
 /// </summary>
-public sealed class GameSession
+public sealed partial class GameSession
 {
     private readonly object _gate = new();
     private readonly Dictionary<int, MatchPlayer> _players = new();
@@ -157,7 +157,7 @@ public sealed class GameSession
                     _arena.SetCharacter(pair.Key, character);
                 }
 
-                ApplyLoadoutLocked(pair.Key, refillHealth: false);
+                RestoreReconnectLoadoutLocked(pair.Key);
                 playerId = pair.Key;
                 attempt = JoinAttempt.Joined;
                 return true;
@@ -293,7 +293,7 @@ public sealed class GameSession
             if (_phase == MatchPhases.RoundLive)
             {
                 _arena.TickCombat(Math.Max(0, delta), utcNow);
-                DropDeadItemsLocked();
+                OnDeathDropItemsLocked();
                 var phaseNow = Clock.PhaseNow();
                 TickBombLocked(Math.Max(0, delta), phaseNow);
                 EndRoundIfEliminatedLocked();
@@ -454,10 +454,7 @@ public sealed class GameSession
         {
             var names = _players.Where(pair => pair.Value.Connected).ToDictionary(pair => pair.Key, pair => pair.Value.Name);
             var players = _arena.Snapshot(names).Where(entry => names.ContainsKey(entry.PlayerId)).ToList();
-            foreach (var entry in players)
-            {
-                entry.Side = _players.TryGetValue(entry.PlayerId, out var owner) ? owner.Side : null;
-            }
+            FillArenaSnapshotSidesLocked(players);
 
             return new ArenaSnapshot
             {
@@ -757,7 +754,7 @@ public sealed class GameSession
         }
 
         PlacePlayingPlayersLocked();
-        _arena.StartRound(DateTime.UtcNow);
+        ResetRoundFeaturesLocked();
         _objectiveWinner = null;
         _arena.SpawnBomb(utcNow);
         _phase = MatchPhases.RoundLive;
@@ -962,10 +959,10 @@ public sealed class GameSession
         var losingTeam = winningTeam == LobbySides.Conquer ? LobbySides.Protect : LobbySides.Conquer;
         var teams = _players.ToDictionary(pair => pair.Key, pair => pair.Value.Team);
         _economy.AwardRound(winningTeam, losingTeam, teams, _arena.RoundDeaths);
-        DropDeadItemsLocked();
+        OnDeathDropItemsLocked();
     }
 
-    private void DropDeadItemsLocked()
+    private void OnDeathDropItemsLocked()
     {
         foreach (var (playerId, player) in _players)
         {
@@ -976,6 +973,11 @@ public sealed class GameSession
                 _arena.SetLoadout(playerId, ItemLoadout.Empty);
             }
         }
+    }
+
+    private void RestoreReconnectLoadoutLocked(int playerId)
+    {
+        ApplyLoadoutLocked(playerId, refillHealth: false);
     }
 
     private void ApplyLoadoutLocked(int playerId, bool refillHealth)
@@ -1057,17 +1059,44 @@ public sealed class GameSession
     {
         player.Connected = false;
         player.CanPlay = false;
+        HoldDisconnectedCashLocked(playerId, player);
+        ApplyMatchDisconnectArenaLocked(playerId);
+    }
+
+    private void HoldDisconnectedCashLocked(int playerId, MatchPlayer player)
+    {
         player.HeldCash = _economy.CreditsOf(playerId);
         player.Cash = player.HeldCash;
+    }
+
+    private void ApplyMatchDisconnectArenaLocked(int playerId)
+    {
         if (_phase == MatchPhases.RoundLive)
         {
             _arena.MarkDisconnectDeath(playerId);
-            _economy.ClearItems(playerId);
-            _arena.SetLoadout(playerId, ItemLoadout.Empty);
+            LoseDisconnectedItemsLocked(playerId);
+            return;
         }
-        else
+
+        _arena.TakeOffMap(playerId);
+    }
+
+    private void LoseDisconnectedItemsLocked(int playerId)
+    {
+        _economy.ClearItems(playerId);
+        _arena.SetLoadout(playerId, ItemLoadout.Empty);
+    }
+
+    private void ResetRoundFeaturesLocked()
+    {
+        _arena.StartRound(DateTime.UtcNow);
+    }
+
+    private void FillArenaSnapshotSidesLocked(List<SessionPlayer> players)
+    {
+        foreach (var entry in players)
         {
-            _arena.TakeOffMap(playerId);
+            entry.Side = _players.TryGetValue(entry.PlayerId, out var owner) ? owner.Side : null;
         }
     }
 

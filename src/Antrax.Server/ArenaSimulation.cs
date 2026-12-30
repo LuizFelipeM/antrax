@@ -177,12 +177,12 @@ internal sealed partial class ArenaSimulation
                 continue;
             }
 
-            if (body.BlocksMove(_now))
+            if (BlocksMovement(body, _now))
             {
                 continue;
             }
 
-            var step = (Characters.SpeedFor(body.Character?.Id) + body.Loadout.Speed) * body.MoveScale(_now) * deltaSeconds;
+            var step = ComposedMoveSpeed(body, _now) * deltaSeconds;
 
             var (dx, dy) = ArenaMap.ScreenRelativeMove(body.W, body.A, body.S, body.D);
             if (dx == 0 && dy == 0)
@@ -204,33 +204,82 @@ internal sealed partial class ArenaSimulation
             .Select(pair =>
             {
                 names.TryGetValue(pair.Key, out var name);
-                var body = pair.Value;
-                return new SessionPlayer
-                {
-                    PlayerId = pair.Key,
-                    Name = name,
-                    OnMap = body.OnMap,
-                    X = body.OnMap ? body.X : null,
-                    Y = body.OnMap ? body.Y : null,
-                    AimX = body.OnMap ? body.AimX : null,
-                    AimY = body.OnMap ? body.AimY : null,
-                    Character = body.Character?.Id,
-                    Health = body.OnMap && body.Character is not null ? body.Health : null,
-                    MaxHealth = body.OnMap && body.Character is not null ? body.Character.Health + body.Loadout.Health : null,
-                    Alive = body.OnMap ? body.Alive : null,
-                    Cooldown = body.OnMap && body.Character is not null ? CooldownLeft(body) : null,
-                    AttackCount = body.OnMap && body.Character is not null ? body.AttackCount : null,
-                    SkillRmb = body.OnMap && body.Character is not null ? SkillCooldownLeft(body, "rmb") : null,
-                    SkillQ = body.OnMap && body.Character is not null ? SkillCooldownLeft(body, "q") : null,
-                    SkillE = body.OnMap && body.Character is not null ? SkillCooldownLeft(body, "e") : null,
-                    SkillSpace = body.OnMap && body.Character is not null ? SkillCooldownLeft(body, "space") : null,
-                    SkillF = body.OnMap && body.Character is not null ? SkillCooldownLeft(body, "f") : null,
-                    Charges = body.OnMap && body.Character is not null ? body.Charges : null,
-                    Shield = body.OnMap && body.Character is not null ? body.Shield : null,
-                };
+                var player = FillArenaSnapshotCore(pair.Key, name, pair.Value);
+                FillCombatSnapshot(player, pair.Value);
+                FillSkillSnapshot(player, pair.Value);
+                FillItemSnapshot(player, pair.Value);
+                return player;
             })
             .OrderBy(player => player.PlayerId)
             .ToList();
+    }
+
+    /// <summary>
+    /// Closed movement pipeline. Feature modules contribute through the named
+    /// speed, block, and scale hooks. They do not rewrite this step.
+    /// </summary>
+    private static double ComposedMoveSpeed(ArenaBody body, DateTime now)
+    {
+        return (CharacterMoveSpeed(body) + ItemMoveSpeed(body)) * SkillMoveScale(body, now);
+    }
+
+    private static bool BlocksMovement(ArenaBody body, DateTime now)
+    {
+        return SkillBlocksMove(body, now);
+    }
+
+    private static double CharacterMoveSpeed(ArenaBody body)
+    {
+        return Characters.SpeedFor(body.Character?.Id);
+    }
+
+    private static double ItemMoveSpeed(ArenaBody body)
+    {
+        return body.Loadout.Speed;
+    }
+
+    private static double SkillMoveScale(ArenaBody body, DateTime now)
+    {
+        return body.MoveScale(now);
+    }
+
+    private static bool SkillBlocksMove(ArenaBody body, DateTime now)
+    {
+        return body.BlocksMove(now);
+    }
+
+    private static SessionPlayer FillArenaSnapshotCore(int playerId, string? name, ArenaBody body)
+    {
+        return new SessionPlayer
+        {
+            PlayerId = playerId,
+            Name = name,
+            OnMap = body.OnMap,
+            X = body.OnMap ? body.X : null,
+            Y = body.OnMap ? body.Y : null,
+            AimX = body.OnMap ? body.AimX : null,
+            AimY = body.OnMap ? body.AimY : null,
+        };
+    }
+
+    private void FillCombatSnapshot(SessionPlayer player, ArenaBody body)
+    {
+        player.Character = body.Character?.Id;
+        player.Health = body.OnMap && body.Character is not null ? body.Health : null;
+        player.MaxHealth = body.OnMap && body.Character is not null ? body.Character.Health + body.Loadout.Health : null;
+        player.Alive = body.OnMap ? body.Alive : null;
+        player.Cooldown = body.OnMap && body.Character is not null ? CooldownLeft(body) : null;
+        player.AttackCount = body.OnMap && body.Character is not null ? body.AttackCount : null;
+    }
+
+    /// <summary>
+    /// Item ids stay on the store snapshot. This hook is the arena fill point
+    /// for a later item field. Current match behavior leaves arena items unset.
+    /// </summary>
+    private static void FillItemSnapshot(SessionPlayer player, ArenaBody body)
+    {
+        _ = player;
+        _ = body;
     }
 
     private ArenaBody GetOrAdd(int playerId)
@@ -243,136 +292,5 @@ internal sealed partial class ArenaSimulation
         body = new ArenaBody();
         _bodies[playerId] = body;
         return body;
-    }
-
-    private sealed class ArenaBody
-    {
-        public bool OnMap { get; set; }
-
-        public double X { get; set; }
-
-        public double Y { get; set; }
-
-        public double AimX { get; set; }
-
-        public double AimY { get; set; }
-
-        public bool W { get; set; }
-
-        public bool A { get; set; }
-
-        public bool S { get; set; }
-
-        public bool D { get; set; }
-
-        public string Side { get; set; } = "";
-
-        public Character? Character { get; set; }
-
-        public int Health { get; set; }
-
-        public bool Alive { get; set; } = true;
-
-        public DateTime ReadyAt { get; set; }
-
-        public int AttackCount { get; set; }
-
-        public double FacingX { get; set; } = 1;
-
-        public double FacingY { get; set; }
-
-        public ItemLoadout Loadout { get; set; } = ItemLoadout.Empty;
-
-        public Dictionary<string, DateTime> SkillReadyAt { get; } = new(StringComparer.Ordinal);
-
-        public int Charges { get; set; }
-
-        public int Shield { get; set; }
-
-        public DateTime ShieldUntil { get; set; }
-
-        public DateTime StunUntil { get; set; }
-
-        public DateTime RootUntil { get; set; }
-
-        public DateTime SnareUntil { get; set; }
-
-        public double SnareScale { get; set; } = 1;
-
-        public DateTime ImmaterialUntil { get; set; }
-
-        public DateTime JumpUntil { get; set; }
-
-        public DateTime BulwarkUntil { get; set; }
-
-        public DateTime IgniteUntil { get; set; }
-
-        public DateTime IgniteStarted { get; set; }
-
-        public int IgniteTicksDone { get; set; }
-
-        public int? IgniteOwnerId { get; set; }
-
-        public DateTime MarkUntil { get; set; }
-
-        public int? MarkOwnerId { get; set; }
-
-        public CastState? Cast { get; set; }
-
-        public DashState? Dash { get; set; }
-
-        public JumpState? Jump { get; set; }
-
-        public PullState? Pull { get; set; }
-
-        public bool BlocksMove(DateTime now)
-        {
-            return now < StunUntil
-                || now < RootUntil
-                || Dash is not null
-                || Jump is not null
-                || Pull is not null
-                || Cast is { LocksMove: true };
-        }
-
-        public double MoveScale(DateTime now)
-        {
-            return now < SnareUntil ? SnareScale : 1;
-        }
-
-        public bool Untargetable(DateTime now)
-        {
-            return now < ImmaterialUntil || now < JumpUntil;
-        }
-
-        public void ClearSkillEffects()
-        {
-            Shield = 0;
-            ShieldUntil = DateTime.MinValue;
-            StunUntil = DateTime.MinValue;
-            RootUntil = DateTime.MinValue;
-            SnareUntil = DateTime.MinValue;
-            SnareScale = 1;
-            ImmaterialUntil = DateTime.MinValue;
-            JumpUntil = DateTime.MinValue;
-            BulwarkUntil = DateTime.MinValue;
-            IgniteUntil = DateTime.MinValue;
-            IgniteStarted = DateTime.MinValue;
-            IgniteTicksDone = 0;
-            IgniteOwnerId = null;
-            MarkUntil = DateTime.MinValue;
-            MarkOwnerId = null;
-            Cast = null;
-            Dash = null;
-            Jump = null;
-            Pull = null;
-        }
-
-        public void ResetSkills()
-        {
-            SkillReadyAt.Clear();
-            Charges = 0;
-            ClearSkillEffects();
-        }
     }
 }

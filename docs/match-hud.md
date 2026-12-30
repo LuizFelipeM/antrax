@@ -10,7 +10,7 @@ Before any harness run, install a .NET 10 SDK. A `dotnet` runtime alone is not e
 
 A player should be able to follow a whole match from the screen: who is winning, how much time is left, who is on their team, why a round ended, and why an action did nothing.
 
-The HUD only displays state that the C# server reports. The server stays authoritative, and clients send intent. The one server change in this slice is timing round end and match end. The match rules in [Match and round phases](match-and-round-phases.md) otherwise stay the same.
+The HUD only displays state that the C# server reports. The server stays authoritative, and clients send intent. The one server change in this slice is timing round end and match end. The match rules in [Match and round phases](match-and-round-phases.md) otherwise stay the same. `MatchHudView` is the shell. The skill bar and the item row are child views. The store stays on its own canvas. Reserved slots are listed in [Contract and seams](contract-and-seams.md).
 
 Joining, the lobby view, and the ready control are recorded in [Client lobby](client-lobby.md). The HUD appears after that lobby, when the client enters the arena.
 
