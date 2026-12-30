@@ -1,79 +1,227 @@
 {
-  "hitboxRadiusMeters": 0.4,
+  "hitboxRadiusMeters": 0.6,
   "characters": {
     "brakk": {
       "health": 260,
-      "speedMetersPerSecond": 6.8,
+      "speedMetersPerSecond": 10.2,
       "attackName": "Drill-hammer swing",
       "damage": 24,
       "cooldownSeconds": 0.6,
-      "rangeMeters": 2.0,
+      "rangeMeters": 3.0,
       "arcDegrees": 100
     },
     "vexa": {
       "health": 210,
-      "speedMetersPerSecond": 6.0,
+      "speedMetersPerSecond": 9.0,
       "attackName": "Fireball",
       "damage": 15,
       "cooldownSeconds": 0.3,
-      "rangeMeters": 8,
-      "projectileSpeedMetersPerSecond": 20,
-      "projectileRadiusMeters": 0.2,
+      "rangeMeters": 12,
+      "projectileSpeedMetersPerSecond": 30,
+      "projectileRadiusMeters": 0.3,
       "castWhileMoving": true
     },
     "oryn": {
       "health": 210,
-      "speedMetersPerSecond": 5.4,
+      "speedMetersPerSecond": 8.1,
       "attackName": "Hunting Arrow",
       "damage": 16,
       "cooldownSeconds": 0.25,
-      "rangeMeters": 9,
-      "projectileSpeedMetersPerSecond": 30,
-      "projectileRadiusMeters": 0.25
+      "rangeMeters": 13.5,
+      "projectileSpeedMetersPerSecond": 45,
+      "projectileRadiusMeters": 0.375
     }
   },
   "passives": {
     "brakkMaxWeaponCharges": 3,
-    "brakkBloodAxeBonusPerCharge": 4,
-    "brakkBloodAxeCooldownCutSeconds": 0.6,
     "igniteDamage": 8,
     "igniteDurationSeconds": 4.5,
-    "igniteTickSeconds": [0, 2, 4, 6],
+    "igniteTickSeconds": [
+      0,
+      2,
+      4,
+      6
+    ],
     "seekersMarkHeal": 12,
     "seekersMarkDurationSeconds": 3,
-    "orynMaxBowCharges": 3
+    "orynMaxBowCharges": 3,
+    "brakkBloodSwordBonusPerCharge": 4,
+    "brakkBloodSwordCooldownCutSeconds": 0.6
   },
   "neededDefaults": {
-    "bloodAxeSpeedMetersPerSecond": 20,
-    "fireStormSpeedMetersPerSecond": 20,
-    "orynSkillArrowSpeedMetersPerSecond": 30,
-    "fireStormKnockbackMeters": 1,
-    "dashSpeedMetersPerSecond": 20,
-    "pullSpeedMetersPerSecond": 20,
-    "knockbackSpeedMetersPerSecond": 12,
-    "heroicChargeAreaRadiusMeters": 2.2
+    "fireStormSpeedMetersPerSecond": 30,
+    "orynSkillArrowSpeedMetersPerSecond": 45,
+    "fireStormKnockbackMeters": 1.5,
+    "dashSpeedMetersPerSecond": 30,
+    "pullSpeedMetersPerSecond": 30,
+    "knockbackSpeedMetersPerSecond": 18,
+    "heroicChargeAreaRadiusMeters": 3.3,
+    "bloodSwordSpeedMetersPerSecond": 30
   },
   "skills": {
     "brakk": {
-      "rmb": { "name": "Blood Axe", "damage": 16, "cooldownSeconds": 3.5, "castSeconds": 0.5, "rangeMeters": 12, "radiusMeters": 0.35, "hover": "Throw an axe that deals 16 damage. Deals 4 bonus damage per weapon charge." },
-      "q": { "name": "Bulwark", "cooldownSeconds": 8, "castSeconds": 0.1, "durationSeconds": 1.5, "rangeMeters": 2.5, "arcDegrees": 120, "stunSeconds": 1.5, "hover": "Put up a shield and block projectile and melee attacks in front. Reflects enemy projectiles and inflicts Stun for 1.5s on enemy melee attackers." },
-      "e": { "name": "War Shout", "cooldownSeconds": 15, "castSeconds": 0.15, "radiusMeters": 4, "shieldAmount": 40, "shieldSeconds": 2.5, "hover": "Let loose a war shout that grants a Shield to nearby allies, absorbing up to 40 damage for 2.5s." },
-      "space": { "name": "Shield Dash", "cooldownSeconds": 8, "castSeconds": 0.2, "rangeMeters": 6, "wallDamage": 12, "stunSeconds": 0.45, "hover": "Dash forward and grab an enemy, pushing them in front. Pushing an enemy into a wall deals 12 damage and inflicts Stun." },
-      "f": { "name": "Heroic Charge", "damage": 35, "areaDamage": 28, "cooldownSeconds": 1, "castSeconds": 0.8, "rangeMeters": 9, "travelSeconds": 0.75, "stunSeconds": 0.25, "hover": "Rush forward and grab an enemy, dealing 35 damage and pushing them in front. Deals 28 area damage and inflicts Stun when reaching max range or when colliding with a wall or another enemy." }
+      "rmb": {
+        "name": "Blood Sword",
+        "damage": 16,
+        "cooldownSeconds": 3.5,
+        "castSeconds": 0.5,
+        "rangeMeters": 18,
+        "radiusMeters": 0.525,
+        "hover": "Throw a sword that deals 16 damage. Deals 4 bonus damage per weapon charge."
+      },
+      "q": {
+        "name": "Bulwark",
+        "cooldownSeconds": 8,
+        "castSeconds": 0.1,
+        "durationSeconds": 1.5,
+        "rangeMeters": 3.75,
+        "arcDegrees": 120,
+        "stunSeconds": 1.5,
+        "hover": "Put up a shield and block projectile and melee attacks in front. Reflects enemy projectiles and inflicts Stun for 1.5s on enemy melee attackers."
+      },
+      "e": {
+        "name": "War Shout",
+        "cooldownSeconds": 15,
+        "castSeconds": 0.15,
+        "radiusMeters": 6,
+        "shieldAmount": 40,
+        "shieldSeconds": 2.5,
+        "hover": "Let loose a war shout that grants a Shield to nearby allies, absorbing up to 40 damage for 2.5s."
+      },
+      "space": {
+        "name": "Shield Dash",
+        "cooldownSeconds": 8,
+        "castSeconds": 0.2,
+        "rangeMeters": 9,
+        "wallDamage": 12,
+        "stunSeconds": 0.45,
+        "hover": "Dash forward and grab an enemy, pushing them in front. Pushing an enemy into a wall deals 12 damage and inflicts Stun."
+      },
+      "f": {
+        "name": "Heroic Charge",
+        "damage": 35,
+        "areaDamage": 28,
+        "cooldownSeconds": 1,
+        "castSeconds": 0.8,
+        "rangeMeters": 13.5,
+        "travelSeconds": 0.75,
+        "stunSeconds": 0.25,
+        "hover": "Rush forward and grab an enemy, dealing 35 damage and pushing them in front. Deals 28 area damage and inflicts Stun when reaching max range or when colliding with a wall or another enemy."
+      }
     },
     "vexa": {
-      "rmb": { "name": "Fire Storm", "damage": 16, "bolts": 3, "cooldownSeconds": 7, "castSeconds": 1, "channelSeconds": 1, "rangeMeters": 10, "radiusMeters": 0.25, "hover": "Fire a series of 3 flame bolts. Each bolt deals 16 damage and inflicts Ignite." },
-      "q": { "name": "Flamestrike", "damage": 20, "cooldownSeconds": 8, "castSeconds": 0.4, "delaySeconds": 1, "rangeMeters": 8, "radiusMeters": 2.2, "stunSeconds": 0.6, "hover": "Engulf target location in flames, dealing 20 damage and inflicting Stun to enemies in the area." },
-      "e": { "name": "Molten Fist", "cooldownSeconds": 9, "castSeconds": 0.2, "rangeMeters": 6.5, "knockbackMeters": 1, "snarePercent": 25, "snareSeconds": 1.5, "hover": "Turn into a fist of magma and dash forward. Inflicts Snare and knocks the enemy back." },
-      "space": { "name": "Searing Flight", "damage": 10, "cooldownSeconds": 9, "castSeconds": 0.1, "airSeconds": 0.75, "rangeMeters": 8, "radiusMeters": 2.2, "hover": "Transform into fire and travel to target location, dealing 10 damage to nearby enemies." },
-      "f": { "name": "Infernal Scorch", "damage": 36, "trailDamage": 24, "cooldownSeconds": 1, "castSeconds": 0.7, "rangeMeters": 8, "radiusMeters": 1.1, "stunSeconds": 0.65, "trailSeconds": 4, "hover": "Turn into a fire elemental and dash forward to deal 36 damage and inflict Stun. Leaves a trail of scorched earth, dealing 24 damage and inflicting Ignite to enemies in the area over 4s." }
+      "rmb": {
+        "name": "Fire Storm",
+        "damage": 16,
+        "bolts": 3,
+        "cooldownSeconds": 7,
+        "castSeconds": 1,
+        "channelSeconds": 1,
+        "rangeMeters": 15,
+        "radiusMeters": 0.375,
+        "hover": "Fire a series of 3 flame bolts. Each bolt deals 16 damage and inflicts Ignite."
+      },
+      "q": {
+        "name": "Flamestrike",
+        "damage": 20,
+        "cooldownSeconds": 8,
+        "castSeconds": 0.4,
+        "delaySeconds": 1,
+        "rangeMeters": 12,
+        "radiusMeters": 3.3,
+        "stunSeconds": 0.6,
+        "hover": "Engulf target location in flames, dealing 20 damage and inflicting Stun to enemies in the area."
+      },
+      "e": {
+        "name": "Molten Fist",
+        "cooldownSeconds": 9,
+        "castSeconds": 0.2,
+        "rangeMeters": 9.75,
+        "knockbackMeters": 1.5,
+        "snarePercent": 25,
+        "snareSeconds": 1.5,
+        "hover": "Turn into a fist of magma and dash forward. Inflicts Snare and knocks the enemy back."
+      },
+      "space": {
+        "name": "Searing Flight",
+        "damage": 10,
+        "cooldownSeconds": 9,
+        "castSeconds": 0.1,
+        "airSeconds": 0.75,
+        "rangeMeters": 12,
+        "radiusMeters": 3.3,
+        "hover": "Transform into fire and travel to target location, dealing 10 damage to nearby enemies."
+      },
+      "f": {
+        "name": "Infernal Scorch",
+        "damage": 36,
+        "trailDamage": 24,
+        "cooldownSeconds": 1,
+        "castSeconds": 0.7,
+        "rangeMeters": 12,
+        "radiusMeters": 1.65,
+        "stunSeconds": 0.65,
+        "trailSeconds": 4,
+        "hover": "Turn into a fire elemental and dash forward to deal 36 damage and inflict Stun. Leaves a trail of scorched earth, dealing 24 damage and inflicting Ignite to enemies in the area over 4s."
+      }
     },
     "oryn": {
-      "rmb": { "name": "Steady Shot", "damage": 28, "cooldownSeconds": 6, "castSeconds": 1, "rangeMeters": 14, "radiusMeters": 0.3, "hover": "Fire a powerful arrow that deals 28 damage." },
-      "q": { "name": "Rain of Arrows", "damage": 20, "cooldownSeconds": 9, "castSeconds": 0.3, "delaySeconds": 0.7, "durationSeconds": 1.8, "rangeMeters": 12, "radiusMeters": 3, "snarePercent": 20, "snareSeconds": 1, "hover": "Fire arrows that rain down at target location. Deals 20 damage over 1.8s and inflicts Snare. The first salvo inflicts Seeker's Mark." },
-      "e": { "name": "Bear Trap", "cooldownSeconds": 8, "castSeconds": 0.25, "rangeMeters": 7.5, "radiusMeters": 1.5, "rootSeconds": 1.8, "durationSeconds": 5, "hover": "Place a trap at target location. When the trap is triggered, it inflicts Root on nearby enemies." },
-      "space": { "name": "Black Arrow", "damage": 8, "cooldownSeconds": 8, "castSeconds": 0.2, "dashMeters": 4, "rangeMeters": 10, "radiusMeters": 0.25, "hover": "Dash towards move direction and fire an arrow that deals 8 damage." },
-      "f": { "name": "Dragon Slayer", "minDamage": 45, "maxDamage": 60, "wallDamage": 30, "cooldownSeconds": 1, "minCastSeconds": 0.8, "castSeconds": 2, "minRangeMeters": 8, "rangeMeters": 16, "radiusMeters": 0.6, "stunSeconds": 1.2, "hover": "Hold to charge an arrow to increase its damage and range. The arrow deals 45-60 damage and pulls the enemy with it." }
+      "rmb": {
+        "name": "Steady Shot",
+        "damage": 28,
+        "cooldownSeconds": 6,
+        "castSeconds": 1,
+        "rangeMeters": 21,
+        "radiusMeters": 0.45,
+        "hover": "Fire a powerful arrow that deals 28 damage."
+      },
+      "q": {
+        "name": "Rain of Arrows",
+        "damage": 20,
+        "cooldownSeconds": 9,
+        "castSeconds": 0.3,
+        "delaySeconds": 0.7,
+        "durationSeconds": 1.8,
+        "rangeMeters": 18,
+        "radiusMeters": 4.5,
+        "snarePercent": 20,
+        "snareSeconds": 1,
+        "hover": "Fire arrows that rain down at target location. Deals 20 damage over 1.8s and inflicts Snare. The first salvo inflicts Seeker's Mark."
+      },
+      "e": {
+        "name": "Bear Trap",
+        "cooldownSeconds": 8,
+        "castSeconds": 0.25,
+        "rangeMeters": 11.25,
+        "radiusMeters": 2.25,
+        "rootSeconds": 1.8,
+        "durationSeconds": 5,
+        "hover": "Place a trap at target location. When the trap is triggered, it inflicts Root on nearby enemies."
+      },
+      "space": {
+        "name": "Black Arrow",
+        "damage": 8,
+        "cooldownSeconds": 8,
+        "castSeconds": 0.2,
+        "dashMeters": 6,
+        "rangeMeters": 15,
+        "radiusMeters": 0.375,
+        "hover": "Dash towards move direction and fire an arrow that deals 8 damage."
+      },
+      "f": {
+        "name": "Dragon Slayer",
+        "minDamage": 45,
+        "maxDamage": 60,
+        "wallDamage": 30,
+        "cooldownSeconds": 1,
+        "minCastSeconds": 0.8,
+        "castSeconds": 2,
+        "minRangeMeters": 12,
+        "rangeMeters": 24,
+        "radiusMeters": 0.9,
+        "stunSeconds": 1.2,
+        "hover": "Hold to charge an arrow to increase its damage and range. The arrow deals 45-60 damage and pulls the enemy with it."
+      }
     }
   }
 }

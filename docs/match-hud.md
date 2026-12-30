@@ -100,12 +100,12 @@ For the first 2 seconds of each live round, the screen shows **Round N** and the
 | The local player | Green body, a white circular ring on the floor, and a blue health bar |
 | Teammates | Blue body, a blue circular ring on the floor, and a blue health bar |
 | Enemies | Red body, a red circular ring on the floor, and a red health bar |
-| Dead players during a live round | The existing flat gray marker |
+| Dead players during a live round | The same body, tinted gray |
 
 - Colors are relative to the viewer and do not change at the side swap. The role is shown as text in the HUD.
 - Projectiles and Brakk's swing use the owner's team color, blue for the player's team and red for enemies.
 - Brakk's melee swing stays on the caster while it is shown.
-- Blood Axe and the other flying RMB and skill shots draw as visible projectiles.
+- Blood Sword and the other flying RMB and skill shots draw as visible projectiles.
 - Above each body: the player name, then the character name in smaller text, then the health bar. Names longer than 16 characters are cut off with an ellipsis.
 - Before a player picks, the body shows only the player name.
 - A circular ring on the floor sits under each living player. The local ring is white. Teammate and enemy rings use the team color. The ring stays under the body as that player moves. Facing still comes from the aim point.

@@ -293,7 +293,7 @@ internal sealed partial class ArenaSimulation
         switch (body.Character.Id, cast.Slot)
         {
             case ("brakk", "rmb"):
-                FireBloodAxe(body, skill);
+                FireBloodSword(body, skill);
                 break;
             case ("brakk", "q"):
                 body.SkillState.BulwarkUntil = _now.AddSeconds(skill.DurationSeconds);
@@ -439,11 +439,11 @@ internal sealed partial class ArenaSimulation
         });
     }
 
-    private void FireBloodAxe(ArenaBody body, SkillNumbers skill)
+    private void FireBloodSword(ArenaBody body, SkillNumbers skill)
     {
-        var bonus = body.SkillState.Charges * PlaytestNumbers.Current.Passives.BrakkBloodAxeBonusPerCharge;
+        var bonus = body.SkillState.Charges * PlaytestNumbers.Current.Passives.BrakkBloodSwordBonusPerCharge;
         body.SkillState.Charges = 0;
-        _projectiles.Add(MakeBolt(body, skill, PlaytestNumbers.Current.NeededDefaults.BloodAxeSpeedMetersPerSecond, skill.Damage + bonus, "blood", basicAttack: true));
+        _projectiles.Add(MakeBolt(body, skill, PlaytestNumbers.Current.NeededDefaults.BloodSwordSpeedMetersPerSecond, skill.Damage + bonus, "blood", basicAttack: true));
     }
 
     private void FireSkillBolt(ArenaBody body, SkillNumbers skill, double speed, bool ignite, bool mark, double knockback, bool basicAttack = false)
@@ -631,7 +631,7 @@ internal sealed partial class ArenaSimulation
                 continue;
             }
 
-            if (Distance(body.X, body.Y, target.X, target.Y) <= Characters.HitboxRadiusMeters * 2 + 0.15)
+            if (Distance(body.X, body.Y, target.X, target.Y) <= Characters.HitboxRadiusMeters * 2 + 0.225)
             {
                 dash.GrabbedId = targetId;
                 if (dash.Heroic)
@@ -665,8 +665,8 @@ internal sealed partial class ArenaSimulation
 
         if (dash.GrabbedId is int grabbed && _bodies.TryGetValue(grabbed, out var grabbedBody) && grabbedBody.Alive)
         {
-            var desiredX = body.X + (dash.DirX * 0.9);
-            var desiredY = body.Y + (dash.DirY * 0.9);
+            var desiredX = body.X + (dash.DirX * 1.35);
+            var desiredY = body.Y + (dash.DirY * 1.35);
             var intoWall = ArenaMap.IsBodyBlocked(desiredX, desiredY) || hitWall;
             PlaceGrabbedInFront(grabbedBody, body, dash.DirX, dash.DirY);
             if (dash.Heroic && !dash.HeroicBurstDone && (intoWall || dash.Left <= 1e-6))
@@ -725,7 +725,7 @@ internal sealed partial class ArenaSimulation
                 continue;
             }
 
-            if (Distance(body.X, body.Y, target.X, target.Y) <= Characters.HitboxRadiusMeters * 2 + 0.1)
+            if (Distance(body.X, body.Y, target.X, target.Y) <= Characters.HitboxRadiusMeters * 2 + 0.15)
             {
                 body.SkillState.Dash!.HitIds.Add(targetId);
                 Knockback(target, body.FacingX, body.FacingY, skill.KnockbackMeters);
@@ -828,7 +828,7 @@ internal sealed partial class ArenaSimulation
             }
         }
 
-        if (dist <= 0.4)
+        if (dist <= 0.6)
         {
             FinishPull(body, wall: false);
         }
@@ -1097,11 +1097,11 @@ internal sealed partial class ArenaSimulation
         var dist = Math.Sqrt((dx * dx) + (dy * dy));
         if (dist > 1e-6)
         {
-            var obstacle = CombatGeometry.ObstacleDistance(body.X, body.Y, dx / dist, dy / dist, dist, 0.1, body.X, body.Y);
+            var obstacle = CombatGeometry.ObstacleDistance(body.X, body.Y, dx / dist, dy / dist, dist, 0.15, body.X, body.Y);
             if (obstacle is not null)
             {
-                x = body.X + (dx / dist * Math.Max(0, obstacle.Value - 0.05));
-                y = body.Y + (dy / dist * Math.Max(0, obstacle.Value - 0.05));
+                x = body.X + (dx / dist * Math.Max(0, obstacle.Value - 0.075));
+                y = body.Y + (dy / dist * Math.Max(0, obstacle.Value - 0.075));
             }
         }
 
@@ -1171,7 +1171,7 @@ internal sealed partial class ArenaSimulation
             owner.SkillState.Charges = Math.Min(passives.BrakkMaxWeaponCharges, owner.SkillState.Charges + 1);
             if (owner.SkillState.SkillReadyAt.TryGetValue("rmb", out var ready))
             {
-                owner.SkillState.SkillReadyAt["rmb"] = ready.AddSeconds(-passives.BrakkBloodAxeCooldownCutSeconds);
+                owner.SkillState.SkillReadyAt["rmb"] = ready.AddSeconds(-passives.BrakkBloodSwordCooldownCutSeconds);
             }
         }
 
@@ -1333,11 +1333,11 @@ internal sealed partial class ArenaSimulation
     /// </summary>
     private static void PlaceGrabbedInFront(ArenaBody grabbed, ArenaBody charger, double dirX, double dirY)
     {
-        PlaceBodyOutsideWalls(grabbed, charger.X + (dirX * 0.9), charger.Y + (dirY * 0.9));
+        PlaceBodyOutsideWalls(grabbed, charger.X + (dirX * 1.35), charger.Y + (dirY * 1.35));
     }
 
     /// <summary>
-    /// Moves a skill-displaced body toward a pose without letting the 0.4 m
+    /// Moves a skill-displaced body toward a pose without letting the 0.6 m
     /// circle enter cover or an outer wall.
     /// </summary>
     private static void PlaceBodyOutsideWalls(ArenaBody body, double desiredX, double desiredY)

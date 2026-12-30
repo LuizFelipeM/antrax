@@ -33,13 +33,13 @@ All three are mercenaries fighting over the alien planet's crystals. Any charact
 | Id | `brakk` | `vexa` | `oryn` |
 | Role | Breaker (melee) | Skirmisher (mid range) | Marksman (long range) |
 | Health | 260 | 210 | 210 |
-| Speed | 6.8 m/s | 6.0 m/s | 5.4 m/s |
+| Speed | 10.2 m/s | 9.0 m/s | 8.1 m/s |
 | Attack | Drill-hammer swing | Fireball | Hunting Arrow |
 | Type | Melee arc | Projectile | Projectile |
 | Damage | 24 | 15 | 16 |
 | Cooldown | 0.6 s | 0.3 s | 0.25 s |
-| Range | 2.0 m | 8 m | 9 m |
-| Shape | 100° arc | 20 m/s, radius 0.2 m | 30 m/s, radius 0.25 m |
+| Range | 3.0 m | 12 m | 13.5 m |
+| Shape | 100° arc | 30 m/s, radius 0.3 m | 45 m/s, radius 0.375 m |
 | Targets | Every enemy in the arc | First enemy hit | First enemy hit |
 
 A clean 1v1 kill takes about 3 to 6 seconds from the first landed hit to the last. Ignite, weapon charges, and Seeker's Mark are not counted in that time. Cover blocks every LMB basic attack. RMB cover stays as recorded on [Character skills](character-skills.md). Skill cover rules are on that same page.
@@ -50,7 +50,7 @@ A clean 1v1 kill takes about 3 to 6 seconds from the first landed hit to the las
 - The pick is locked for the whole match. Players cannot switch during intermission.
 - Two players on the same team cannot pick the same character. Opposing teams may use the same character.
 - When a player has not picked by the end of match start, or joins late, the server assigns the first free character on that team in the order Vexa, Brakk, Oryn. Unpicked players are assigned in player-id order.
-- Before picking during match start, a player moves at Vexa's 6 m/s.
+- Before picking during match start, a player moves at Vexa's 9 m/s.
 - Picks are cleared on return to the lobby.
 
 ## Basic attack
@@ -69,7 +69,7 @@ LMB and RMB are both basic attacks. Each character keeps the RMB attack already 
 ## Hit detection
 
 - The server resolves every hit on the arena tick of about 20 ms. There is no lag compensation.
-- Every character has a circular hitbox with a 0.4 m radius. Players pass through each other.
+- Every character has a circular hitbox with a 0.6 m radius. Players pass through each other.
 - A melee swing hits each enemy whose hitbox touches the arc, unless cover lies between the two centers.
 - An accepted projectile attack resolves on the next arena tick, after that tick's movement. The bolt launches from the attacker's center at that moment and travels straight. Range is measured from that launch point and does not follow the moving shooter. Each later tick the server sweeps its path. It stops at the first enemy, cover block, or outer wall it touches, or at the end of its range.
 - On that finishing tick the server writes the impact point or the max-range point and keeps the projectile in that snapshot. The next tick removes it. A hit still applies on the finishing tick.
@@ -123,7 +123,7 @@ The server refuses these requests with `error`:
 
 ## Client feedback
 
-The arena client draws a health bar, the player name, and the character name above each player. The local player is green, teammates are blue, and enemies are red. Projectiles and Brakk's swing use the owner's team color. A melee swing stays on the caster while it is shown, so walking does not leave the swing behind. A flying shot, including Blood Axe, draws at a visible radius even when the caster's LMB is melee. When the latest arena snapshot no longer lists a projectile, the client drops that mesh at once, including on the per-frame draw. A circular ring sits on the floor under each living player. A dead player is a flat gray marker. [Match HUD](match-hud.md) records the waiting view and the rest of the in-match display.
+The arena client draws a health bar, the player name, and the character name above each player. The local player is green, teammates are blue, and enemies are red. Bodies are the KayKit models recorded in [Character models](character-models.md). Projectiles and Brakk's swing use the owner's team color. A melee swing stays on the caster while it is shown, so walking does not leave the swing behind. A flying shot, including Blood Sword, draws at a visible radius even when the caster's LMB is melee. When the latest arena snapshot no longer lists a projectile, the client drops that mesh at once, including on the per-frame draw. A circular ring sits on the floor under each living player. A dead player keeps the body pose and turns gray. [Match HUD](match-hud.md) records the waiting view and the rest of the in-match display.
 
 ## Harness
 

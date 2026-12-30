@@ -23,10 +23,10 @@ LMB, RMB, Q, E, SPACE, and F stay with combat. Gamepad button names are not chos
 
 | Detail | Value |
 | --- | --- |
-| Site A | Circle centered at (4, 8), radius 2.5 m |
-| Site B | Circle centered at (4, -8), radius 2.5 m |
-| On a site | The player's position is within 2.5 m of the site center |
-| Bomb spawn | (-13, 0), at the start of every live round |
+| Site A | Circle centered at (6, 12), radius 3.75 m |
+| Site B | Circle centered at (6, -12), radius 3.75 m |
+| On a site | The player's position is within 3.75 m of the site center |
+| Bomb spawn | (-19.5, 0), at the start of every live round |
 
 - The bomb exists only during a live round. It is removed when the round ends.
 - Both sides always see the bomb's position and state.
@@ -35,11 +35,11 @@ LMB, RMB, Q, E, SPACE, and F stay with combat. Gamepad button names are not chos
 
 ## Pickup and throw
 
-- A living conquer player who is playing the round picks up a bomb on the floor automatically within 1.5 m. There is no pickup key or message.
+- A living conquer player who is playing the round picks up a bomb on the floor automatically within 2.25 m. There is no pickup key or message.
 - Protect cannot pick up or move the bomb.
 - When two conquer players are in range, the closest one takes it. On an exact tie, the lowest `playerId` does.
 - Pickup and defuse cannot reach through cover.
-- Only the carrier can throw. The bomb flies toward the carrier's aim point and lands there, up to 6 m away, at 12 m/s. If the aim point is on the carrier, the bomb drops at the carrier's feet.
+- Only the carrier can throw. The bomb flies toward the carrier's aim point and lands there, up to 9 m away, at 18 m/s. If the aim point is on the carrier, the bomb drops at the carrier's feet.
 - A throw stops at the last free point before cover or an outer wall.
 - Nobody catches the bomb in flight. After it lands, the normal pickup rule applies.
 - The thrower cannot pick the bomb up again for 1 s after it lands. There is no throw cooldown.
@@ -48,7 +48,7 @@ LMB, RMB, Q, E, SPACE, and F stay with combat. Gamepad button names are not chos
 
 - Only the carrier may plant, and only on a site. Planting takes 3.2 s. The planted bomb stays at the carrier's position.
 - After a plant, the bomb stays secure for 40 s. When that finishes, conquer wins.
-- Any living protect player within 2 m of the planted bomb may defuse. Defusing takes 10 s. A finished defuse wins the round for protect.
+- Any living protect player within 3 m of the planted bomb may defuse. Defusing takes 10 s. A finished defuse wins the round for protect.
 - One protect player defuses at a time.
 - A player who is holding a movement key cannot start a plant or defuse.
 - Aiming is allowed while planting or defusing.

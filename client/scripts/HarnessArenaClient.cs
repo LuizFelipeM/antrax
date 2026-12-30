@@ -211,7 +211,7 @@ internal static class HarnessArenaClient
             }
 
             var foot = camera.UnprojectPosition(character);
-            var head = camera.UnprojectPosition(character + new Vector3(0, ArenaCamera.BodyHeight, 0));
+            var head = camera.UnprojectPosition(character + new Vector3(0, ArenaCamera.OverlayHeight, 0));
             foreach (var point in new[] { foot, head })
             {
                 if (point.X < 0 || point.Y < 0 || point.X > viewport.X || point.Y > viewport.Y)
@@ -457,7 +457,7 @@ internal static class HarnessArenaClient
     {
         var screen = new SubViewport { Size = new Vector2I(640, 360), OwnWorld3D = true };
         host.AddChild(screen);
-        var camera = new Camera3D { Current = true, Size = 18 };
+        var camera = new Camera3D { Current = true, Size = (float)ArenaMap.CameraViewHeightMeters };
         screen.AddChild(camera);
         await host.ToSignal(host.GetTree(), SceneTree.SignalName.ProcessFrame);
         return (screen, camera);

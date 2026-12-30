@@ -10,20 +10,20 @@ public sealed record BombSite(string Id, double X, double Y);
 /// </summary>
 public static class BombRules
 {
-    public const double SiteRadiusMeters = 2.5;
-    public const double SpawnX = -13;
+    public const double SiteRadiusMeters = 3.75;
+    public const double SpawnX = -19.5;
     public const double SpawnY = 0;
-    public const double PickupRadiusMeters = 1.5;
-    public const double ThrowRangeMeters = 6;
-    public const double ThrowSpeedMetersPerSecond = 12;
+    public const double PickupRadiusMeters = 2.25;
+    public const double ThrowRangeMeters = 9;
+    public const double ThrowSpeedMetersPerSecond = 18;
     public const double ThrowerRepickupSeconds = 1;
-    public const double DefuseRangeMeters = 2;
+    public const double DefuseRangeMeters = 3;
     public const int PlantMilliseconds = 3200;
     public const int DefuseMilliseconds = 10000;
     public const int SecureMilliseconds = 40000;
 
-    public static readonly BombSite SiteA = new("A", 4, 8);
-    public static readonly BombSite SiteB = new("B", 4, -8);
+    public static readonly BombSite SiteA = new("A", 6, 12);
+    public static readonly BombSite SiteB = new("B", 6, -12);
 
     public static IReadOnlyList<BombSite> Sites { get; } = [SiteA, SiteB];
 

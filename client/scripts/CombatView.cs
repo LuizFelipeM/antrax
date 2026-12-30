@@ -8,15 +8,15 @@ namespace Antrax.Client;
 /// </summary>
 public partial class CombatView : Node3D
 {
-    private const float BarWidth = 1.2f;
+    private const float BarWidth = 1.8f;
     private const double SwingSeconds = 0.15;
-    internal const float SwingHeight = 0.1f;
-    internal const float AimRingHeight = 0.03f;
-    internal const float FallbackProjectileRadius = 0.2f;
+    internal const float SwingHeight = 0.15f;
+    internal const float AimRingHeight = 0.045f;
+    internal const float FallbackProjectileRadius = 0.3f;
 
     // TorusMesh already lies on the XZ floor. The ring sits just outside the body.
-    internal const float AimRingInnerRadius = 0.46f;
-    internal const float AimRingOuterRadius = 0.58f;
+    internal const float AimRingInnerRadius = 0.69f;
+    internal const float AimRingOuterRadius = 0.87f;
 
     private readonly Dictionary<int, Marker> _markers = [];
     private readonly Dictionary<int, MeshInstance3D> _projectiles = [];
@@ -58,7 +58,7 @@ public partial class CombatView : Node3D
 
     /// <summary>
     /// Drawn radius for a snapshot projectile. A melee character has no LMB bolt
-    /// radius, so Blood Axe uses that character's RMB radius instead of zero.
+    /// radius, so Blood Sword uses that character's RMB radius instead of zero.
     /// </summary>
     internal static float DrawnProjectileRadius(string? characterId)
     {
@@ -223,7 +223,7 @@ public partial class CombatView : Node3D
                 _markers[player.PlayerId] = marker;
             }
 
-            marker.Root.Position = ArenaCamera.WorldFromMap(player.X.Value, player.Y.Value, ArenaCamera.BodyHeight + 0.4);
+            marker.Root.Position = ArenaCamera.WorldFromMap(player.X.Value, player.Y.Value, ArenaCamera.OverlayHeight + 0.6);
             marker.FillMaterial.AlbedoColor = TeamBarColor(state, player, playerId);
             marker.NameLabel.Visible = false;
             var max = Math.Max(1, player.MaxHealth ?? character.Health);
@@ -276,17 +276,17 @@ public partial class CombatView : Node3D
 
             if (_markers.TryGetValue(player.PlayerId, out var marker))
             {
-                marker.Root.Position = ArenaCamera.WorldFromMap(point.X, point.Y, ArenaCamera.BodyHeight + 0.4);
+                marker.Root.Position = ArenaCamera.WorldFromMap(point.X, point.Y, ArenaCamera.OverlayHeight + 0.6);
             }
 
             if (_names.TryGetValue(player.PlayerId, out var label))
             {
-                label.Position = ArenaCamera.WorldFromMap(point.X, point.Y, ArenaCamera.BodyHeight + 1.05);
+                label.Position = ArenaCamera.WorldFromMap(point.X, point.Y, ArenaCamera.OverlayHeight + 1.575);
             }
 
             if (_characters.TryGetValue(player.PlayerId, out var characterLabel))
             {
-                characterLabel.Position = ArenaCamera.WorldFromMap(point.X, point.Y, ArenaCamera.BodyHeight + 0.72);
+                characterLabel.Position = ArenaCamera.WorldFromMap(point.X, point.Y, ArenaCamera.OverlayHeight + 1.08);
             }
 
             if (_aimRings.TryGetValue(player.PlayerId, out var ring))
@@ -309,7 +309,7 @@ public partial class CombatView : Node3D
             var point = motion.Projectiles.TryGetValue(projectile.ProjectileId, out var interpolated)
                 ? interpolated
                 : new MapPoint(projectile.X, projectile.Y);
-            mesh.Position = ArenaCamera.WorldFromMap(point.X, point.Y, 0.7);
+            mesh.Position = ArenaCamera.WorldFromMap(point.X, point.Y, 1.05);
         }
 
         _ = playerId;
@@ -341,7 +341,7 @@ public partial class CombatView : Node3D
                 material.AlbedoColor = ProjectileColor(state, projectile.OwnerId, playerId);
             }
 
-            mesh.Position = ArenaCamera.WorldFromMap(projectile.X, projectile.Y, 0.7);
+            mesh.Position = ArenaCamera.WorldFromMap(projectile.X, projectile.Y, 1.05);
         }
 
         DropOmittedProjectiles(state);
@@ -445,13 +445,13 @@ public partial class CombatView : Node3D
         root.AddChild(facing);
         facing.AddChild(new MeshInstance3D
         {
-            Mesh = new QuadMesh { Size = new Vector2(BarWidth, 0.16f) },
+            Mesh = new QuadMesh { Size = new Vector2(BarWidth, 0.24f) },
             MaterialOverride = Flat(new Color(0.1f, 0.1f, 0.1f)),
         });
         var fillMaterial = Flat(TeamBarColor(state, player, localId));
         var fill = new MeshInstance3D
         {
-            Mesh = new QuadMesh { Size = new Vector2(BarWidth, 0.16f) },
+            Mesh = new QuadMesh { Size = new Vector2(BarWidth, 0.24f) },
             MaterialOverride = fillMaterial,
         };
         facing.AddChild(fill);
@@ -459,7 +459,7 @@ public partial class CombatView : Node3D
         {
             Text = MatchHudModel.BodyLabel(player),
             Billboard = BaseMaterial3D.BillboardModeEnum.Enabled,
-            Position = new Vector3(0, 0.35f, 0),
+            Position = new Vector3(0, 0.525f, 0),
             FontSize = 48,
             PixelSize = 0.01f,
         };
@@ -488,7 +488,7 @@ public partial class CombatView : Node3D
         }
 
         label.Text = MatchHudModel.Ellipsize(player.Name);
-        label.Position = ArenaCamera.WorldFromMap(player.X.Value, player.Y.Value, ArenaCamera.BodyHeight + 1.05);
+        label.Position = ArenaCamera.WorldFromMap(player.X.Value, player.Y.Value, ArenaCamera.OverlayHeight + 1.575);
 
         var characterName = Characters.Find(player.Character)?.Name;
         if (characterName is null)
@@ -513,7 +513,7 @@ public partial class CombatView : Node3D
             }
 
             characterLabel.Text = characterName;
-            characterLabel.Position = ArenaCamera.WorldFromMap(player.X.Value, player.Y.Value, ArenaCamera.BodyHeight + 0.72);
+            characterLabel.Position = ArenaCamera.WorldFromMap(player.X.Value, player.Y.Value, ArenaCamera.OverlayHeight + 1.08);
         }
 
         var living = state.Phase != MatchPhases.RoundLive || player.Alive == true;

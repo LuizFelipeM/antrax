@@ -91,7 +91,7 @@ The isometric camera is required before the first playable match.
 
 The first playable match uses that isometric camera. A placeholder camera is not allowed for that match.
 
-The camera is classic isometric: 45 degrees yaw, 30 degrees down, height 18 meters.
+The camera is classic isometric: 45 degrees yaw, 30 degrees down, height 27 meters. The view stays 18 meters tall.
 
 Each player's camera is semi-fixed. It follows that player's character, and it also moves toward the mouse direction, up to a maximum distance where the player's character is still visible on one edge of the camera. This is exactly how Battlerite does it.
 
@@ -109,23 +109,23 @@ A windowed client with no harness mode opens the join screen, then this arena vi
 
 Players in a live round share one map.
 
-The first arena map is a flat rectangle, 40 by 24 meters, with flat colors and no final art.
+The first arena map is a flat rectangle, 60 by 36 meters, with flat colors and no final art.
 
-The round objective is a bomb plant on that map. The map has two bomb sites. See [Round objective](round-objective.md). Site A is at (4, 8) and site B is at (4, -8), each a circle with a 2.5 m radius.
+The round objective is a bomb plant on that map. The map has two bomb sites. See [Round objective](round-objective.md). Site A is at (6, 12) and site B is at (6, -12), each a circle with a 3.75 m radius.
 
 ## Collision
 
-Outer walls sit on the map edge. Each outer wall is 0.4 m thick and centered on that edge.
+Outer walls sit on the map edge. Each outer wall is 0.6 m thick, 1.8 m tall, and centered on that edge.
 
-Four cover blocks, each 2 by 2 meters, sit at (-8, 6), (-8, -6), (8, 6), and (8, -6). The center stays open.
+Four cover blocks, each 3 by 3 by 1.8 meters, sit at (-12, 9), (-12, -9), (12, 9), and (12, -9). The center stays open.
 
-Movement collides a 0.4 m circle, the same radius as the combat hitbox. The drawn body radius is 0.35 m. The server keeps that 0.4 m circle outside the drawn outer walls and outside the cover blocks, and it keeps the circle on the interior side of the outer walls. A circle may touch a wall or cover face. A skill grab, push, or knockback uses that same circle, so a body cannot finish inside a wall or cover. A client does not declare collision.
+Movement collides a 0.6 m circle, the same radius as the combat hitbox. The drawn body radius is 0.525 m. A standing body is 1.8 m tall. The server keeps that 0.6 m circle outside the drawn outer walls and outside the cover blocks, and it keeps the circle on the interior side of the outer walls. A circle may touch a wall or cover face. A skill grab, push, or knockback uses that same circle, so a body cannot finish inside a wall or cover. A client does not declare collision. The character bodies are recorded in [Character models](character-models.md).
 
 Point checks such as whether a map point sits in a cover block stay on the cover and wall geometry. Shot range is unchanged.
 
 ## Spawns
 
-Spawns are fixed per role. Conquer spawns at x = -16. Protect spawns at x = 16. Each side has three slots at y = -4, 0, and 4.
+Spawns are fixed per role. Conquer spawns at x = -24. Protect spawns at x = 24. Each side has three slots at y = -6, 0, and 6.
 
 A player who plays a live round spawns on the spawn side for the current role. Playing players on the same side take those slots in player-id order.
 
