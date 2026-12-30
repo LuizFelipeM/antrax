@@ -22,6 +22,7 @@ Skills run during live rounds on the shared [Isometric arena](isometric-arena.md
 - Skills currently ignore energy. F skills are ultimates and will require energy later. Until then the 1 s cooldown is the gate.
 - No Petrify.
 - Cover and outer walls count as a wall. Everything that has collision, except players, counts as a wall.
+- A grab, push, or knockback that meets cover or an outer wall leaves the body outside that wall. The pushed player and the charging player stay able to move.
 - Searing Flight is a jump and can go over cover. While jumping, the player cannot be damaged by shots.
 - The only other throw skill is E Bear Trap. It is a short throw and does not go over cover.
 - Blood Axe, Fire Storm, Steady Shot, Dragon Slayer, and dashes do not go over cover. Dashes are Shield Dash, Molten Fist, Heroic Charge, Infernal Scorch, and Black Arrow.

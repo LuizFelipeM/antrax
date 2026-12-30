@@ -127,6 +127,76 @@ public sealed class CharacterSkillTests
     }
 
     [Fact]
+    public void HeroicChargePushIntoAWallLeavesBothPlayersOutsideAndAbleToMove()
+    {
+        AssertChargePushStaysPlayable(protectX: 18.4, protectY: 0, brakkX: 16.6, brakkY: 0, aimX: 20, aimY: 0, escapeX: 16, escapeY: 0);
+    }
+
+    [Fact]
+    public void HeroicChargePushIntoCoverLeavesBothPlayersOutsideAndAbleToMove()
+    {
+        AssertChargePushStaysPlayable(protectX: -8, protectY: -8.2, brakkX: -8, brakkY: -9.6, aimX: -8, aimY: -6, escapeX: -8, escapeY: -10.2);
+    }
+
+    private static void AssertChargePushStaysPlayable(
+        double protectX,
+        double protectY,
+        double brakkX,
+        double brakkY,
+        double aimX,
+        double aimY,
+        double escapeX,
+        double escapeY)
+    {
+        var driver = LiveDuel("brakk", "oryn");
+        var conquer = driver.IdOnSide(LobbySides.Conquer);
+        var protect = driver.IdOnSide(LobbySides.Protect);
+        WalkOpenLane(driver, protect, protectX, protectY);
+        WalkOpenLane(driver, conquer, brakkX, brakkY);
+        Assert.True(driver.Session.TrySkill(conquer, "f", aimX, aimY, true, out var error), error);
+        driver.Tick(40, 0.05);
+
+        var pushed = driver.Body(protect);
+        var charger = driver.Body(conquer);
+        Assert.True(pushed.Alive);
+        Assert.False(
+            ArenaMap.IsBodyBlocked(pushed.X ?? 0, pushed.Y ?? 0),
+            $"pushed player ended inside a wall at ({pushed.X}, {pushed.Y})");
+        Assert.False(
+            ArenaMap.IsBodyBlocked(charger.X ?? 0, charger.Y ?? 0),
+            $"charging player ended inside a wall at ({charger.X}, {charger.Y})");
+
+        driver.Tick(20, 0.05);
+        AssertPlayerCanMove(driver, protect, escapeX, escapeY, "pushed player");
+        AssertPlayerCanMove(driver, conquer, escapeX, escapeY, "charging player");
+    }
+
+    private static void AssertPlayerCanMove(SessionDriver driver, int playerId, double escapeX, double escapeY, string label)
+    {
+        var beforeX = driver.Body(playerId).X ?? 0;
+        var beforeY = driver.Body(playerId).Y ?? 0;
+        driver.WalkToward(playerId, escapeX, escapeY, 0.6);
+        var after = driver.Body(playerId);
+        var moved = Math.Sqrt(((after.X ?? 0) - beforeX) * ((after.X ?? 0) - beforeX) + ((after.Y ?? 0) - beforeY) * ((after.Y ?? 0) - beforeY));
+        Assert.True(moved > 0.4, $"{label} stayed at ({after.X}, {after.Y})");
+        Assert.False(ArenaMap.IsBodyBlocked(after.X ?? 0, after.Y ?? 0), $"{label} moved into a wall at ({after.X}, {after.Y})");
+    }
+
+    private static void WalkOpenLane(SessionDriver driver, int playerId, double targetX, double targetY)
+    {
+        if (Math.Abs(targetY) > 1)
+        {
+            var sideX = targetX < 0 ? -10.5 : 10.5;
+            var aroundY = targetY < 0 ? -10.2 : 10.2;
+            driver.WalkToward(playerId, sideX, 0, 0.6);
+            driver.WalkToward(playerId, sideX, aroundY, 0.5);
+            driver.WalkToward(playerId, targetX, aroundY, 0.5);
+        }
+
+        driver.WalkToward(playerId, targetX, targetY, 0.35);
+    }
+
+    [Fact]
     public void RainOfArrowsDealsTheSettledTwentyDamage()
     {
         var driver = LiveDuel("oryn", "vexa");

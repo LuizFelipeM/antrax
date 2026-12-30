@@ -44,7 +44,7 @@ The unit tests cover server and client rules without starting Godot and without 
 | Arena | Role spawns, screen-relative WASD, the 0.4 m movement circle staying outside walls and cover, late-join wait, and spawns after the swap |
 | Combat | Character picks, fallback assignment, friendly fire off, cover blocking a shot, a walking shot launching from the resolve-tick pose, range staying measured from that launch point, a shot's final pose on the finishing snapshot, elimination, and the next-round health reset |
 | RMB basic attack | Filed Edge raises Steady Shot and Blood Axe damage, ability power and skill cooldown reduction leave RMB unchanged, Crystal Vest reduces Steady Shot, Strike Tuner shortens Steady Shot, Range Bead extends Steady Shot, and Flamestrike still uses ability power |
-| Character skills | Settled slots, SPACE instead of R, live-round refusal, Blood Axe cover, Ignite, Flamestrike over cover, War Shout shields, refused-skill plant interrupt, and playtest numbers without a rebuild |
+| Character skills | Settled slots, SPACE instead of R, live-round refusal, Blood Axe cover, Ignite, Flamestrike over cover, War Shout shields, refused-skill plant interrupt, playtest numbers without a rebuild, and a Heroic Charge push into cover or an outer wall that leaves both players outside and able to move |
 | Bomb | Floor spawn, conquer pickup, plant interrupt, secure, defuse, a drop on carrier death, and that eliminating protect after a plant does not end the round |
 | Match | A timer match can reach first to 3 and return to a cleared lobby |
 | Client lobby | Join-screen validation, lobby status lines, and a saved fingerprint that stays with its host and port |
