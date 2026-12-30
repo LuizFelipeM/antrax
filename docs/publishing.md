@@ -54,7 +54,9 @@ nav:
   - Architecture: architecture.md
   - Two-player session: two-player-session.md
   - Session up to 3v3: session-up-to-3v3.md
+  - Contract and seams: contract-and-seams.md
   - Lobby: lobby.md
+  - Match reconnect: reconnect.md
   - Client lobby: client-lobby.md
   - Packages: packages.md
   - Server Docker image: docker.md
@@ -62,6 +64,8 @@ nav:
   - Isometric arena: isometric-arena.md
   - Round objective: round-objective.md
   - Combat, input, and death: combat-input-death.md
+  - Character skills: character-skills.md
+  - Economy and item store: economy-and-item-store.md
   - Match HUD: match-hud.md
   - Harness: harness.md
   - Commit guardrails: commits.md

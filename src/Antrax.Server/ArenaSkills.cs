@@ -77,7 +77,7 @@ internal sealed partial class ArenaSimulation
             return true;
         }
 
-        if (_now < body.StunUntil)
+        if (_now < body.SkillState.StunUntil)
         {
             error = "cannot fight while stunned";
             InterruptBombAction(playerId);
@@ -92,7 +92,7 @@ internal sealed partial class ArenaSimulation
             return false;
         }
 
-        if (body.Cast is not null || body.Dash is not null || body.Jump is not null)
+        if (body.SkillState.Cast is not null || body.SkillState.Dash is not null || body.SkillState.Jump is not null)
         {
             error = "skill already casting";
             InterruptBombAction(playerId);
@@ -117,9 +117,9 @@ internal sealed partial class ArenaSimulation
             TickDash(playerId, body, deltaSeconds, damage);
             TickJump(playerId, body, deltaSeconds, damage);
             TickPull(body, deltaSeconds);
-            if (_now >= body.ShieldUntil)
+            if (_now >= body.SkillState.ShieldUntil)
             {
-                body.Shield = 0;
+                body.SkillState.Shield = 0;
             }
         }
 
@@ -149,7 +149,7 @@ internal sealed partial class ArenaSimulation
 
     private double SkillCooldownLeft(ArenaBody body, string slot)
     {
-        if (!body.SkillReadyAt.TryGetValue(slot, out var ready))
+        if (!body.SkillState.SkillReadyAt.TryGetValue(slot, out var ready))
         {
             return 0;
         }
@@ -157,11 +157,22 @@ internal sealed partial class ArenaSimulation
         return Math.Max(0, (ready - _now).TotalSeconds);
     }
 
+    private void FillSkillSnapshot(SessionPlayer player, ArenaBody body)
+    {
+        player.SkillRmb = body.OnMap && body.Character is not null ? SkillCooldownLeft(body, "rmb") : null;
+        player.SkillQ = body.OnMap && body.Character is not null ? SkillCooldownLeft(body, "q") : null;
+        player.SkillE = body.OnMap && body.Character is not null ? SkillCooldownLeft(body, "e") : null;
+        player.SkillSpace = body.OnMap && body.Character is not null ? SkillCooldownLeft(body, "space") : null;
+        player.SkillF = body.OnMap && body.Character is not null ? SkillCooldownLeft(body, "f") : null;
+        player.Charges = body.OnMap && body.Character is not null ? body.SkillState.Charges : null;
+        player.Shield = body.OnMap && body.Character is not null ? body.SkillState.Shield : null;
+    }
+
     private static bool CanRecast(ArenaBody body, string slot)
     {
         return body.Character?.Id == "oryn"
             && Skills.IsRecastSlot(body.Character.Id, slot)
-            && body.Charges >= PlaytestNumbers.Current.Passives.OrynMaxBowCharges;
+            && body.SkillState.Charges >= PlaytestNumbers.Current.Passives.OrynMaxBowCharges;
     }
 
     private void StartCast(int playerId, ArenaBody body, string slot, bool recast, DateTime utcNow)
@@ -169,16 +180,16 @@ internal sealed partial class ArenaSimulation
         var skill = Skills.For(body.Character!.Id, slot);
         if (recast)
         {
-            body.Charges = 0;
+            body.SkillState.Charges = 0;
         }
         else
         {
-            body.SkillReadyAt[slot] = _now.AddSeconds(SkillCooldown(body, skill.CooldownSeconds));
+            body.SkillState.SkillReadyAt[slot] = _now.AddSeconds(SkillCooldown(body, skill.CooldownSeconds));
         }
 
         InterruptBombAction(playerId);
         var point = ClampCastPoint(body, skill);
-        body.Cast = new CastState
+        body.SkillState.Cast = new CastState
         {
             Slot = slot,
             Remaining = skill.CastSeconds,
@@ -210,46 +221,46 @@ internal sealed partial class ArenaSimulation
 
     private void TickCast(int playerId, ArenaBody body, double deltaSeconds, Dictionary<int, int> damage)
     {
-        if (body.Cast is null)
+        if (body.SkillState.Cast is null)
         {
             return;
         }
 
-        var interruptable = !(body.Character?.Id == "vexa" && body.Cast.Slot == "f");
-        if (interruptable && _now < body.StunUntil)
+        var interruptable = !(body.Character?.Id == "vexa" && body.SkillState.Cast.Slot == "f");
+        if (interruptable && _now < body.SkillState.StunUntil)
         {
-            body.Cast = null;
+            body.SkillState.Cast = null;
             return;
         }
 
-        if (body.Cast.Slot == "f" && body.Character!.Id == "oryn")
+        if (body.SkillState.Cast.Slot == "f" && body.Character!.Id == "oryn")
         {
-            body.Cast.Charge += deltaSeconds;
+            body.SkillState.Cast.Charge += deltaSeconds;
             var dragon = Skills.For("oryn", "f");
-            if (body.Cast.Charge >= dragon.CastSeconds)
+            if (body.SkillState.Cast.Charge >= dragon.CastSeconds)
             {
                 FireDragonSlayer(body, dragon, dragon.CastSeconds);
-                body.Cast = null;
+                body.SkillState.Cast = null;
             }
 
             return;
         }
 
-        var skill = Skills.For(body.Character!.Id, body.Cast.Slot);
-        if (skill.ChannelSeconds > 0 && body.Cast.BoltsLeft > 0)
+        var skill = Skills.For(body.Character!.Id, body.SkillState.Cast.Slot);
+        if (skill.ChannelSeconds > 0 && body.SkillState.Cast.BoltsLeft > 0)
         {
-            body.Cast.ChannelLeft -= deltaSeconds;
+            body.SkillState.Cast.ChannelLeft -= deltaSeconds;
             var interval = skill.ChannelSeconds / Math.Max(1, skill.Bolts);
-            var fired = skill.Bolts - body.Cast.BoltsLeft;
-            if (fired == 0 || body.Cast.ChannelLeft <= skill.ChannelSeconds - ((fired + 1) * interval) + 1e-9)
+            var fired = skill.Bolts - body.SkillState.Cast.BoltsLeft;
+            if (fired == 0 || body.SkillState.Cast.ChannelLeft <= skill.ChannelSeconds - ((fired + 1) * interval) + 1e-9)
             {
                 FireSkillBolt(body, skill, PlaytestNumbers.Current.NeededDefaults.FireStormSpeedMetersPerSecond, ignite: true, mark: false, PlaytestNumbers.Current.NeededDefaults.FireStormKnockbackMeters);
-                body.Cast.BoltsLeft--;
+                body.SkillState.Cast.BoltsLeft--;
             }
         }
 
-        body.Cast.Remaining -= deltaSeconds;
-        if (body.Cast.Remaining > 0)
+        body.SkillState.Cast.Remaining -= deltaSeconds;
+        if (body.SkillState.Cast.Remaining > 0)
         {
             return;
         }
@@ -259,8 +270,8 @@ internal sealed partial class ArenaSimulation
 
     private void FinishCast(int playerId, ArenaBody body, Dictionary<int, int> damage)
     {
-        var cast = body.Cast;
-        body.Cast = null;
+        var cast = body.SkillState.Cast;
+        body.SkillState.Cast = null;
         if (cast is null || body.Character is null)
         {
             return;
@@ -273,7 +284,7 @@ internal sealed partial class ArenaSimulation
                 FireBloodAxe(body, skill);
                 break;
             case ("brakk", "q"):
-                body.BulwarkUntil = _now.AddSeconds(skill.DurationSeconds);
+                body.SkillState.BulwarkUntil = _now.AddSeconds(skill.DurationSeconds);
                 break;
             case ("brakk", "e"):
                 ApplyWarShout(body, skill);
@@ -341,13 +352,13 @@ internal sealed partial class ArenaSimulation
         var skill = Skills.For("oryn", "f");
         if (held == true)
         {
-            if (body.Cast is { Slot: "f" })
+            if (body.SkillState.Cast is { Slot: "f" })
             {
                 error = "";
                 return true;
             }
 
-            if (_now < body.StunUntil)
+            if (_now < body.SkillState.StunUntil)
             {
                 error = "cannot fight while stunned";
                 InterruptBombAction(playerId);
@@ -361,14 +372,14 @@ internal sealed partial class ArenaSimulation
                 return false;
             }
 
-            body.SkillReadyAt["f"] = _now.AddSeconds(SkillCooldown(body, skill.CooldownSeconds));
+            body.SkillState.SkillReadyAt["f"] = _now.AddSeconds(SkillCooldown(body, skill.CooldownSeconds));
             InterruptBombAction(playerId);
-            body.Cast = new CastState { Slot = "f", Remaining = skill.CastSeconds, Charge = 0, LocksMove = true, TargetX = body.AimX, TargetY = body.AimY };
+            body.SkillState.Cast = new CastState { Slot = "f", Remaining = skill.CastSeconds, Charge = 0, LocksMove = true, TargetX = body.AimX, TargetY = body.AimY };
             error = "";
             return true;
         }
 
-        if (body.Cast is not { Slot: "f" } cast)
+        if (body.SkillState.Cast is not { Slot: "f" } cast)
         {
             error = "";
             return true;
@@ -382,7 +393,7 @@ internal sealed partial class ArenaSimulation
         }
 
         FireDragonSlayer(body, skill, cast.Charge);
-        body.Cast = null;
+        body.SkillState.Cast = null;
         error = "";
         return true;
     }
@@ -418,8 +429,8 @@ internal sealed partial class ArenaSimulation
 
     private void FireBloodAxe(ArenaBody body, SkillNumbers skill)
     {
-        var bonus = body.Charges * PlaytestNumbers.Current.Passives.BrakkBloodAxeBonusPerCharge;
-        body.Charges = 0;
+        var bonus = body.SkillState.Charges * PlaytestNumbers.Current.Passives.BrakkBloodAxeBonusPerCharge;
+        body.SkillState.Charges = 0;
         _projectiles.Add(MakeBolt(body, skill, PlaytestNumbers.Current.NeededDefaults.BloodAxeSpeedMetersPerSecond, skill.Damage + bonus, "blood"));
     }
 
@@ -506,15 +517,15 @@ internal sealed partial class ArenaSimulation
             var dy = ally.Y - caster.Y;
             if ((dx * dx) + (dy * dy) <= skill.RadiusMeters * skill.RadiusMeters)
             {
-                ally.Shield = skill.ShieldAmount;
-                ally.ShieldUntil = _now.AddSeconds(skill.ShieldSeconds);
+                ally.SkillState.Shield = skill.ShieldAmount;
+                ally.SkillState.ShieldUntil = _now.AddSeconds(skill.ShieldSeconds);
             }
         }
     }
 
     private void StartDash(ArenaBody body, double range, bool grab, bool immaterial, bool heroic = false, bool molten = false, bool scorch = false, bool blackArrow = false)
     {
-        body.Dash = new DashState
+        body.SkillState.Dash = new DashState
         {
             DirX = blackArrow ? MoveDirX(body) : body.FacingX,
             DirY = blackArrow ? MoveDirY(body) : body.FacingY,
@@ -527,14 +538,14 @@ internal sealed partial class ArenaSimulation
         };
         if (immaterial)
         {
-            body.ImmaterialUntil = _now.AddSeconds(range / PlaytestNumbers.Current.NeededDefaults.DashSpeedMetersPerSecond + 0.05);
+            body.SkillState.ImmaterialUntil = _now.AddSeconds(range / PlaytestNumbers.Current.NeededDefaults.DashSpeedMetersPerSecond + 0.05);
         }
 
     }
 
     private void StartJump(ArenaBody body, double targetX, double targetY, SkillNumbers skill)
     {
-        body.Jump = new JumpState
+        body.SkillState.Jump = new JumpState
         {
             FromX = body.X,
             FromY = body.Y,
@@ -545,49 +556,49 @@ internal sealed partial class ArenaSimulation
             Damage = skill.Damage,
             Radius = skill.RadiusMeters,
         };
-        body.JumpUntil = _now.AddSeconds(skill.AirSeconds);
+        body.SkillState.JumpUntil = _now.AddSeconds(skill.AirSeconds);
     }
 
     private void TickDash(int playerId, ArenaBody body, double deltaSeconds, Dictionary<int, int> damage)
     {
-        if (body.Dash is null)
+        if (body.SkillState.Dash is null)
         {
             return;
         }
 
-        var speed = DashSpeed(body.Dash);
-        var step = Math.Min(body.Dash.Left, speed * deltaSeconds);
-        var nextX = body.X + (body.Dash.DirX * step);
-        var nextY = body.Y + (body.Dash.DirY * step);
+        var speed = DashSpeed(body.SkillState.Dash);
+        var step = Math.Min(body.SkillState.Dash.Left, speed * deltaSeconds);
+        var nextX = body.X + (body.SkillState.Dash.DirX * step);
+        var nextY = body.Y + (body.SkillState.Dash.DirY * step);
         var resolved = ArenaMap.ResolveMove(body.X, body.Y, nextX, nextY);
         var hitWall = Distance(resolved.X, resolved.Y, nextX, nextY) > 0.02;
         body.X = resolved.X;
         body.Y = resolved.Y;
-        body.Dash.Left -= step;
-        if (body.Dash.GrabbedId is int carrying && _bodies.TryGetValue(carrying, out var carried) && carried.Alive)
+        body.SkillState.Dash.Left -= step;
+        if (body.SkillState.Dash.GrabbedId is int carrying && _bodies.TryGetValue(carrying, out var carried) && carried.Alive)
         {
-            var push = ArenaMap.ResolveMove(carried.X, carried.Y, body.X + (body.Dash.DirX * 0.9), body.Y + (body.Dash.DirY * 0.9));
+            var push = ArenaMap.ResolveMove(carried.X, carried.Y, body.X + (body.SkillState.Dash.DirX * 0.9), body.Y + (body.SkillState.Dash.DirY * 0.9));
             carried.X = push.X;
             carried.Y = push.Y;
         }
 
-        if (body.Dash.Scorch)
+        if (body.SkillState.Dash.Scorch)
         {
             AddTrailPoint(playerId, body);
         }
 
         var grabbed = TryGrab(playerId, body, damage);
-        if (body.Dash.Molten)
+        if (body.SkillState.Dash.Molten)
         {
             HitMolten(playerId, body);
         }
 
-        if (body.Dash.Scorch)
+        if (body.SkillState.Dash.Scorch)
         {
             HitScorch(playerId, body, damage);
         }
 
-        if (hitWall || body.Dash.Left <= 1e-6 || grabbed && hitWall)
+        if (hitWall || body.SkillState.Dash.Left <= 1e-6 || grabbed && hitWall)
         {
             EndDash(playerId, body, hitWall, damage);
         }
@@ -595,7 +606,7 @@ internal sealed partial class ArenaSimulation
 
     private bool TryGrab(int playerId, ArenaBody body, Dictionary<int, int> damage)
     {
-        if (body.Dash is not { Grab: true } dash || dash.GrabbedId is not null)
+        if (body.SkillState.Dash is not { Grab: true } dash || dash.GrabbedId is not null)
         {
             return false;
         }
@@ -632,8 +643,8 @@ internal sealed partial class ArenaSimulation
 
     private void EndDash(int playerId, ArenaBody body, bool hitWall, Dictionary<int, int> damage)
     {
-        var dash = body.Dash;
-        body.Dash = null;
+        var dash = body.SkillState.Dash;
+        body.SkillState.Dash = null;
         if (dash is null)
         {
             return;
@@ -699,14 +710,14 @@ internal sealed partial class ArenaSimulation
         var skill = Skills.For("vexa", "e");
         foreach (var (targetId, target) in Enemies(body.Side))
         {
-            if (body.Dash?.HitIds.Contains(targetId) == true || target.Untargetable(_now))
+            if (body.SkillState.Dash?.HitIds.Contains(targetId) == true || target.Untargetable(_now))
             {
                 continue;
             }
 
             if (Distance(body.X, body.Y, target.X, target.Y) <= Characters.HitboxRadiusMeters * 2 + 0.1)
             {
-                body.Dash!.HitIds.Add(targetId);
+                body.SkillState.Dash!.HitIds.Add(targetId);
                 Knockback(target, body.FacingX, body.FacingY, skill.KnockbackMeters);
                 Snare(targetId, skill.SnarePercent, skill.SnareSeconds);
             }
@@ -720,14 +731,14 @@ internal sealed partial class ArenaSimulation
         var skill = Skills.For("vexa", "f");
         foreach (var (targetId, target) in Enemies(body.Side))
         {
-            if (body.Dash?.HitIds.Contains(targetId) == true || target.Untargetable(_now))
+            if (body.SkillState.Dash?.HitIds.Contains(targetId) == true || target.Untargetable(_now))
             {
                 continue;
             }
 
             if (Distance(body.X, body.Y, target.X, target.Y) <= skill.RadiusMeters + Characters.HitboxRadiusMeters)
             {
-                body.Dash!.HitIds.Add(targetId);
+                body.SkillState.Dash!.HitIds.Add(targetId);
                 AddDamage(damage, targetId, playerId, skill.Damage, skill: true);
                 Stun(targetId, skill.StunSeconds);
             }
@@ -738,23 +749,23 @@ internal sealed partial class ArenaSimulation
 
     private void TickJump(int playerId, ArenaBody body, double deltaSeconds, Dictionary<int, int> damage)
     {
-        if (body.Jump is null)
+        if (body.SkillState.Jump is null)
         {
             return;
         }
 
-        body.Jump.Left -= deltaSeconds;
-        var t = 1 - Math.Clamp(body.Jump.Left / Math.Max(0.001, body.Jump.Duration), 0, 1);
-        body.X = body.Jump.FromX + ((body.Jump.ToX - body.Jump.FromX) * t);
-        body.Y = body.Jump.FromY + ((body.Jump.ToY - body.Jump.FromY) * t);
-        if (body.Jump.Left > 0)
+        body.SkillState.Jump.Left -= deltaSeconds;
+        var t = 1 - Math.Clamp(body.SkillState.Jump.Left / Math.Max(0.001, body.SkillState.Jump.Duration), 0, 1);
+        body.X = body.SkillState.Jump.FromX + ((body.SkillState.Jump.ToX - body.SkillState.Jump.FromX) * t);
+        body.Y = body.SkillState.Jump.FromY + ((body.SkillState.Jump.ToY - body.SkillState.Jump.FromY) * t);
+        if (body.SkillState.Jump.Left > 0)
         {
             return;
         }
 
-        var jump = body.Jump;
-        body.Jump = null;
-        body.JumpUntil = DateTime.MinValue;
+        var jump = body.SkillState.Jump;
+        body.SkillState.Jump = null;
+        body.SkillState.JumpUntil = DateTime.MinValue;
         if (ArenaMap.IsBodyBlocked(body.X, body.Y))
         {
             LandJump(body, jump);
@@ -773,14 +784,14 @@ internal sealed partial class ArenaSimulation
 
     private void TickPull(ArenaBody body, double deltaSeconds)
     {
-        if (body.Pull is null)
+        if (body.SkillState.Pull is null)
         {
             return;
         }
 
         var speed = PlaytestNumbers.Current.NeededDefaults.PullSpeedMetersPerSecond;
-        var dx = body.Pull.ToX - body.X;
-        var dy = body.Pull.ToY - body.Y;
+        var dx = body.SkillState.Pull.ToX - body.X;
+        var dy = body.SkillState.Pull.ToY - body.Y;
         var dist = Math.Sqrt((dx * dx) + (dy * dy));
         var step = Math.Min(dist, speed * deltaSeconds);
         if (dist > 1e-6)
@@ -815,8 +826,8 @@ internal sealed partial class ArenaSimulation
 
     private void FinishPull(ArenaBody body, bool wall, ArenaBody? second = null)
     {
-        var pull = body.Pull;
-        body.Pull = null;
+        var pull = body.SkillState.Pull;
+        body.SkillState.Pull = null;
         if (pull is null)
         {
             return;
@@ -1097,7 +1108,7 @@ internal sealed partial class ArenaSimulation
 
     private bool TryBulwarkMelee(PendingAttack attack, int targetId, ArenaBody target)
     {
-        if (_now >= target.BulwarkUntil)
+        if (_now >= target.SkillState.BulwarkUntil)
         {
             return false;
         }
@@ -1114,7 +1125,7 @@ internal sealed partial class ArenaSimulation
 
     private bool TryBulwarkProjectile(Projectile projectile, int targetId)
     {
-        if (!_bodies.TryGetValue(targetId, out var target) || _now >= target.BulwarkUntil)
+        if (!_bodies.TryGetValue(targetId, out var target) || _now >= target.SkillState.BulwarkUntil)
         {
             return false;
         }
@@ -1147,16 +1158,16 @@ internal sealed partial class ArenaSimulation
         if (owner.Character.Id == "brakk")
         {
             var passives = PlaytestNumbers.Current.Passives;
-            owner.Charges = Math.Min(passives.BrakkMaxWeaponCharges, owner.Charges + 1);
-            if (owner.SkillReadyAt.TryGetValue("rmb", out var ready))
+            owner.SkillState.Charges = Math.Min(passives.BrakkMaxWeaponCharges, owner.SkillState.Charges + 1);
+            if (owner.SkillState.SkillReadyAt.TryGetValue("rmb", out var ready))
             {
-                owner.SkillReadyAt["rmb"] = ready.AddSeconds(-passives.BrakkBloodAxeCooldownCutSeconds);
+                owner.SkillState.SkillReadyAt["rmb"] = ready.AddSeconds(-passives.BrakkBloodAxeCooldownCutSeconds);
             }
         }
 
         if (owner.Character.Id == "oryn")
         {
-            owner.Charges = Math.Min(PlaytestNumbers.Current.Passives.OrynMaxBowCharges, owner.Charges + 1);
+            owner.SkillState.Charges = Math.Min(PlaytestNumbers.Current.Passives.OrynMaxBowCharges, owner.SkillState.Charges + 1);
             ConsumeMark(ownerId, targetId);
         }
     }
@@ -1186,7 +1197,7 @@ internal sealed partial class ArenaSimulation
 
         if (projectile.Pull && _bodies.TryGetValue(projectile.OwnerId, out var owner) && _bodies.TryGetValue(targetId, out var pulled))
         {
-            pulled.Pull = new PullState
+            pulled.SkillState.Pull = new PullState
             {
                 OwnerId = projectile.OwnerId,
                 ToX = owner.X,
@@ -1198,72 +1209,6 @@ internal sealed partial class ArenaSimulation
         }
     }
 
-    private void ApplyQueuedDamage(Dictionary<int, int> damage)
-    {
-        _ = damage;
-        foreach (var hit in _queuedHits)
-        {
-            ApplyDamageNow(hit.TargetId, hit.AttackerId, hit.Amount, hit.Skill);
-        }
-
-        _queuedHits.Clear();
-    }
-
-    private void ApplyDamageNow(int targetId, int attackerId, int amount, bool skill, bool abilityPower = true)
-    {
-        if (!_bodies.TryGetValue(targetId, out var target) || !target.Alive || target.Untargetable(_now) || amount <= 0)
-        {
-            return;
-        }
-
-        var incoming = amount;
-        if (skill && abilityPower && attackerId != 0 && _bodies.TryGetValue(attackerId, out var attacker))
-        {
-            incoming += attacker.Loadout.AbilityPower;
-        }
-
-        var defense = skill ? target.Loadout.DefenseSkill : target.Loadout.DefenseBasic;
-        var remaining = EconomyMath.DamageTaken(incoming, defense);
-        if (remaining <= 0)
-        {
-            return;
-        }
-
-        var dealt = remaining;
-        if (target.Shield > 0 && _now < target.ShieldUntil)
-        {
-            var absorbed = Math.Min(target.Shield, remaining);
-            target.Shield -= absorbed;
-            remaining -= absorbed;
-        }
-
-        NoteDamage(targetId, attackerId, dealt);
-        if (remaining <= 0)
-        {
-            return;
-        }
-
-        target.Health = Math.Max(0, target.Health - remaining);
-        if (target.Health == 0)
-        {
-            target.Alive = false;
-            target.W = false;
-            target.A = false;
-            target.S = false;
-            target.D = false;
-            target.ClearSkillEffects();
-            InterruptBombAction(targetId);
-            if (_carrierId == targetId)
-            {
-                DropBomb();
-            }
-
-            var death = KillCredit(targetId);
-            _deaths.Add(death);
-            _roundDeaths.Add(death);
-        }
-    }
-
     private void TickDots()
     {
         var ticks = PlaytestNumbers.Current.Passives.IgniteTickSeconds;
@@ -1271,28 +1216,28 @@ internal sealed partial class ArenaSimulation
         var per = Math.Max(1, total / Math.Max(1, ticks.Length));
         foreach (var (targetId, body) in _bodies)
         {
-            if (!body.Alive || body.IgniteOwnerId is null)
+            if (!body.Alive || body.SkillState.IgniteOwnerId is null)
             {
                 continue;
             }
 
-            var elapsed = (_now - body.IgniteStarted).TotalSeconds;
-            while (body.IgniteTicksDone < ticks.Length && elapsed + 1e-9 >= ticks[body.IgniteTicksDone])
+            var elapsed = (_now - body.SkillState.IgniteStarted).TotalSeconds;
+            while (body.SkillState.IgniteTicksDone < ticks.Length && elapsed + 1e-9 >= ticks[body.SkillState.IgniteTicksDone])
             {
-                body.IgniteTicksDone++;
+                body.SkillState.IgniteTicksDone++;
                 if (body.Health - per <= 0)
                 {
                     body.Health = Math.Max(1, body.Health);
                 }
                 else
                 {
-                    ApplyDamageNow(targetId, body.IgniteOwnerId ?? 0, per, skill: true, abilityPower: false);
+                    ApplyDamageNow(targetId, body.SkillState.IgniteOwnerId ?? 0, per, skill: true, abilityPower: false);
                 }
             }
 
-            if (_now >= body.IgniteUntil)
+            if (_now >= body.SkillState.IgniteUntil)
             {
-                body.IgniteOwnerId = null;
+                body.SkillState.IgniteOwnerId = null;
             }
         }
     }
@@ -1305,10 +1250,10 @@ internal sealed partial class ArenaSimulation
         }
 
         var ticks = PlaytestNumbers.Current.Passives.IgniteTickSeconds;
-        body.IgniteOwnerId = ownerId;
-        body.IgniteStarted = _now;
-        body.IgniteUntil = _now.AddSeconds(Math.Max(PlaytestNumbers.Current.Passives.IgniteDurationSeconds, ticks[^1]));
-        body.IgniteTicksDone = 0;
+        body.SkillState.IgniteOwnerId = ownerId;
+        body.SkillState.IgniteStarted = _now;
+        body.SkillState.IgniteUntil = _now.AddSeconds(Math.Max(PlaytestNumbers.Current.Passives.IgniteDurationSeconds, ticks[^1]));
+        body.SkillState.IgniteTicksDone = 0;
     }
 
     private void ApplyMark(int targetId, int ownerId)
@@ -1318,8 +1263,8 @@ internal sealed partial class ArenaSimulation
             return;
         }
 
-        body.MarkOwnerId = ownerId;
-        body.MarkUntil = _now.AddSeconds(PlaytestNumbers.Current.Passives.SeekersMarkDurationSeconds);
+        body.SkillState.MarkOwnerId = ownerId;
+        body.SkillState.MarkUntil = _now.AddSeconds(PlaytestNumbers.Current.Passives.SeekersMarkDurationSeconds);
     }
 
     private void ConsumeMark(int ownerId, int targetId)
@@ -1329,12 +1274,12 @@ internal sealed partial class ArenaSimulation
             return;
         }
 
-        if (target.MarkOwnerId != ownerId || _now >= target.MarkUntil)
+        if (target.SkillState.MarkOwnerId != ownerId || _now >= target.SkillState.MarkUntil)
         {
             return;
         }
 
-        target.MarkOwnerId = null;
+        target.SkillState.MarkOwnerId = null;
         owner.Health = Math.Min(MaxHealth(owner), owner.Health + PlaytestNumbers.Current.Passives.SeekersMarkHeal);
     }
 
@@ -1345,7 +1290,7 @@ internal sealed partial class ArenaSimulation
             return;
         }
 
-        body.StunUntil = _now.AddSeconds(seconds);
+        body.SkillState.StunUntil = _now.AddSeconds(seconds);
         InterruptBombAction(playerId);
     }
 
@@ -1353,7 +1298,7 @@ internal sealed partial class ArenaSimulation
     {
         if (_bodies.TryGetValue(playerId, out var body) && body.Alive)
         {
-            body.RootUntil = _now.AddSeconds(seconds);
+            body.SkillState.RootUntil = _now.AddSeconds(seconds);
         }
     }
 
@@ -1361,8 +1306,8 @@ internal sealed partial class ArenaSimulation
     {
         if (_bodies.TryGetValue(playerId, out var body) && body.Alive)
         {
-            body.SnareScale = Math.Max(0, 1 - (percent / 100.0));
-            body.SnareUntil = _now.AddSeconds(seconds);
+            body.SkillState.SnareScale = Math.Max(0, 1 - (percent / 100.0));
+            body.SkillState.SnareUntil = _now.AddSeconds(seconds);
         }
     }
 
@@ -1399,84 +1344,6 @@ internal sealed partial class ArenaSimulation
         var dx = toX - fromX;
         var dy = toY - fromY;
         return Math.Sqrt((dx * dx) + (dy * dy));
-    }
-
-    private sealed class CastState
-    {
-        public required string Slot { get; init; }
-
-        public double Remaining { get; set; }
-
-        public double ChannelLeft { get; set; }
-
-        public int BoltsLeft { get; set; }
-
-        public double Charge { get; set; }
-
-        public bool LocksMove { get; init; }
-
-        public double TargetX { get; init; }
-
-        public double TargetY { get; init; }
-    }
-
-    private sealed class DashState
-    {
-        public required double DirX { get; init; }
-
-        public required double DirY { get; init; }
-
-        public double Left { get; set; }
-
-        public bool Grab { get; init; }
-
-        public bool Heroic { get; init; }
-
-        public bool HeroicSecond { get; set; }
-
-        public bool HeroicBurstDone { get; set; }
-
-        public bool Molten { get; init; }
-
-        public bool Scorch { get; init; }
-
-        public bool BlackArrow { get; init; }
-
-        public int? GrabbedId { get; set; }
-
-        public HashSet<int> HitIds { get; } = [];
-    }
-
-    private sealed class JumpState
-    {
-        public double FromX { get; init; }
-
-        public double FromY { get; init; }
-
-        public double ToX { get; init; }
-
-        public double ToY { get; init; }
-
-        public double Left { get; set; }
-
-        public double Duration { get; init; }
-
-        public int Damage { get; init; }
-
-        public double Radius { get; init; }
-    }
-
-    private sealed class PullState
-    {
-        public int OwnerId { get; init; }
-
-        public double ToX { get; init; }
-
-        public double ToY { get; init; }
-
-        public int WallDamage { get; init; }
-
-        public double StunSeconds { get; init; }
     }
 
     private sealed class GroundBurst

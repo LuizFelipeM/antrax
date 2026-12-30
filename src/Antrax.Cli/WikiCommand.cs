@@ -19,9 +19,9 @@ internal static class WikiCommand
         File.Copy(RepoPaths.Combine("docs", "index.md"), Path.Combine(output, "Home.md"));
         foreach (var page in new[]
                  {
-                     "game-concept", "tests", "harness", "commits", "architecture", "two-player-session", "session-up-to-3v3",
-                     "lobby", "client-lobby", "godot-rpc-facade", "packages", "docker", "match-and-round-phases", "isometric-arena", "round-objective",
-                     "combat-input-death", "character-skills", "match-hud", "snapshot-sync", "code-review", "publishing", "cli",
+                     "game-concept", "tests", "harness", "commits", "architecture", "contract-and-seams", "two-player-session", "session-up-to-3v3",
+                     "lobby", "reconnect", "client-lobby", "godot-rpc-facade", "packages", "docker", "match-and-round-phases", "isometric-arena", "round-objective",
+                     "combat-input-death", "character-skills", "economy-and-item-store", "match-hud", "snapshot-sync", "code-review", "publishing", "cli",
                  })
         {
             var source = RepoPaths.Combine("docs", page + ".md");
