@@ -10,15 +10,19 @@ public partial class CombatView : Node3D
 {
     private const float BarWidth = 1.2f;
     private const double SwingSeconds = 0.15;
+    internal const float SwingHeight = 0.1f;
+    internal const float AimRingHeight = 0.03f;
+    internal const float FallbackProjectileRadius = 0.2f;
 
-    // PrismMesh stands on Y with the apex at +Y. Pitch lays that apex onto the floor.
-    internal static readonly Vector3 AimMarkerSize = new(0.35f, 0.7f, 0.08f);
+    // TorusMesh already lies on the XZ floor. The ring sits just outside the body.
+    internal const float AimRingInnerRadius = 0.46f;
+    internal const float AimRingOuterRadius = 0.58f;
 
     private readonly Dictionary<int, Marker> _markers = [];
     private readonly Dictionary<int, MeshInstance3D> _projectiles = [];
-    private readonly List<(MeshInstance3D Mesh, double Left)> _swings = [];
+    private readonly List<Swing> _swings = [];
     private ProgressBar? _cooldown;
-    private readonly Dictionary<int, MeshInstance3D> _arrows = [];
+    private readonly Dictionary<int, MeshInstance3D> _aimRings = [];
     private readonly Dictionary<int, Label3D> _names = [];
     private readonly Dictionary<int, Label3D> _characters = [];
     private MatchHudModel? _hud;
@@ -32,11 +36,56 @@ public partial class CombatView : Node3D
     public double CooldownShown => _cooldown?.Value ?? 0;
 
     /// <summary>
-    /// Lays the aim prism on the floor so the apex points along FacingOf.
+    /// World pose of a melee swing, or any other effect that stays on the caster.
     /// </summary>
-    internal static Vector3 AimMarkerRotation(Vector2 facing)
+    internal static Vector3 AttachedEffectPosition(double x, double y)
     {
-        return new Vector3(Mathf.Pi / 2f, Mathf.Atan2(facing.X, facing.Y), 0f);
+        return ArenaCamera.WorldFromMap(x, y, SwingHeight);
+    }
+
+    /// <summary>
+    /// Next world pose for an effect that stays on the caster. A missing caster drops the effect.
+    /// </summary>
+    internal static Vector3? AttachedEffectFollow(bool ownerOnMap, double? x, double? y)
+    {
+        if (!ownerOnMap || x is not { } mapX || y is not { } mapY)
+        {
+            return null;
+        }
+
+        return AttachedEffectPosition(mapX, mapY);
+    }
+
+    /// <summary>
+    /// Drawn radius for a snapshot projectile. A melee character has no LMB bolt
+    /// radius, so Blood Axe uses that character's RMB radius instead of zero.
+    /// </summary>
+    internal static float DrawnProjectileRadius(string? characterId)
+    {
+        var characterRadius = Characters.Find(characterId)?.ProjectileRadiusMeters ?? 0;
+        if (characterRadius > 0)
+        {
+            return (float)characterRadius;
+        }
+
+        if (!string.IsNullOrEmpty(characterId))
+        {
+            var rmbRadius = PlaytestNumbers.Current.Skill(characterId, "rmb").RadiusMeters;
+            if (rmbRadius > 0)
+            {
+                return (float)rmbRadius;
+            }
+        }
+
+        return FallbackProjectileRadius;
+    }
+
+    /// <summary>
+    /// Color of the floor ring under a living player. The local player stays white.
+    /// </summary>
+    internal static Color AimRingColor(bool local, Color teamColor)
+    {
+        return local ? Colors.White : teamColor;
     }
 
     public override void _Ready()
@@ -60,16 +109,13 @@ public partial class CombatView : Node3D
     {
         for (var i = _swings.Count - 1; i >= 0; i--)
         {
-            var (mesh, left) = _swings[i];
-            left -= delta;
-            if (left <= 0)
+            var swing = _swings[i];
+            swing.Left -= delta;
+            if (swing.Left <= 0)
             {
-                mesh.QueueFree();
+                swing.Mesh.QueueFree();
                 _swings.RemoveAt(i);
-                continue;
             }
-
-            _swings[i] = (mesh, left);
         }
     }
 
@@ -209,13 +255,14 @@ public partial class CombatView : Node3D
                 characterLabel.QueueFree();
             }
 
-            if (_arrows.Remove(id, out var arrow))
+            if (_aimRings.Remove(id, out var ring))
             {
-                arrow.QueueFree();
+                ring.QueueFree();
             }
         }
 
         ApplyProjectiles(state, playerId, state.Projectiles ?? []);
+        FollowAttachedEffects(points: null, state);
     }
 
     public void ApplyMotion(InterpolatedMotion motion, ProtocolMessage state, int playerId)
@@ -242,11 +289,13 @@ public partial class CombatView : Node3D
                 characterLabel.Position = ArenaCamera.WorldFromMap(point.X, point.Y, ArenaCamera.BodyHeight + 0.72);
             }
 
-            if (_arrows.TryGetValue(player.PlayerId, out var arrow))
+            if (_aimRings.TryGetValue(player.PlayerId, out var ring))
             {
-                arrow.Position = ArenaCamera.WorldFromMap(point.X, point.Y, 0.05);
+                ring.Position = ArenaCamera.WorldFromMap(point.X, point.Y, AimRingHeight);
             }
         }
+
+        FollowAttachedEffects(motion.Players, state);
 
         var latest = motion.Arena ?? state;
         DropOmittedProjectiles(latest);
@@ -277,7 +326,7 @@ public partial class CombatView : Node3D
         {
             if (!_projectiles.TryGetValue(projectile.ProjectileId, out var mesh))
             {
-                var radius = (float)(Characters.Find(projectile.Character)?.ProjectileRadiusMeters ?? 0.2);
+                var radius = DrawnProjectileRadius(projectile.Character);
                 mesh = new MeshInstance3D
                 {
                     Mesh = new SphereMesh { Radius = radius, Height = radius * 2 },
@@ -334,10 +383,53 @@ public partial class CombatView : Node3D
         {
             Mesh = surface.Commit(),
             MaterialOverride = material,
-            Position = ArenaCamera.WorldFromMap(x, y, 0.1),
+            Position = AttachedEffectPosition(x, y),
         };
         AddChild(mesh);
-        _swings.Add((mesh, SwingSeconds));
+        _swings.Add(new Swing(mesh, player.PlayerId, SwingSeconds));
+    }
+
+    private void FollowAttachedEffects(Dictionary<int, MapPoint>? points, ProtocolMessage state)
+    {
+        Dictionary<int, SessionPlayer>? owners = null;
+        for (var i = _swings.Count - 1; i >= 0; i--)
+        {
+            var swing = _swings[i];
+            Vector3? next = null;
+            if (points is not null && points.TryGetValue(swing.OwnerId, out var point))
+            {
+                next = AttachedEffectFollow(ownerOnMap: true, point.X, point.Y);
+            }
+            else
+            {
+                owners ??= IndexPlayers(state);
+                if (owners.TryGetValue(swing.OwnerId, out var owner))
+                {
+                    next = AttachedEffectFollow(owner.OnMap == true, owner.X, owner.Y);
+                }
+            }
+
+            if (next is { } pose)
+            {
+                swing.Mesh.Position = pose;
+                continue;
+            }
+
+            // The caster left the map, died out of the snapshot, or disconnected during the flash.
+            swing.Mesh.QueueFree();
+            _swings.RemoveAt(i);
+        }
+    }
+
+    private static Dictionary<int, SessionPlayer> IndexPlayers(ProtocolMessage state)
+    {
+        var owners = new Dictionary<int, SessionPlayer>();
+        foreach (var player in state.Players ?? [])
+        {
+            owners[player.PlayerId] = player;
+        }
+
+        return owners;
     }
 
     private Marker CreateMarker(Character character, SessionPlayer player, int localId, ProtocolMessage state, int attackCount)
@@ -427,7 +519,7 @@ public partial class CombatView : Node3D
         var living = state.Phase != MatchPhases.RoundLive || player.Alive == true;
         if (!living)
         {
-            if (_arrows.Remove(player.PlayerId, out var hidden))
+            if (_aimRings.Remove(player.PlayerId, out var hidden))
             {
                 hidden.QueueFree();
             }
@@ -435,23 +527,22 @@ public partial class CombatView : Node3D
             return;
         }
 
-        if (!_arrows.TryGetValue(player.PlayerId, out var arrow))
+        var ringColor = AimRingColor(player.PlayerId == localId, TeamBarColor(state, player, localId));
+        if (!_aimRings.TryGetValue(player.PlayerId, out var ring))
         {
-            arrow = new MeshInstance3D
+            ring = new MeshInstance3D
             {
-                Mesh = new PrismMesh { Size = AimMarkerSize },
-                MaterialOverride = Flat(TeamBarColor(state, player, localId)),
+                Mesh = new TorusMesh { InnerRadius = AimRingInnerRadius, OuterRadius = AimRingOuterRadius },
+                MaterialOverride = Flat(ringColor),
             };
-            AddChild(arrow);
-            _arrows[player.PlayerId] = arrow;
+            AddChild(ring);
+            _aimRings[player.PlayerId] = ring;
         }
 
-        var facing = _hud?.FacingOf(player, player.Side) ?? new Vector2(player.Side == LobbySides.Protect ? -1 : 1, 0);
-        arrow.Position = ArenaCamera.WorldFromMap(player.X.Value, player.Y.Value, 0.05);
-        arrow.Rotation = AimMarkerRotation(facing);
-        if (arrow.MaterialOverride is StandardMaterial3D material)
+        ring.Position = ArenaCamera.WorldFromMap(player.X.Value, player.Y.Value, AimRingHeight);
+        if (ring.MaterialOverride is StandardMaterial3D material)
         {
-            material.AlbedoColor = TeamBarColor(state, player, localId);
+            material.AlbedoColor = ringColor;
         }
     }
 
@@ -494,5 +585,14 @@ public partial class CombatView : Node3D
         public Label3D NameLabel { get; } = nameLabel;
 
         public int AttackCount { get; set; }
+    }
+
+    private sealed class Swing(MeshInstance3D mesh, int ownerId, double left)
+    {
+        public MeshInstance3D Mesh { get; } = mesh;
+
+        public int OwnerId { get; } = ownerId;
+
+        public double Left { get; set; } = left;
     }
 }

@@ -11,7 +11,6 @@ namespace Antrax.Client;
 public partial class ArenaPlay : Node3D
 {
     private readonly Dictionary<int, MeshInstance3D> _bodies = [];
-    private readonly Dictionary<int, MeshInstance3D> _rings = [];
     private Camera3D? _camera;
     private ClientLobbySession? _session;
     private int _playerId;
@@ -368,16 +367,10 @@ public partial class ArenaPlay : Node3D
                 continue;
             }
 
-            var dead = CombatView.IsDead(_state, player);
             mesh.Position = ArenaCamera.WorldFromMap(point.X, point.Y, ArenaCamera.BodyHeight / 2 * mesh.Scale.Y);
             if (player.PlayerId == _playerId)
             {
                 _character = ArenaCamera.WorldFromMap(point.X, point.Y);
-                if (_rings.TryGetValue(player.PlayerId, out var ring))
-                {
-                    ring.Position = ArenaCamera.WorldFromMap(point.X, point.Y, 0.03);
-                    ring.Visible = !dead;
-                }
             }
         }
 
@@ -436,18 +429,10 @@ public partial class ArenaPlay : Node3D
                 material.AlbedoColor = MatchHudModel.BodyColor(message, player, _playerId);
             }
 
-            UpdateRing(player, dead);
-
             if (player.PlayerId == _playerId)
             {
                 _character = ArenaCamera.WorldFromMap(player.X.Value, player.Y.Value);
             }
-        }
-
-        foreach (var playerId in _rings.Keys.Where(id => !seen.Contains(id)).ToArray())
-        {
-            _rings[playerId].QueueFree();
-            _rings.Remove(playerId);
         }
 
         foreach (var playerId in _bodies.Keys.Where(id => !seen.Contains(id)).ToArray())
@@ -852,12 +837,6 @@ public partial class ArenaPlay : Node3D
         }
 
         _bodies.Clear();
-        foreach (var ring in _rings.Values)
-        {
-            ring.QueueFree();
-        }
-
-        _rings.Clear();
         _state = null;
         _bomb = null;
         _character = Vector3.Zero;
@@ -1066,33 +1045,6 @@ public partial class ArenaPlay : Node3D
 
         _storeMessage = reply;
         _storeView?.Note("");
-    }
-
-    private void UpdateRing(SessionPlayer player, bool dead)
-    {
-        if (player.PlayerId != _playerId || player.X is null || player.Y is null)
-        {
-            if (_rings.Remove(player.PlayerId, out var other))
-            {
-                other.QueueFree();
-            }
-
-            return;
-        }
-
-        if (!_rings.TryGetValue(player.PlayerId, out var ring))
-        {
-            ring = new MeshInstance3D
-            {
-                Mesh = new TorusMesh { InnerRadius = 0.42f, OuterRadius = 0.5f },
-                MaterialOverride = new StandardMaterial3D { AlbedoColor = Colors.White },
-            };
-            AddChild(ring);
-            _rings[player.PlayerId] = ring;
-        }
-
-        ring.Visible = !dead;
-        ring.Position = ArenaCamera.WorldFromMap(player.X.Value, player.Y.Value, 0.03);
     }
 
     private void SetStatus(string text)
