@@ -369,7 +369,16 @@ public partial class ArenaPlay : Node3D
 
             var aimX = player.AimX ?? point.X;
             var aimY = player.AimY ?? point.Y;
-            mesh.Place(point.X, point.Y, aimX, aimY, MatchHudModel.BodyColor(_state, player, _playerId), CombatView.IsDead(_state, player));
+            mesh.Place(
+                point.X,
+                point.Y,
+                aimX,
+                aimY,
+                MatchHudModel.BodyColor(_state, player, _playerId),
+                CombatView.IsDead(_state, player),
+                player.AttackCount ?? 0,
+                player.SkillRmb ?? 0,
+                player.Charges ?? 0);
             if (player.PlayerId == _playerId)
             {
                 _character = ArenaCamera.WorldFromMap(point.X, point.Y);
@@ -431,7 +440,10 @@ public partial class ArenaPlay : Node3D
                 player.AimX ?? player.X.Value,
                 player.AimY ?? player.Y.Value,
                 MatchHudModel.BodyColor(message, player, _playerId),
-                dead);
+                dead,
+                player.AttackCount ?? 0,
+                player.SkillRmb ?? 0,
+                player.Charges ?? 0);
 
             if (player.PlayerId == _playerId)
             {
