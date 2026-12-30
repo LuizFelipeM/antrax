@@ -135,7 +135,7 @@ public sealed class ClientRulesTests
     {
         Assert.True(CombatView.AimRingInnerRadius > ArenaCamera.BodyRadius);
         Assert.True(CombatView.AimRingOuterRadius > CombatView.AimRingInnerRadius);
-        Assert.Equal(0.03f, CombatView.AimRingHeight);
+        Assert.Equal(0.045f, CombatView.AimRingHeight);
         Assert.Equal(Godot.Colors.White, CombatView.AimRingColor(local: true, MatchHudModel.TeamBlue));
         Assert.Equal(MatchHudModel.TeamBlue, CombatView.AimRingColor(local: false, MatchHudModel.TeamBlue));
         Assert.Equal(MatchHudModel.TeamRed, CombatView.AimRingColor(local: false, MatchHudModel.TeamRed));
@@ -161,13 +161,49 @@ public sealed class ClientRulesTests
     }
 
     [Fact]
-    public void BloodAxeDrawsWithAVisibleRadius()
+    public void BloodSwordDrawsWithAVisibleRadius()
     {
         Assert.Equal(0, Characters.Brakk.ProjectileRadiusMeters);
-        Assert.Equal(0.35f, CombatView.DrawnProjectileRadius("brakk"));
+        Assert.Equal(0.525f, CombatView.DrawnProjectileRadius("brakk"));
         Assert.Equal((float)Characters.Vexa.ProjectileRadiusMeters, CombatView.DrawnProjectileRadius("vexa"));
         Assert.Equal((float)Characters.Oryn.ProjectileRadiusMeters, CombatView.DrawnProjectileRadius("oryn"));
         Assert.True(CombatView.DrawnProjectileRadius("brakk") > 0);
+    }
+
+    [Fact]
+    public void WorldScaleKeepsTheCameraViewAndGrowsTheBodies()
+    {
+        Assert.Equal(60, ArenaMap.WidthMeters);
+        Assert.Equal(36, ArenaMap.DepthMeters);
+        Assert.Equal(27, ArenaMap.CameraHeightMeters);
+        Assert.Equal(18, ArenaMap.CameraViewHeightMeters);
+        Assert.Equal(1.8f, ArenaCamera.BodyHeight);
+        Assert.Equal(0.525f, ArenaCamera.BodyRadius);
+        Assert.Equal(0.6, Characters.HitboxRadiusMeters);
+        Assert.Equal(10.2, Characters.Brakk.SpeedMetersPerSecond);
+        Assert.Equal(3.0, Characters.Brakk.RangeMeters);
+        Assert.Equal(12, Characters.Vexa.RangeMeters);
+        Assert.Equal(13.5, Characters.Oryn.RangeMeters);
+        Assert.Equal("Blood Sword", Skills.For("brakk", "rmb").Name);
+        Assert.DoesNotContain("axe", Skills.For("brakk", "rmb").Hover, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("axe", Skills.PassiveHover("brakk"), StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void MissingClipsFallBackWithoutACapsule()
+    {
+        Assert.Equal("res://assets/characters/bodies/Knight.glb", CharacterClipFallback.BodyPath("brakk", fallback: false));
+        Assert.Equal("res://assets/characters/bodies/Mage.glb", CharacterClipFallback.BodyPath("vexa", fallback: false));
+        Assert.Equal("res://assets/characters/bodies/Ranger.glb", CharacterClipFallback.BodyPath("oryn", fallback: false));
+        Assert.Equal("res://assets/character-fallback/Rogue.glb", CharacterClipFallback.BodyPath("brakk", fallback: true));
+        Assert.Contains("sword_1handed", CharacterClipFallback.WeaponPaths("brakk")[0], StringComparison.Ordinal);
+        Assert.Contains("shield_round", CharacterClipFallback.WeaponPaths("brakk")[1], StringComparison.Ordinal);
+        Assert.Equal("Idle_A", CharacterClipFallback.ResolveClip(CharacterClipFallback.IdleClip, ["Idle_A", "Walking_A"]));
+        Assert.Equal("Walking_A", CharacterClipFallback.ResolveClip(CharacterClipFallback.WalkClip, ["Idle_A", "Walking_A"]));
+        Assert.Equal("Idle_B", CharacterClipFallback.ResolveClip(CharacterClipFallback.IdleClip, ["Idle_B"]));
+        Assert.Equal("Idle_A", CharacterClipFallback.ResolveClip(CharacterClipFallback.WalkClip, ["Idle_A"]));
+        Assert.Null(CharacterClipFallback.ResolveClip(CharacterClipFallback.IdleClip, []));
+        Assert.DoesNotContain("capsule", CharacterClipFallback.BodyPath("vexa", fallback: true), StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]

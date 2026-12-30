@@ -4,14 +4,16 @@ using Godot;
 namespace Antrax.Client;
 
 /// <summary>
-/// Classic isometric camera: 45 degrees yaw, 30 degrees down, height 18 meters.
-/// Semi-fixed follow offsets the view from the cursor's screen position in the
-/// character-centered view, up to where the whole character body stays on one edge.
+/// Classic isometric camera: 45 degrees yaw, 30 degrees down, height 27 meters.
+/// The view stays 18 meters tall. Semi-fixed follow offsets the view from the
+/// cursor's screen position in the character-centered view, up to where the
+/// whole character body stays on one edge.
 /// </summary>
 public static class ArenaCamera
 {
-    public const float BodyRadius = 0.35f;
-    public const float BodyHeight = 1.2f;
+    public const float BodyRadius = 0.525f;
+    public const float BodyHeight = 1.8f;
+    public const float OverlayHeight = 2.2f;
 
     public static Vector3 WorldFromMap(double x, double y, double height = 0)
     {
@@ -119,7 +121,7 @@ public static class ArenaCamera
         {
             var point = character + new Vector3(
                 (corner & 1) == 0 ? -BodyRadius : BodyRadius,
-                (corner & 2) == 0 ? 0f : BodyHeight,
+                (corner & 2) == 0 ? 0f : OverlayHeight,
                 (corner & 4) == 0 ? -BodyRadius : BodyRadius);
             var screen = camera.UnprojectPosition(point);
             min = min.Min(screen);

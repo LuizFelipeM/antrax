@@ -174,11 +174,11 @@ public sealed class EconomyStoreTests
         Assert.Equal(2, attackers.Length);
         Assert.Equal(2, protect.Length);
         var victim = protect[0];
-        driver.WalkToward(protect[1], 16, 8, 0.8);
-        driver.WalkToward(victim, 1.5, 0, 0.4);
+        driver.WalkToward(protect[1], 24, 12, 0.8);
+        driver.WalkToward(victim, 2.25, 0, 0.4);
         var victimBody = driver.Body(victim);
-        driver.WalkToward(attackers[1], (victimBody.X ?? 1.5) - 1.0, victimBody.Y ?? 0, 0.3);
-        driver.WalkToward(attackers[0], (victimBody.X ?? 1.5) - 1.0, (victimBody.Y ?? 0) - 0.6, 0.3);
+        driver.WalkToward(attackers[1], (victimBody.X ?? 2.25) - 1.5, victimBody.Y ?? 0, 0.3);
+        driver.WalkToward(attackers[0], (victimBody.X ?? 2.25) - 1.5, (victimBody.Y ?? 0) - 0.9, 0.3);
         for (var shot = 0; shot < 24 && (driver.Body(victim).Health ?? 0) > 40; shot++)
         {
             Assert.True(driver.Session.TryAttack(attackers[1], driver.Body(victim).X, driver.Body(victim).Y, out var weakenError), weakenError);
@@ -202,9 +202,9 @@ public sealed class EconomyStoreTests
 
     private static void Kill(SessionDriver driver, int attacker, int victim)
     {
-        driver.WalkToward(victim, 1.5, 0, 0.4);
+        driver.WalkToward(victim, 2.25, 0, 0.4);
         var victimBody = driver.Body(victim);
-        driver.WalkToward(attacker, (victimBody.X ?? 1.5) - 1.0, victimBody.Y ?? 0, 0.3);
+        driver.WalkToward(attacker, (victimBody.X ?? 2.25) - 1.5, victimBody.Y ?? 0, 0.3);
         for (var shot = 0; shot < 24 && driver.Body(victim).Alive == true; shot++)
         {
             Assert.True(driver.Session.TryAttack(attacker, driver.Body(victim).X, driver.Body(victim).Y, out var error), error);

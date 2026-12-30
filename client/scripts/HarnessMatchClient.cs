@@ -273,7 +273,7 @@ internal sealed class HarnessMatchClient : IDisposable
         if (Full)
         {
             var finder = _teamOne[1];
-            await Task.WhenAll(PickUpAsync(finder), WalkAsync(carrier, -9, 0));
+            await Task.WhenAll(PickUpAsync(finder), WalkAsync(carrier, -13.5, 0));
             var target = Of(await CombatAsync(finder), carrier);
             await SendAsync(finder, new ProtocolMessage { Type = MessageTypes.Aim, AimX = target.X, AimY = target.Y }, MessageTypes.Arena);
             var thrown = await SendAsync(finder, new ProtocolMessage { Type = MessageTypes.BombThrow }, MessageTypes.Bomb);
@@ -288,7 +288,7 @@ internal sealed class HarnessMatchClient : IDisposable
         }
 
         var site = BombRules.SiteA;
-        await WalkAsync(carrier, site.X - 1, site.Y - 1.5);
+        await WalkAsync(carrier, site.X - 1.5, site.Y - 2.25);
         var planted = await PlantAsync(carrier, site);
         Require(planted.SecureMs is > 0 and <= BombRules.SecureMilliseconds, $"secureMs was {planted.SecureMs}");
         var timer = await QueryAsync(_teamTwo[0], MessageTypes.Timer);
@@ -301,11 +301,11 @@ internal sealed class HarnessMatchClient : IDisposable
     private async Task EliminationRoundAsync()
     {
         // Each attacker takes its own lane. Brakk meets the weakest target so one death comes first.
-        var lanes = _teamOne.Select((attacker, i) => (Attacker: attacker, Target: _teamTwo[_teamTwo.Length - 1 - i], Y: Full ? (i - 1) * 3.5 : 0)).ToArray();
+        var lanes = _teamOne.Select((attacker, i) => (Attacker: attacker, Target: _teamTwo[_teamTwo.Length - 1 - i], Y: Full ? (i - 1) * 5.25 : 0)).ToArray();
         await Task.WhenAll(lanes.SelectMany(lane => new[]
         {
-            WalkAsync(lane.Attacker, -0.8, lane.Y),
-            WalkAsync(lane.Target, 0.8, lane.Y),
+            WalkAsync(lane.Attacker, -1.2, lane.Y),
+            WalkAsync(lane.Target, 1.2, lane.Y),
         }));
 
         if (!Full)
@@ -358,31 +358,31 @@ internal sealed class HarnessMatchClient : IDisposable
         var site = BombRules.SiteB;
         var carrier = _teamTwo[0];
         var defuser = _teamOne[0];
-        var (plantX, plantY) = (site.X - 1, site.Y + 1.5);
+        var (plantX, plantY) = (site.X - 1.5, site.Y + 2.25);
 
         if (Full)
         {
             var fallen = _teamTwo[2];
             var approach = new[]
             {
-                WalkAsync(_teamOne[0], -4.8, 0),
-                WalkAsync(_teamOne[1], -3.5, 1.5),
-                WalkAsync(_teamOne[2], -3.5, -1.5),
-                WalkAsync(carrier, -10, -3),
+                WalkAsync(_teamOne[0], -7.2, 0),
+                WalkAsync(_teamOne[1], -5.25, 2.25),
+                WalkAsync(_teamOne[2], -5.25, -2.25),
+                WalkAsync(carrier, -15, -4.5),
             };
-            await Task.WhenAll(approach.Append(CarryAsync(fallen, -6, 0)));
+            await Task.WhenAll(approach.Append(CarryAsync(fallen, -9, 0)));
             var dying = Of(await CombatAsync(Observer), fallen);
             await Task.WhenAll(_teamOne.Select(attacker => FightAsync(attacker, fallen)));
             var dropped = await BombAsync(carrier);
             Require(dropped.Phase == MatchPhases.RoundLive && dropped.BombState == BombStates.Floor && dropped.X == dying.X && dropped.Y == dying.Y,
                 $"After the carrier died the bomb was {dropped.BombState} at ({dropped.X}, {dropped.Y})");
-            await Task.WhenAll(PickUpAsync(carrier), WalkAsync(defuser, plantX + 1, plantY - 0.5));
+            await Task.WhenAll(PickUpAsync(carrier), WalkAsync(defuser, plantX + 1.5, plantY - 0.75));
             GD.Print($"CLIENT_MATCH_DROP match={_label} from=oryn to=brakk");
             await WalkAsync(carrier, plantX, plantY);
         }
         else
         {
-            await Task.WhenAll(CarryAsync(carrier, plantX, plantY), WalkAsync(defuser, plantX + 1, plantY - 0.5));
+            await Task.WhenAll(CarryAsync(carrier, plantX, plantY), WalkAsync(defuser, plantX + 1.5, plantY - 0.75));
         }
 
         await PlantAsync(carrier, site);

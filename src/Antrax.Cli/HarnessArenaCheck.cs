@@ -51,7 +51,7 @@ internal static class HarnessArenaCheck
         var status = runtime.RunGodot(runtime.LogPath("client-arena-camera.log"), 40, ArenaEnv("camera", "harness-arena-camera", rendezvous, runtime.LogPath("godot-data-arena-camera")));
         RequireOk(runtime, log, "camera", status, runtime.LogPath("client-arena-camera.log"));
         var cameraLog = runtime.LogPath("client-arena-camera.log");
-        HarnessEarlyChecks.Require(log, cameraLog, "CLIENT_ISOMETRIC_CAMERA yaw=45 pitchDown=30 height=18", "Camera client did not prove the classic isometric camera");
+        HarnessEarlyChecks.Require(log, cameraLog, "CLIENT_ISOMETRIC_CAMERA yaw=45 pitchDown=30 height=27", "Camera client did not prove the classic isometric camera");
         if (!TextScan.Contains(cameraLog, "CLIENT_SEMI_FIXED_CAMERA") || !TextScan.Contains(cameraLog, "CLIENT_NO_PLACEHOLDER_CAMERA"))
         {
             throw new CliException("Camera client did not prove the semi-fixed camera");

@@ -16,44 +16,44 @@ public sealed class ProtocolRulesTests
     [Fact]
     public void CoverAndWallsBlockTheSharedMap()
     {
-        Assert.True(ArenaMap.IsInsideCover(-8, 6));
-        Assert.True(ArenaMap.IsBlocked(-21, 0));
+        Assert.True(ArenaMap.IsInsideCover(-12, 9));
+        Assert.True(ArenaMap.IsBlocked(-31.5, 0));
         Assert.False(ArenaMap.IsBlocked(0, 0));
-        Assert.True(ArenaMap.IsInsideWalls(-20, 0));
-        Assert.True(ArenaMap.IsBodyBlocked(-20, 0));
-        Assert.True(ArenaMap.IsBodyBlocked(-21.1, 0));
-        Assert.True(ArenaMap.IsInsideCover(-8, 5));
-        Assert.True(ArenaMap.IsBodyBlocked(-8, 5));
-        Assert.False(ArenaMap.IsBodyBlocked(-19.4, 0));
-        Assert.False(ArenaMap.IsBodyBlocked(-8, 4.6));
-        var jumpedWall = ArenaMap.ResolveMove(-19.4, 0, -21.1, 0);
-        Assert.Equal(-19.4, jumpedWall.X);
+        Assert.True(ArenaMap.IsInsideWalls(-30, 0));
+        Assert.True(ArenaMap.IsBodyBlocked(-30, 0));
+        Assert.True(ArenaMap.IsBodyBlocked(-31.65, 0));
+        Assert.True(ArenaMap.IsInsideCover(-12, 7.5));
+        Assert.True(ArenaMap.IsBodyBlocked(-12, 7.5));
+        Assert.False(ArenaMap.IsBodyBlocked(-29.1, 0));
+        Assert.False(ArenaMap.IsBodyBlocked(-12, 6.9));
+        var jumpedWall = ArenaMap.ResolveMove(-29.1, 0, -31.65, 0);
+        Assert.Equal(-29.1, jumpedWall.X);
         Assert.Equal(0, jumpedWall.Y);
         Assert.False(ArenaMap.IsBodyBlocked(jumpedWall.X, jumpedWall.Y));
-        var stopped = ArenaMap.ResolveMove(-8, 4, -8, 6);
-        Assert.Equal(-8, stopped.X);
-        Assert.Equal(4, stopped.Y);
+        var stopped = ArenaMap.ResolveMove(-12, 6, -12, 9);
+        Assert.Equal(-12, stopped.X);
+        Assert.Equal(6, stopped.Y);
         Assert.False(ArenaMap.IsBodyBlocked(stopped.X, stopped.Y));
 
-        var towardWall = (-18.0, 0.0);
+        var towardWall = (-27.0, 0.0);
         for (var step = 0; step < 40; step++)
         {
-            towardWall = ArenaMap.ResolveMove(towardWall.Item1, towardWall.Item2, towardWall.Item1 - 0.12, towardWall.Item2);
+            towardWall = ArenaMap.ResolveMove(towardWall.Item1, towardWall.Item2, towardWall.Item1 - 0.18, towardWall.Item2);
             Assert.False(ArenaMap.IsBodyBlocked(towardWall.Item1, towardWall.Item2));
         }
 
-        Assert.True(towardWall.Item1 >= -19.4 - 1e-9);
-        Assert.True(towardWall.Item1 < -19.2);
+        Assert.True(towardWall.Item1 >= -29.1 - 1e-9);
+        Assert.True(towardWall.Item1 < -28.8);
 
-        var towardCover = (-8.0, 4.0);
+        var towardCover = (-12.0, 6.0);
         for (var step = 0; step < 40; step++)
         {
-            towardCover = ArenaMap.ResolveMove(towardCover.Item1, towardCover.Item2, towardCover.Item1, towardCover.Item2 + 0.12);
+            towardCover = ArenaMap.ResolveMove(towardCover.Item1, towardCover.Item2, towardCover.Item1, towardCover.Item2 + 0.18);
             Assert.False(ArenaMap.IsBodyBlocked(towardCover.Item1, towardCover.Item2));
         }
 
-        Assert.True(towardCover.Item2 <= 4.6 + 1e-9);
-        Assert.True(towardCover.Item2 > 4.4);
+        Assert.True(towardCover.Item2 <= 6.9 + 1e-9);
+        Assert.True(towardCover.Item2 > 6.6);
     }
 
     [Fact]
@@ -80,17 +80,17 @@ public sealed class ProtocolRulesTests
     [Fact]
     public void BombSitesAndSpawnMatchTheSettledMap()
     {
-        Assert.Equal("A", BombRules.SiteAt(4, 8)?.Id);
-        Assert.Equal("B", BombRules.SiteAt(4, -8)?.Id);
+        Assert.Equal("A", BombRules.SiteAt(6, 12)?.Id);
+        Assert.Equal("B", BombRules.SiteAt(6, -12)?.Id);
         Assert.Null(BombRules.SiteAt(0, 0));
-        Assert.Equal(-13, BombRules.SpawnX);
+        Assert.Equal(-19.5, BombRules.SpawnX);
         Assert.Equal(0, BombRules.SpawnY);
     }
 
     [Fact]
     public void CoverBetweenBlocksAStraightShotThroughABlock()
     {
-        Assert.True(CombatGeometry.CoverBetween(-10, 6, -6, 6));
+        Assert.True(CombatGeometry.CoverBetween(-15, 9, -9, 9));
         Assert.False(CombatGeometry.CoverBetween(0, 0, 2, 0));
     }
 }

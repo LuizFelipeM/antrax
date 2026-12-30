@@ -50,18 +50,18 @@ public sealed class CombatBombMatchTests
         driver.EnterLiveRound();
 
         driver.WalkToward(conquer, driver.Body(conquer).X ?? 0, 0, 0.4);
-        driver.WalkToward(conquer, -5.5, 0, 0.4);
-        driver.WalkToward(conquer, -5.5, 6, 0.4);
+        driver.WalkToward(conquer, -8.25, 0, 0.4);
+        driver.WalkToward(conquer, -8.25, 9, 0.4);
         driver.WalkToward(protect, driver.Body(protect).X ?? 0, 0, 0.4);
-        driver.WalkToward(protect, -10.5, 0, 0.4);
-        driver.WalkToward(protect, -10.5, 6, 0.4);
+        driver.WalkToward(protect, -15.75, 0, 0.4);
+        driver.WalkToward(protect, -15.75, 9, 0.4);
         var blocked = driver.Body(protect).Health;
         Assert.True(driver.Session.TryAttack(conquer, driver.Body(protect).X, driver.Body(protect).Y, out var attackError), attackError);
         driver.Tick(30);
         Assert.Equal(blocked, driver.Body(protect).Health);
 
         driver.WalkToward(conquer, 0, 0, 0.8);
-        driver.WalkToward(protect, 1.5, 0, 0.8);
+        driver.WalkToward(protect, 2.25, 0, 0.8);
         Thread.Sleep(600);
         var before = driver.Body(protect).Health ?? 0;
         Assert.True(driver.Session.TryAttack(conquer, driver.Body(protect).X, driver.Body(protect).Y, out attackError), attackError);
@@ -133,9 +133,9 @@ public sealed class CombatBombMatchTests
         }
 
         Assert.NotNull(last);
-        Assert.True(previousFromLaunch > 4);
+        Assert.True(previousFromLaunch > 6);
         var shooter = driver.Body(conquer);
-        Assert.True(Distance(shooter.X ?? 0, shooter.Y ?? 0, launchX, launchY) > 0.4);
+        Assert.True(Distance(shooter.X ?? 0, shooter.Y ?? 0, launchX, launchY) > 0.6);
         Assert.True(Distance(shooter.X ?? 0, shooter.Y ?? 0, last!.X, last.Y) < previousFromLaunch);
     }
 
@@ -161,7 +161,7 @@ public sealed class CombatBombMatchTests
         var conquer = driver.IdOnSide(LobbySides.Conquer);
         var protect = driver.IdOnSide(LobbySides.Protect);
         driver.WalkToward(conquer, 0, 0, 0.8);
-        driver.WalkToward(protect, 1.5, 0, 0.8);
+        driver.WalkToward(protect, 2.25, 0, 0.8);
         var before = driver.Body(protect).Health ?? 0;
         var target = driver.Body(protect);
         var poses = CollectShotPoses(driver, conquer, target.X ?? 0, target.Y ?? 0);
@@ -184,19 +184,19 @@ public sealed class CombatBombMatchTests
         var conquer = driver.IdOnSide(LobbySides.Conquer);
         var protect = driver.IdOnSide(LobbySides.Protect);
         driver.WalkToward(conquer, driver.Body(conquer).X ?? 0, 0, 0.4);
-        driver.WalkToward(conquer, -5.5, 0, 0.4);
-        driver.WalkToward(conquer, -5.5, 6, 0.4);
+        driver.WalkToward(conquer, -8.25, 0, 0.4);
+        driver.WalkToward(conquer, -8.25, 9, 0.4);
         driver.WalkToward(protect, driver.Body(protect).X ?? 0, 0, 0.4);
-        driver.WalkToward(protect, -10.5, 0, 0.4);
-        driver.WalkToward(protect, -10.5, 6, 0.4);
+        driver.WalkToward(protect, -15.75, 0, 0.4);
+        driver.WalkToward(protect, -15.75, 9, 0.4);
         var blocked = driver.Body(protect).Health;
         var poses = CollectShotPoses(driver, conquer, driver.Body(protect).X ?? 0, driver.Body(protect).Y ?? 0);
 
         Assert.NotEmpty(poses);
         var end = poses[^1];
-        var coverFace = -8 + ArenaMap.CoverHalfSizeMeters + Characters.Vexa.ProjectileRadiusMeters;
+        var coverFace = -12 + ArenaMap.CoverHalfSizeMeters + Characters.Vexa.ProjectileRadiusMeters;
         Assert.Equal(coverFace, end.X, 4);
-        Assert.InRange(end.Y, 5.7, 6.3);
+        Assert.InRange(end.Y, 8.55, 9.45);
         Assert.Equal(blocked, driver.Body(protect).Health);
         Assert.Empty(driver.Session.ArenaSnapshot().Projectiles);
     }
@@ -212,7 +212,7 @@ public sealed class CombatBombMatchTests
         Assert.True(driver.Session.TryPickCharacter(protect, "oryn", out error), error);
         driver.EnterLiveRound();
         driver.WalkToward(conquer, 0, 0, 0.8);
-        driver.WalkToward(protect, 1.2, 0, 0.8);
+        driver.WalkToward(protect, 1.8, 0, 0.8);
 
         for (var shot = 0; shot < 24 && driver.Session.PhaseSnapshot().Phase == MatchPhases.RoundLive; shot++)
         {

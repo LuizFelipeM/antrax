@@ -9,7 +9,7 @@ public sealed class CharacterSkillTests
     public void PlaytestFileCanChangeHealthWithoutARebuild()
     {
         var path = Path.Combine(Path.GetTempPath(), "antrax-playtest-" + Guid.NewGuid().ToString("N") + ".json");
-        File.WriteAllText(path, """{"characters":{"brakk":{"health":333,"speedMetersPerSecond":6.8,"attackName":"Drill-hammer swing","damage":24,"cooldownSeconds":0.6,"rangeMeters":2.0,"arcDegrees":100}}}""");
+        File.WriteAllText(path, """{"characters":{"brakk":{"health":333,"speedMetersPerSecond":10.2,"attackName":"Drill-hammer swing","damage":24,"cooldownSeconds":0.6,"rangeMeters":3.0,"arcDegrees":100}}}""");
         try
         {
             PlaytestNumbers.Reload(path);
@@ -43,20 +43,20 @@ public sealed class CharacterSkillTests
     }
 
     [Fact]
-    public void BloodAxeHitsAnEnemyAndCoverBlocksIt()
+    public void BloodSwordHitsAnEnemyAndCoverBlocksIt()
     {
         var driver = LiveDuel("brakk", "oryn");
         var conquer = driver.IdOnSide(LobbySides.Conquer);
         var protect = driver.IdOnSide(LobbySides.Protect);
         driver.WalkToward(conquer, 0, 0, 0.6);
-        driver.WalkToward(protect, 1.5, 0, 0.6);
+        driver.WalkToward(protect, 2.25, 0, 0.6);
         var before = driver.Body(protect).Health ?? 0;
         Assert.True(driver.Session.TrySkill(conquer, "rmb", driver.Body(protect).X, driver.Body(protect).Y, null, out var error), error);
         driver.Tick(40, 0.05);
         Assert.True((driver.Body(protect).Health ?? 0) < before);
 
-        driver.WalkToward(conquer, -5.5, 6, 0.5);
-        driver.WalkToward(protect, -10.5, 6, 0.5);
+        driver.WalkToward(conquer, -8.25, 9, 0.5);
+        driver.WalkToward(protect, -15.75, 9, 0.5);
         Thread.Sleep(3600);
         driver.Tick();
         var blocked = driver.Body(protect).Health;
@@ -72,7 +72,7 @@ public sealed class CharacterSkillTests
         var conquer = driver.IdOnSide(LobbySides.Conquer);
         var protect = driver.IdOnSide(LobbySides.Protect);
         driver.WalkToward(conquer, 0, 0, 0.6);
-        driver.WalkToward(protect, 1.4, 0, 0.6);
+        driver.WalkToward(protect, 2.1, 0, 0.6);
         Assert.True(driver.Session.TryAttack(conquer, driver.Body(protect).X, driver.Body(protect).Y, out var error), error);
         driver.Tick(20, 0.05);
         var afterHit = driver.Body(protect).Health ?? 0;
@@ -88,8 +88,8 @@ public sealed class CharacterSkillTests
         var driver = LiveDuel("vexa", "oryn");
         var conquer = driver.IdOnSide(LobbySides.Conquer);
         var protect = driver.IdOnSide(LobbySides.Protect);
-        driver.WalkToward(conquer, -5.5, 6, 0.5);
-        driver.WalkToward(protect, -10.5, 6, 0.5);
+        driver.WalkToward(conquer, -8.25, 9, 0.5);
+        driver.WalkToward(protect, -15.75, 9, 0.5);
         var before = driver.Body(protect).Health ?? 0;
         Assert.True(driver.Session.TrySkill(conquer, "q", driver.Body(protect).X, driver.Body(protect).Y, null, out var error), error);
         driver.Tick(40, 0.05);
@@ -129,13 +129,13 @@ public sealed class CharacterSkillTests
     [Fact]
     public void HeroicChargePushIntoAWallLeavesBothPlayersOutsideAndAbleToMove()
     {
-        AssertChargePushStaysPlayable(protectX: 18.4, protectY: 0, brakkX: 16.6, brakkY: 0, aimX: 20, aimY: 0, escapeX: 16, escapeY: 0);
+        AssertChargePushStaysPlayable(protectX: 27.6, protectY: 0, brakkX: 24.9, brakkY: 0, aimX: 30, aimY: 0, escapeX: 24, escapeY: 0);
     }
 
     [Fact]
     public void HeroicChargePushIntoCoverLeavesBothPlayersOutsideAndAbleToMove()
     {
-        AssertChargePushStaysPlayable(protectX: -8, protectY: -8.2, brakkX: -8, brakkY: -9.6, aimX: -8, aimY: -6, escapeX: -8, escapeY: -10.2);
+        AssertChargePushStaysPlayable(protectX: -12, protectY: -12.3, brakkX: -12, brakkY: -14.4, aimX: -12, aimY: -9, escapeX: -12, escapeY: -15.3);
     }
 
     private static void AssertChargePushStaysPlayable(
@@ -186,8 +186,8 @@ public sealed class CharacterSkillTests
     {
         if (Math.Abs(targetY) > 1)
         {
-            var sideX = targetX < 0 ? -10.5 : 10.5;
-            var aroundY = targetY < 0 ? -10.2 : 10.2;
+            var sideX = targetX < 0 ? -15.75 : 15.75;
+            var aroundY = targetY < 0 ? -15.3 : 15.3;
             driver.WalkToward(playerId, sideX, 0, 0.6);
             driver.WalkToward(playerId, sideX, aroundY, 0.5);
             driver.WalkToward(playerId, targetX, aroundY, 0.5);
@@ -203,7 +203,7 @@ public sealed class CharacterSkillTests
         var conquer = driver.IdOnSide(LobbySides.Conquer);
         var protect = driver.IdOnSide(LobbySides.Protect);
         driver.WalkToward(conquer, 0, 0, 0.6);
-        driver.WalkToward(protect, 1.6, 0, 0.6);
+        driver.WalkToward(protect, 2.4, 0, 0.6);
         var before = driver.Body(protect).Health ?? 0;
         Assert.True(driver.Session.TrySkill(conquer, "q", driver.Body(protect).X, driver.Body(protect).Y, null, out var error), error);
         driver.Tick(60, 0.05);
@@ -218,7 +218,7 @@ public sealed class CharacterSkillTests
         var conquer = driver.IdOnSide(LobbySides.Conquer);
         var protect = driver.IdOnSide(LobbySides.Protect);
         driver.WalkToward(conquer, 0, 0, 0.6);
-        driver.WalkToward(protect, 1.4, 0, 0.6);
+        driver.WalkToward(protect, 2.1, 0, 0.6);
         Assert.True(driver.Session.TrySkill(conquer, "e", driver.Body(conquer).X, driver.Body(conquer).Y, null, out var error), error);
         driver.Tick(8, 0.05);
         Assert.True((driver.Body(conquer).SkillE ?? 0) > 0);
@@ -242,7 +242,7 @@ public sealed class CharacterSkillTests
         Assert.True(driver.Session.TryPickCharacter(conquer[0], "brakk", out var error), error);
         driver.EnterLiveRound();
         driver.WalkToward(conquer[0], 0, 0, 0.5);
-        driver.WalkToward(conquer[1], 0.8, 0, 0.5);
+        driver.WalkToward(conquer[1], 1.2, 0, 0.5);
         Assert.True(driver.Session.TrySkill(conquer[0], "e", 0, 0, null, out error), error);
         driver.Tick(10, 0.05);
         Assert.True((driver.Body(conquer[0]).Shield ?? 0) > 0);

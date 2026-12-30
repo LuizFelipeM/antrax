@@ -34,15 +34,15 @@ public partial class BombView : Node3D
             var disc = new MeshInstance3D
             {
                 Name = $"site-{site.Id}",
-                Mesh = new CylinderMesh { TopRadius = radius, BottomRadius = radius, Height = 0.02f },
+                Mesh = new CylinderMesh { TopRadius = radius, BottomRadius = radius, Height = 0.03f },
                 MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color(0.75f, 0.62f, 0.2f) },
-                Position = ArenaCamera.WorldFromMap(site.X, site.Y, 0.01),
+                Position = ArenaCamera.WorldFromMap(site.X, site.Y, 0.015),
             };
             disc.AddChild(new Label3D
             {
                 Text = site.Id,
                 Billboard = BaseMaterial3D.BillboardModeEnum.Enabled,
-                Position = new Vector3(0, 0.6f, 0),
+                Position = new Vector3(0, 0.9f, 0),
                 FontSize = 96,
                 PixelSize = 0.01f,
             });
@@ -54,7 +54,7 @@ public partial class BombView : Node3D
         _bomb = new MeshInstance3D
         {
             Name = "bomb",
-            Mesh = new BoxMesh { Size = new Vector3(0.5f, 0.5f, 0.5f) },
+            Mesh = new BoxMesh { Size = new Vector3(0.75f, 0.75f, 0.75f) },
             MaterialOverride = _bombMaterial,
             Visible = false,
         };
@@ -88,9 +88,9 @@ public partial class BombView : Node3D
         {
             var height = bomb.BombState switch
             {
-                BombStates.Carried => ArenaCamera.BodyHeight + 1.3,
-                BombStates.Thrown => 1.0,
-                _ => 0.25,
+                BombStates.Carried => ArenaCamera.OverlayHeight + 1.95,
+                BombStates.Thrown => 1.5,
+                _ => 0.375,
             };
             _bomb.Position = ArenaCamera.WorldFromMap(bomb.X!.Value, bomb.Y!.Value, height);
             _bombMaterial.AlbedoColor = bomb.BombState == BombStates.Planted
@@ -119,9 +119,9 @@ public partial class BombView : Node3D
 
         var height = bomb.BombState switch
         {
-            BombStates.Carried => ArenaCamera.BodyHeight + 1.3,
-            BombStates.Thrown => 1.0,
-            _ => 0.25,
+            BombStates.Carried => ArenaCamera.OverlayHeight + 1.95,
+            BombStates.Thrown => 1.5,
+            _ => 0.375,
         };
         _bomb.Position = ArenaCamera.WorldFromMap(x.Value, y.Value, height);
     }

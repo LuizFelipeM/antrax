@@ -6,29 +6,32 @@ namespace Antrax.Protocol;
 /// </summary>
 public static class ArenaMap
 {
-    public const double WidthMeters = 40;
-    public const double DepthMeters = 24;
+    public const double WidthMeters = 60;
+    public const double DepthMeters = 36;
     public const double HalfWidthMeters = WidthMeters / 2;
     public const double HalfDepthMeters = DepthMeters / 2;
-    public const double ConquerSpawnX = -16;
-    public const double ProtectSpawnX = 16;
-    public const double CoverSizeMeters = 2;
+    public const double ConquerSpawnX = -24;
+    public const double ProtectSpawnX = 24;
+    public const double CoverSizeMeters = 3;
     public const double CoverHalfSizeMeters = CoverSizeMeters / 2;
-    public const double WallThicknessMeters = 0.4;
+    public const double CoverHeightMeters = 1.8;
+    public const double WallThicknessMeters = 0.6;
+    public const double WallHeightMeters = 1.8;
     public const double WallHalfThicknessMeters = WallThicknessMeters / 2;
     public static double CollisionRadiusMeters => Characters.HitboxRadiusMeters;
     public const double CameraYawDegrees = 45;
     public const double CameraPitchDownDegrees = 30;
-    public const double CameraHeightMeters = 18;
+    public const double CameraHeightMeters = 27;
+    public const double CameraViewHeightMeters = 18;
 
-    public static readonly double[] SlotY = [-4, 0, 4];
+    public static readonly double[] SlotY = [-6, 0, 6];
 
     public static readonly (double X, double Y)[] CoverCenters =
     [
-        (-8, 6),
-        (-8, -6),
-        (8, 6),
-        (8, -6),
+        (-12, 9),
+        (-12, -9),
+        (12, 9),
+        (12, -9),
     ];
 
     /// <summary>
@@ -93,7 +96,7 @@ public static class ArenaMap
     /// <summary>
     /// True when a movement circle of <see cref="CollisionRadiusMeters"/> overlaps a drawn outer wall or cover block,
     /// or when that circle is not on the interior side of the outer walls.
-    /// Touching a face is allowed. The drawn walls are 0.4 m thick and centered on the map edge.
+    /// Touching a face is allowed. The drawn walls are 0.6 m thick and centered on the map edge.
     /// </summary>
     public static bool IsBodyBlocked(double x, double y)
     {

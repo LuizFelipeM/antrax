@@ -26,7 +26,7 @@ public sealed class RmbBasicAttackTests
     }
 
     [Fact]
-    public void FiledEdgeAddsBasicAttackDamageToBloodAxe()
+    public void FiledEdgeAddsBasicAttackDamageToBloodSword()
     {
         var driver = OpeningDuel("brakk", "oryn");
         var conquer = driver.IdOnSide(LobbySides.Conquer);
@@ -123,7 +123,7 @@ public sealed class RmbBasicAttackTests
         var missed = LiveDuel("oryn", "vexa");
         var missOryn = missed.IdOnSide(LobbySides.Conquer);
         var missTarget = missed.IdOnSide(LobbySides.Protect);
-        PlaceApart(missed, missOryn, missTarget, 15.0);
+        PlaceApart(missed, missOryn, missTarget, 22.5);
         var missBefore = missed.Body(missTarget).Health ?? 0;
         Assert.True(missed.Session.TrySkill(missOryn, "rmb", missed.Body(missTarget).X, missed.Body(missTarget).Y, null, out var error), error);
         missed.Tick(40, 0.05);
@@ -134,7 +134,7 @@ public sealed class RmbBasicAttackTests
         var reachTarget = reached.IdOnSide(LobbySides.Protect);
         Assert.True(reached.Session.TryPurchase(reachOryn, PurchaseActions.Buy, "range-bead", null, out error), error);
         EnterNextLiveRound(reached);
-        PlaceApart(reached, reachOryn, reachTarget, 15.0);
+        PlaceApart(reached, reachOryn, reachTarget, 22.5);
         var reachBefore = reached.Body(reachTarget).Health ?? 0;
         Assert.True(reached.Session.TrySkill(reachOryn, "rmb", reached.Body(reachTarget).X, reached.Body(reachTarget).Y, null, out error), error);
         reached.Tick(40, 0.05);
@@ -144,7 +144,7 @@ public sealed class RmbBasicAttackTests
     private static void CloseIn(SessionDriver driver, int conquer, int protect)
     {
         driver.WalkToward(conquer, 0, 0, 0.6);
-        driver.WalkToward(protect, 1.6, 0, 0.6);
+        driver.WalkToward(protect, 2.4, 0, 0.6);
     }
 
     private static void PlaceApart(SessionDriver driver, int conquer, int protect, double meters)

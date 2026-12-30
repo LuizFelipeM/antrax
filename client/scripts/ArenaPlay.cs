@@ -10,7 +10,7 @@ namespace Antrax.Client;
 /// </summary>
 public partial class ArenaPlay : Node3D
 {
-    private readonly Dictionary<int, MeshInstance3D> _bodies = [];
+    private readonly Dictionary<int, CharacterView> _bodies = [];
     private Camera3D? _camera;
     private ClientLobbySession? _session;
     private int _playerId;
@@ -367,7 +367,9 @@ public partial class ArenaPlay : Node3D
                 continue;
             }
 
-            mesh.Position = ArenaCamera.WorldFromMap(point.X, point.Y, ArenaCamera.BodyHeight / 2 * mesh.Scale.Y);
+            var aimX = player.AimX ?? point.X;
+            var aimY = player.AimY ?? point.Y;
+            mesh.Place(point.X, point.Y, aimX, aimY, MatchHudModel.BodyColor(_state, player, _playerId), CombatView.IsDead(_state, player));
             if (player.PlayerId == _playerId)
             {
                 _character = ArenaCamera.WorldFromMap(point.X, point.Y);
@@ -416,18 +418,20 @@ public partial class ArenaPlay : Node3D
 
             if (!_bodies.TryGetValue(player.PlayerId, out var mesh))
             {
-                mesh = CreateBody(player.PlayerId == _playerId);
+                mesh = new CharacterView();
                 AddChild(mesh);
                 _bodies[player.PlayerId] = mesh;
             }
 
+            mesh.ShowCharacter(player.Character);
             var dead = CombatView.IsDead(message, player);
-            mesh.Scale = dead ? new Vector3(1.4f, 0.08f, 1.4f) : Vector3.One;
-            mesh.Position = ArenaCamera.WorldFromMap(player.X.Value, player.Y.Value, ArenaCamera.BodyHeight / 2 * mesh.Scale.Y);
-            if (mesh.MaterialOverride is StandardMaterial3D material)
-            {
-                material.AlbedoColor = MatchHudModel.BodyColor(message, player, _playerId);
-            }
+            mesh.Place(
+                player.X.Value,
+                player.Y.Value,
+                player.AimX ?? player.X.Value,
+                player.AimY ?? player.Y.Value,
+                MatchHudModel.BodyColor(message, player, _playerId),
+                dead);
 
             if (player.PlayerId == _playerId)
             {
@@ -462,22 +466,26 @@ public partial class ArenaPlay : Node3D
         var wallColor = new Color(0.22f, 0.22f, 0.24f);
         var halfW = (float)ArenaMap.HalfWidthMeters;
         var halfD = (float)ArenaMap.HalfDepthMeters;
-        AddChild(CreateBox("wall-west", new Vector3(0.4f, 1.2f, (float)ArenaMap.DepthMeters + 0.4f), new Vector3(-halfW, 0.6f, 0), wallColor));
-        AddChild(CreateBox("wall-east", new Vector3(0.4f, 1.2f, (float)ArenaMap.DepthMeters + 0.4f), new Vector3(halfW, 0.6f, 0), wallColor));
-        AddChild(CreateBox("wall-south", new Vector3((float)ArenaMap.WidthMeters + 0.4f, 1.2f, 0.4f), new Vector3(0, 0.6f, -halfD), wallColor));
-        AddChild(CreateBox("wall-north", new Vector3((float)ArenaMap.WidthMeters + 0.4f, 1.2f, 0.4f), new Vector3(0, 0.6f, halfD), wallColor));
+        var wallT = (float)ArenaMap.WallThicknessMeters;
+        var wallH = (float)ArenaMap.WallHeightMeters;
+        var wallY = wallH / 2;
+        AddChild(CreateBox("wall-west", new Vector3(wallT, wallH, (float)ArenaMap.DepthMeters + wallT), new Vector3(-halfW, wallY, 0), wallColor));
+        AddChild(CreateBox("wall-east", new Vector3(wallT, wallH, (float)ArenaMap.DepthMeters + wallT), new Vector3(halfW, wallY, 0), wallColor));
+        AddChild(CreateBox("wall-south", new Vector3((float)ArenaMap.WidthMeters + wallT, wallH, wallT), new Vector3(0, wallY, -halfD), wallColor));
+        AddChild(CreateBox("wall-north", new Vector3((float)ArenaMap.WidthMeters + wallT, wallH, wallT), new Vector3(0, wallY, halfD), wallColor));
 
         var coverColor = new Color(0.45f, 0.32f, 0.22f);
         var cover = (float)ArenaMap.CoverSizeMeters;
+        var coverH = (float)ArenaMap.CoverHeightMeters;
         foreach (var (x, y) in ArenaMap.CoverCenters)
         {
-            AddChild(CreateBox($"cover-{x}-{y}", new Vector3(cover, 1.2f, cover), new Vector3((float)x, 0.6f, (float)y), coverColor));
+            AddChild(CreateBox($"cover-{x}-{y}", new Vector3(cover, coverH, cover), new Vector3((float)x, coverH / 2, (float)y), coverColor));
         }
 
         _camera = new Camera3D
         {
             Current = true,
-            Size = 18,
+            Size = (float)ArenaMap.CameraViewHeightMeters,
         };
         AddChild(_camera);
         ArenaCamera.ApplyIsometricPose(_camera, Vector3.Zero);
@@ -871,20 +879,6 @@ public partial class ArenaPlay : Node3D
         field.Editable = editable;
     }
 
-    private static MeshInstance3D CreateBody(bool self)
-    {
-        var mesh = new MeshInstance3D
-        {
-            Mesh = new CapsuleMesh { Radius = ArenaCamera.BodyRadius, Height = ArenaCamera.BodyHeight },
-        };
-        var material = new StandardMaterial3D
-        {
-            AlbedoColor = self ? new Color(0.25f, 0.72f, 0.35f) : new Color(0.25f, 0.5f, 0.95f),
-        };
-        mesh.MaterialOverride = material;
-        return mesh;
-    }
-
     private static MeshInstance3D CreateBox(string name, Vector3 size, Vector3 position, Color color)
     {
         var mesh = new MeshInstance3D
@@ -977,7 +971,7 @@ public partial class ArenaPlay : Node3D
             _playerId,
             DateTime.UtcNow);
         Vector3? bombWorld = _bomb is { X: { } x, Y: { } y, BombState: not (null or BombStates.None) }
-            ? ArenaCamera.WorldFromMap(x, y, 0.4)
+            ? ArenaCamera.WorldFromMap(x, y, 0.6)
             : null;
         _hudView.Apply(_hud, _camera, bombWorld, GetViewport().GetVisibleRect().Size);
         _hudView.ApplyItems(_storeMessage, _playerId, _state.Phase);

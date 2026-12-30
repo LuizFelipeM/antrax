@@ -31,7 +31,7 @@ public static class Skills
     {
         return characterId switch
         {
-            "brakk" => "Weapon charges: LMB hits boost the next Blood Axe.",
+            "brakk" => "Weapon charges: LMB hits boost the next Blood Sword.",
             "vexa" => "Ignite. Fireball, Fire Storm, and Infernal Scorch burn over time. Ignite cannot kill.",
             "oryn" => "Seeker's Mark. A marked hit heals Oryn.",
             _ => "",
