@@ -264,7 +264,7 @@ A passing run prints `HARNESS_LOBBY_CHECK_OK`. The one-client check still prints
 
 ## Open details
 
-Combat is recorded in [Combat, input, and death](combat-input-death.md). Skill effects stay open there. The bomb plant is recorded in [Round objective](round-objective.md).
+Combat is recorded in [Combat, input, and death](combat-input-death.md). Skill effects are recorded in [Character skills](character-skills.md). The bomb plant is recorded in [Round objective](round-objective.md).
 
 A lobby disconnect still issues a new `playerId` on the next join. During a match, the old `playerId` stays reserved until the match ends. Display names must be unique. Idle timeout is 3 minutes. See [Match reconnect](reconnect.md).
 

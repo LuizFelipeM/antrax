@@ -258,7 +258,7 @@ internal sealed class HarnessMatchHudClient : IDisposable
         Require(MatchHudModel.RoundResult(LobbySides.Protect, RoundEndOrder.Timer, LobbySides.Protect).Contains("Time ran out", StringComparison.Ordinal), "Timer text missing");
         Require(MatchHudModel.ReasonFor(MessageTypes.Move, "cannot move while dead", false) is null, "Move error was shown");
         Require(MatchHudModel.ReasonFor(MessageTypes.Character, "character already taken", false) == "A teammate already picked that character", "Taken pick text was wrong");
-        Require(MatchHudModel.LocalReason("skill", arena, null, 1) == "Skills are not available yet", "Skill text was wrong");
+        Require(MatchHudModel.LocalReason("skill", arena, null, 1) is null, "Skill text was wrong");
         GD.Print("CLIENT_HUD_MAPPING score=left phases=ok causes=ok");
     }
 

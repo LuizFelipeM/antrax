@@ -6,7 +6,7 @@ public static class RpcProtocol
 
     public const ushort Version = 2;
     public const int PrefixSize = 8;
-    public const int MaxFrameSize = 1200;
+    public const int MaxFrameSize = 1400;
     public const int ClientHelloPadSize = 512;
     public const int NonceSize = 16;
     public const int CookieSize = 32;

@@ -20,9 +20,10 @@ Start here, then follow the page that matches the job.
 | [Packages](packages.md) | Windows and Linux client downloads, the Ubuntu server package, and how to build and run them |
 | [Server Docker image](docker.md) | Ubuntu-based image for local and online server starts, with the join code passed in at start |
 | [Match and round phases](match-and-round-phases.md) | Lobby, match start, live rounds, the 180-second timer, side swap, late join, first to 3, and return to lobby |
-| [Isometric arena](isometric-arena.md) | Shared 40 by 24 meter map, role spawns, screen-relative WASD, mouse aim, the isometric semi-fixed camera, and reserved skill inputs |
+| [Isometric arena](isometric-arena.md) | Shared 40 by 24 meter map, role spawns, screen-relative WASD, mouse aim, the isometric semi-fixed camera, and skill inputs |
 | [Round objective](round-objective.md) | Bomb sites, pickup, throw, 3.2-second plant, 40-second secure, 10-second defuse, interrupts, and round-end order |
 | [Combat, input, and death](combat-input-death.md) | Brakk, Vexa, and Oryn, character picks, basic attacks, hit detection, cover, death, and elimination |
+| [Character skills](character-skills.md) | Settled RMB, Q, E, SPACE, and F kits, passives, cover rules, and adjustable playtest numbers |
 | [Economy and item store](economy-and-item-store.md) | Cyber credits, the buy phase, the shared catalog, item effects, and `playtest.json` |
 | [Match HUD](match-hud.md) | Score, timer, round and match results, team identification, refused-action feedback, the waiting view, and window size |
 | [Tests](tests.md) | Default unit and end-to-end tests, what they cover, and the explicit full-harness command |

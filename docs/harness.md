@@ -218,7 +218,7 @@ That command:
 1. Runs `dotnet run --project src/Antrax.Cli -- arena-check` and requires `HARNESS_ARENA_CHECK_OK`
 2. Starts one dedicated server and one headless Godot client that opens four connections for a 2v2 match
 3. Requires the server to reject unjoined and client-set combat state
-4. Proves character picks, the duplicate refusal, the fallback and late-join assignments, and the reserved skill inputs
+4. Proves character picks, the duplicate refusal, the fallback and late-join assignments, and the skill inputs
 5. Measures each character's speed and proves range, cooldown, cover blocking, friendly fire off, and each attack's damage
 6. Proves death, elimination, the next-round reset, and elimination of a side emptied by disconnects
 7. Stops the server

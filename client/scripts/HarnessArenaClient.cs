@@ -139,7 +139,7 @@ internal static class HarnessArenaClient
             await HoldMoveUntilBlockedAsync(channel, playerId, timeout.Token);
         }
 
-        GD.Print("CLIENT_SKILL_MAP lmb=basic_attack rmb=skill q=skill e=skill r=skill f=skill");
+        GD.Print("CLIENT_SKILL_MAP lmb=basic_attack rmb=skill q=skill e=skill space=skill f=skill");
         await WriteRendezvousFileAsync(Path.Combine(rendezvous, $"{role}.done"), "ok", timeout.Token);
         await WaitForFileAsync(Path.Combine(rendezvous, "play-a.done"), timeout.Token);
         await WaitForFileAsync(Path.Combine(rendezvous, "play-b.done"), timeout.Token);

@@ -22,37 +22,21 @@ public sealed record Character(
     double RangeMeters,
     double ArcDegrees = 0,
     double ProjectileSpeedMetersPerSecond = 0,
-    double ProjectileRadiusMeters = 0,
-    string Passive = "");
+    double ProjectileRadiusMeters = 0);
 
 /// <summary>
-/// Approved first combat roster, shared by the server and the client.
-/// Playtest numbers can replace health, damage, speed, cooldown, range, and passive text.
+/// Settled combat roster, shared by the server and the client.
+/// Values come from <see cref="PlaytestNumbers"/> so they can change without a rebuild.
 /// </summary>
 public static class Characters
 {
-    public const double HitboxRadiusMeters = 0.4;
+    public static double HitboxRadiusMeters => PlaytestNumbers.Current.HitboxRadiusMeters;
 
-    private static readonly Character BrakkTemplate = new(
-        "brakk", "Brakk", "Breaker", 160, 6.8, "Drill-hammer swing", AttackKind.Melee, 24, 0.6, 2.0, ArcDegrees: 100);
+    public static Character Brakk => From("brakk", "Brakk", "Breaker", AttackKind.Melee);
 
-    private static readonly Character VexaTemplate = new(
-        "vexa", "Vexa", "Skirmisher", 120, 6.0, "Carbine bolt", AttackKind.Projectile, 15, 0.5, 8,
-        ProjectileSpeedMetersPerSecond: 20, ProjectileRadiusMeters: 0.2);
+    public static Character Vexa => From("vexa", "Vexa", "Skirmisher", AttackKind.Projectile);
 
-    private static readonly Character OrynTemplate = new(
-        "oryn", "Oryn", "Marksman", 100, 5.4, "Shard shot", AttackKind.Projectile, 28, 1.0, 12,
-        ProjectileSpeedMetersPerSecond: 30, ProjectileRadiusMeters: 0.15);
-
-    private static Character _brakk = BrakkTemplate;
-    private static Character _vexa = VexaTemplate;
-    private static Character _oryn = OrynTemplate;
-
-    public static Character Brakk => _brakk;
-
-    public static Character Vexa => _vexa;
-
-    public static Character Oryn => _oryn;
+    public static Character Oryn => From("oryn", "Oryn", "Marksman", AttackKind.Projectile);
 
     /// <summary>Pick order shown to players: keys 1, 2, and 3.</summary>
     public static IReadOnlyList<Character> All => [Brakk, Vexa, Oryn];
@@ -60,7 +44,7 @@ public static class Characters
     /// <summary>Order the server uses when it assigns a free character.</summary>
     public static IReadOnlyList<Character> FallbackOrder => [Vexa, Brakk, Oryn];
 
-    public static IReadOnlyList<string> SkillSlots { get; } = ["rmb", "q", "e", "r", "f"];
+    public static IReadOnlyList<string> SkillSlots { get; } = ["rmb", "q", "e", "space", "f"];
 
     public static Character? Find(string? id)
     {
@@ -75,29 +59,22 @@ public static class Characters
         return (Find(id) ?? FallbackOrder[0]).SpeedMetersPerSecond;
     }
 
-    internal static void ApplyPlaytest(PlaytestFile file)
+    private static Character From(string id, string name, string role, AttackKind attack)
     {
-        _brakk = Overlay(BrakkTemplate, file);
-        _vexa = Overlay(VexaTemplate, file);
-        _oryn = Overlay(OrynTemplate, file);
-    }
-
-    private static Character Overlay(Character template, PlaytestFile file)
-    {
-        var numbers = file.Characters.FirstOrDefault(character => string.Equals(character.Id, template.Id, StringComparison.Ordinal));
-        if (numbers is null)
-        {
-            return template;
-        }
-
-        return template with
-        {
-            Health = numbers.Health > 0 ? numbers.Health : template.Health,
-            SpeedMetersPerSecond = numbers.Speed > 0 ? numbers.Speed : template.SpeedMetersPerSecond,
-            Damage = numbers.Damage > 0 ? numbers.Damage : template.Damage,
-            CooldownSeconds = numbers.Cooldown > 0 ? numbers.Cooldown : template.CooldownSeconds,
-            RangeMeters = numbers.Range > 0 ? numbers.Range : template.RangeMeters,
-            Passive = numbers.Passive ?? "",
-        };
+        var numbers = PlaytestNumbers.Current.Character(id);
+        return new Character(
+            id,
+            name,
+            role,
+            numbers.Health,
+            numbers.SpeedMetersPerSecond,
+            numbers.AttackName,
+            attack,
+            numbers.Damage,
+            numbers.CooldownSeconds,
+            numbers.RangeMeters,
+            numbers.ArcDegrees,
+            numbers.ProjectileSpeedMetersPerSecond,
+            numbers.ProjectileRadiusMeters);
     }
 }

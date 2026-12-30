@@ -7,4 +7,8 @@
     <PublishTrimmed>false</PublishTrimmed>
     <InvariantGlobalization>true</InvariantGlobalization>
   </PropertyGroup>
+  <ItemGroup>
+    <None Include="..\..\playtest-numbers.json" Link="playtest-numbers.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\playtest.json" Link="playtest.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>

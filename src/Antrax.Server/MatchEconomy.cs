@@ -150,17 +150,26 @@ internal sealed class MatchEconomy
 
         foreach (var death in deaths)
         {
-            if (teams.ContainsKey(death.KillerId))
+            if (death.KillerId != 0 && teams.ContainsKey(death.KillerId))
             {
                 Add(death.KillerId, economy.Kill);
             }
 
-            foreach (var assistId in death.AssistIds)
+            var assisters = death.AssistIds
+                .Where(assistId => assistId != death.KillerId && teams.ContainsKey(assistId))
+                .Distinct()
+                .OrderBy(assistId => assistId)
+                .ToArray();
+            if (assisters.Length == 0)
             {
-                if (assistId != death.KillerId && teams.ContainsKey(assistId))
-                {
-                    Add(assistId, economy.Assist);
-                }
+                continue;
+            }
+
+            var each = economy.Assist / assisters.Length;
+            var remainder = economy.Assist % assisters.Length;
+            for (var i = 0; i < assisters.Length; i++)
+            {
+                Add(assisters[i], each + (i < remainder ? 1 : 0));
             }
         }
 

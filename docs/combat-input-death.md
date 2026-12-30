@@ -17,7 +17,7 @@ Combat runs during live rounds on the shared [Isometric arena](isometric-arena.m
 | WASD | Screen-relative movement |
 | Mouse | Aim |
 | LMB | Basic attack. Hold to repeat when the cooldown is ready. |
-| RMB, Q, E, R, F | Reserved skill inputs with no effect in this slice |
+| RMB, Q, E, SPACE, F | Skill inputs. See [Character skills](character-skills.md) |
 | 1, 2, 3 | Pick Brakk, Vexa, or Oryn during match start |
 | C, G | Plant or defuse, and throw the bomb. See [Round objective](round-objective.md) |
 
@@ -31,17 +31,17 @@ All three are mercenaries fighting over the alien planet's crystals. Any charact
 | --- | --- | --- | --- |
 | Id | `brakk` | `vexa` | `oryn` |
 | Role | Breaker (melee) | Skirmisher (mid range) | Marksman (long range) |
-| Health | 160 | 120 | 100 |
+| Health | 260 | 210 | 210 |
 | Speed | 6.8 m/s | 6.0 m/s | 5.4 m/s |
-| Attack | Drill-hammer swing | Carbine bolt | Shard shot |
+| Attack | Drill-hammer swing | Fireball | Hunting Arrow |
 | Type | Melee arc | Projectile | Projectile |
-| Damage | 24 | 15 | 28 |
-| Cooldown | 0.6 s | 0.5 s | 1.0 s |
-| Range | 2.0 m | 8 m | 12 m |
-| Shape | 100° arc | 20 m/s, radius 0.2 m | 30 m/s, radius 0.15 m |
+| Damage | 24 | 15 | 16 |
+| Cooldown | 0.6 s | 0.3 s | 0.25 s |
+| Range | 2.0 m | 8 m | 9 m |
+| Shape | 100° arc | 20 m/s, radius 0.2 m | 30 m/s, radius 0.25 m |
 | Targets | Every enemy in the arc | First enemy hit | First enemy hit |
 
-A clean 1v1 kill takes 2.4 to 5 seconds from the first landed hit to the last.
+A clean 1v1 kill takes about 3 to 6 seconds from the first landed hit to the last. Ignite, weapon charges, and Seeker's Mark are not counted in that time. Cover blocks every basic attack. Skill cover rules are on [Character skills](character-skills.md).
 
 ## Picking a character
 
@@ -67,7 +67,7 @@ A clean 1v1 kill takes 2.4 to 5 seconds from the first landed hit to the last.
 - A melee swing hits each enemy whose hitbox touches the arc, unless cover lies between the two centers.
 - An accepted projectile attack resolves on the next arena tick, after that tick's movement. The bolt launches from the attacker's center at that moment and travels straight. Range is measured from that launch point and does not follow the moving shooter. Each later tick the server sweeps its path. It stops at the first enemy, cover block, or outer wall it touches, or at the end of its range.
 - On that finishing tick the server writes the impact point or the max-range point and keeps the projectile in that snapshot. The next tick removes it. A hit still applies on the finishing tick.
-- Cover blocks every attack.
+- Cover blocks every basic attack. Skill cover rules are on [Character skills](character-skills.md).
 - Friendly fire is off. Attacks pass through teammates and dead bodies.
 - A projectile keeps flying if its owner dies. A match disconnect is a death in the round, so that projectile keeps flying. See [Match reconnect](reconnect.md).
 - All hits on one tick apply together, so two players can trade kills.
@@ -93,7 +93,7 @@ Combat uses the live UDP RPC path. A combat query is still answered with a `comb
 | --- | --- | --- |
 | `character` | `character` | Pick `brakk`, `vexa`, or `oryn` |
 | `attack` | optional `aimX`, `aimY` | Fire the basic attack, updating aim first if given |
-| `skill` | `slot` | Reserved input: `rmb`, `q`, `e`, `r`, or `f` |
+| `skill` | `slot`, optional `aimX`, `aimY`, `held` | Skill input: `rmb`, `q`, `e`, `space`, or `f` |
 | `combat` | none | Read combat state |
 
 The `combat` reply carries `phase`, `canFight`, `players`, `projectiles`, `roundEndCause`, and `side` as the last round winner. Each player carries `side`, `character`, `health`, `maxHealth`, `alive`, `cooldown`, and `attackCount`. Each projectile carries `projectileId`, `ownerId`, `character`, `x`, and `y`. The `arena` reply also carries these player fields and `projectiles`.
@@ -125,10 +125,9 @@ The arena client draws a health bar, the player name, and the character name abo
 
 ## Open details
 
-- Skill effects beyond the basic attack
 - Gamepad button names
-- Crowd-control effects
 - Final art
+- F energy, after energy exists
 
 ## Related pages
 

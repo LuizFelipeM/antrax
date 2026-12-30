@@ -2,7 +2,7 @@
 
 [Back to index](index.md)
 
-This page records the Counter-Strike-style economy and the shared item store. Players earn cyber credits, buy items during the buy phase, and carry cash and living items across rounds. The C# server stays authoritative. Playtest numbers live in one JSON file the server reloads between matches.
+This page records the Counter-Strike-style economy and the shared item store. Players earn cyber credits, buy items during the buy phase, and carry cash and living items across rounds. The C# server stays authoritative. Economy amounts and item stats live in `playtest.json`. Character stats, passives, and skill numbers live in `playtest-numbers.json`. The server reloads both files between matches.
 
 Before any harness run, install a .NET 10 SDK. A `dotnet` runtime alone is not enough, because `global.json` requires SDK 10.0.100. Godot .NET is required to run the client.
 
@@ -12,9 +12,9 @@ The [match phases](match-and-round-phases.md) already run match start and interm
 
 ## Playtest numbers
 
-`playtest.json` holds earnings, starting cash, the cash maximum, the save bonus, item slots, match best-of length, character stats, passives, item prices, and item stats. Edit that file and start the next match. The server reloads it when a match starts from the lobby and when players return to the lobby. A missing file uses the same compiled defaults.
+`playtest.json` holds earnings, starting cash, the cash maximum, the save bonus, item slots, match best-of length, item prices, and item stats. `playtest-numbers.json` holds character stats, passives, and skill numbers. Edit those files and start the next match. The server reloads both when a match starts from the lobby and when players return to the lobby. A missing file uses the same compiled defaults.
 
-The current compiled combat roster stays Brakk 160 health, Vexa 120, and Oryn 100, with the basic attacks already built. Passives are recorded in the file and do nothing until skills exist.
+The combat roster stays the skills roster: Brakk 260 health, Vexa 210, and Oryn 210, with the settled basic attacks. A character block left in `playtest.json` does not override that roster.
 
 ## Match length and the buy phase
 
@@ -31,7 +31,7 @@ Cash is personal. Protocol name: `cyber credits`. Starting cash is 400. Late joi
 | Event | Cyber credits | Who receives it |
 | --- | --- | --- |
 | Kill | 200 | The killer |
-| Assist | 100 | Each other player who damaged that victim this life |
+| Assist | 100 | Shared by the other players who damaged that victim in the 4 seconds before the kill. One assister receives 100. Two assisters receive 50 each |
 | Round win | 1800 | Each player on the winning side |
 | First consecutive loss | 1400 | Each player on the losing side |
 | Each further consecutive loss | +200, up to 2000 | Each player on the losing side |
@@ -61,7 +61,9 @@ Defense bands: 0 to 6 apply in full; 6 to 12 apply 6 plus half the amount above 
 
 Cooldown bands: 0 to 12% apply in full; above 12% apply 12% plus half the amount above 12%. Applied cooldown reduction stays at or below 40%.
 
-Energy is not built. Energy-gain items exist in the data and do nothing. Skills currently ignore energy. Ability power, skill defense, and skill cooldown reduction are stored and wait for skills. Basic-attack damage, health, speed, range, basic-attack defense, and basic-attack cooldown apply now.
+Energy is not built. Energy-gain items exist in the data and do nothing. Skills currently ignore energy.
+
+Health and movement speed stay their own stats and add in full. `basicAttackDamage`, `defenseBasic`, and `basicCooldownReduction` apply to basic attacks. `abilityPower`, `defenseSkill`, and `skillCooldownReduction` apply to skills. Range applies to both basic attacks and skills.
 
 ## Protocol
 
@@ -78,7 +80,7 @@ The server refuses a purchase outside the buy phase, a second copy of the same i
 
 ## What this slice does not do
 
-- Character skills, skill damage, or energy
+- Energy
 - Bomb explosion damage
 - New items or price changes
 - A full harness run. Default unit and end-to-end tests cover the store

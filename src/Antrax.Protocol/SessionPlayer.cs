@@ -54,4 +54,25 @@ public sealed class SessionPlayer
 
     [JsonPropertyName("items")]
     public List<string>? Items { get; set; }
+
+    [JsonPropertyName("skillRmb")]
+    public double? SkillRmb { get; set; }
+
+    [JsonPropertyName("skillQ")]
+    public double? SkillQ { get; set; }
+
+    [JsonPropertyName("skillE")]
+    public double? SkillE { get; set; }
+
+    [JsonPropertyName("skillSpace")]
+    public double? SkillSpace { get; set; }
+
+    [JsonPropertyName("skillF")]
+    public double? SkillF { get; set; }
+
+    [JsonPropertyName("charges")]
+    public int? Charges { get; set; }
+
+    [JsonPropertyName("shield")]
+    public int? Shield { get; set; }
 }
