@@ -18,6 +18,10 @@ public partial class CombatView : Node3D
     internal const float AimRingInnerRadius = 0.69f;
     internal const float AimRingOuterRadius = 0.87f;
 
+    // Floor rings depth-test so the body hides the far arc. Overlays stay on top.
+    internal const bool AimRingNoDepthTest = false;
+    internal const bool OverlayNoDepthTest = true;
+
     private readonly Dictionary<int, Marker> _markers = [];
     private readonly Dictionary<int, MeshInstance3D> _projectiles = [];
     private readonly List<Swing> _swings = [];
@@ -86,6 +90,19 @@ public partial class CombatView : Node3D
     internal static Color AimRingColor(bool local, Color teamColor)
     {
         return local ? Colors.White : teamColor;
+    }
+
+    /// <summary>
+    /// Unshaded floor-ring material. Depth testing lets the body hide the far arc.
+    /// </summary>
+    internal static StandardMaterial3D FloorRingMaterial(Color color)
+    {
+        return new StandardMaterial3D
+        {
+            AlbedoColor = color,
+            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+            NoDepthTest = AimRingNoDepthTest,
+        };
     }
 
     public override void _Ready()
@@ -533,7 +550,7 @@ public partial class CombatView : Node3D
             ring = new MeshInstance3D
             {
                 Mesh = new TorusMesh { InnerRadius = AimRingInnerRadius, OuterRadius = AimRingOuterRadius },
-                MaterialOverride = Flat(ringColor),
+                MaterialOverride = FloorRingMaterial(ringColor),
             };
             AddChild(ring);
             _aimRings[player.PlayerId] = ring;
@@ -570,7 +587,7 @@ public partial class CombatView : Node3D
         {
             AlbedoColor = color,
             ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
-            NoDepthTest = true,
+            NoDepthTest = OverlayNoDepthTest,
         };
     }
 

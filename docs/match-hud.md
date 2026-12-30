@@ -108,7 +108,7 @@ For the first 2 seconds of each live round, the screen shows **Round N** and the
 - Blood Sword and the other flying RMB and skill shots draw as visible projectiles.
 - Above each body: the player name, then the character name in smaller text, then the health bar. Names longer than 16 characters are cut off with an ellipsis.
 - Before a player picks, the body shows only the player name.
-- A circular ring on the floor sits under each living player. The local ring is white. Teammate and enemy rings use the team color. The ring stays under the body as that player moves. Facing still comes from the aim point.
+- A circular ring on the floor sits under each living player. The local ring is white. Teammate and enemy rings use the team color. The ring stays under the body as that player moves. The body hides the far arc of the ring. The near arc stays visible in front of the body. Facing still comes from the aim point.
 - Outside a live round, every player on the map is drawn standing in team colors and health bars are hidden, because the server keeps the previous round's health until the next round starts.
 
 ## Dead players and late joiners

@@ -139,6 +139,8 @@ public sealed class ClientRulesTests
         Assert.Equal(Godot.Colors.White, CombatView.AimRingColor(local: true, MatchHudModel.TeamBlue));
         Assert.Equal(MatchHudModel.TeamBlue, CombatView.AimRingColor(local: false, MatchHudModel.TeamBlue));
         Assert.Equal(MatchHudModel.TeamRed, CombatView.AimRingColor(local: false, MatchHudModel.TeamRed));
+        Assert.False(CombatView.AimRingNoDepthTest);
+        Assert.True(CombatView.OverlayNoDepthTest);
     }
 
     [Fact]
