@@ -14,13 +14,13 @@ The [match phases](match-and-round-phases.md) already run match start and interm
 
 `playtest.json` holds earnings, starting cash, the cash maximum, the save bonus, item slots, match best-of length, item prices, and item stats. `playtest-numbers.json` holds character stats, passives, and skill numbers. Edit those files and start the next match. The server reloads both when a match starts from the lobby and when players return to the lobby. A missing file uses the same compiled defaults.
 
-The combat roster stays the skills roster: Brakk 260 health, Vexa 210, and Oryn 210, with the settled basic attacks. A character block left in `playtest.json` does not override that roster.
+The combat roster stays the skills roster: Brakk 260 health, Vexa 210, and Oryn 210, with the settled LMB and RMB basic attacks. A character block left in `playtest.json` does not override that roster.
 
 ## Match length and the buy phase
 
 Match length is best of 3, 5, 7, or 9. The default is best of 5, which is first to 3. A side swap still happens every 2 rounds.
 
-Buying happens only during match start and intermission. Those phases are the buy phase. Each lasts 30 seconds. The 5-second round end is not a buy window. The opening buy after character picks uses match start. B opens the store only during the buy phase. Reserved skill inputs stay RMB, Q, E, R, and F.
+Buying happens only during match start and intermission. Those phases are the buy phase. Each lasts 30 seconds. The 5-second round end is not a buy window. The opening buy after character picks uses match start. B opens the store only during the buy phase. RMB stays a reserved combat input. The skill inputs stay Q, E, SPACE, and F.
 
 Cash and the store stay off the HUD unless the store is open. During a live round, the HUD shows item passive, active, and cooldown effects. Those effects are hoverable and not clickable.
 
@@ -63,7 +63,7 @@ Cooldown bands: 0 to 12% apply in full; above 12% apply 12% plus half the amount
 
 Energy is not built. Energy-gain items exist in the data and do nothing. Skills currently ignore energy.
 
-Health and movement speed stay their own stats and add in full. `basicAttackDamage`, `defenseBasic`, and `basicCooldownReduction` apply to basic attacks. `abilityPower`, `defenseSkill`, and `skillCooldownReduction` apply to skills. Range applies to both basic attacks and skills.
+Health and movement speed stay their own stats and add in full. `basicAttackDamage`, `defenseBasic`, and `basicCooldownReduction` apply to basic attacks, including both LMB and RMB. `abilityPower`, `defenseSkill`, and `skillCooldownReduction` apply to skills. Range applies to both basic attacks and skills.
 
 ## Protocol
 

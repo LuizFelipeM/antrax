@@ -32,7 +32,7 @@ RPC method ids stay on `RpcMethodId`. The wire codec stays the one place that en
 
 ## Snapshot fields
 
-Arena player snapshots keep these fields: `playerId`, `name`, `side`, `onMap`, `x`, `y`, `aimX`, `aimY`, `character`, `health`, `maxHealth`, `alive`, `cooldown`, `attackCount`, `skillRmb`, `skillQ`, `skillE`, `skillSpace`, `skillF`, `charges`, `shield`, and `items`.
+Arena player snapshots keep these fields: `playerId`, `name`, `side`, `onMap`, `x`, `y`, `aimX`, `aimY`, `character`, `health`, `maxHealth`, `alive`, `cooldown`, `attackCount`, `skillRmb`, `skillQ`, `skillE`, `skillSpace`, `skillF`, `charges`, `shield`, and `items`. The reserved `skillRmb` field still carries the RMB cooldown. RMB itself is a basic attack.
 
 Store snapshots keep `cyberCredits`, `saveCredits`, `saveBonus`, `purchase`, `item`, `targetId`, `canBuy`, `itemSlots`, `catalog`, and `storePlayers`. Item ids currently travel on the store snapshot. The arena item fill hook stays empty so current arena snapshots stay the same.
 

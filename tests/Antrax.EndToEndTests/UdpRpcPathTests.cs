@@ -126,6 +126,59 @@ public sealed class UdpRpcPathTests
     }
 
     [Fact]
+    public async Task FiledEdgeAddsBasicAttackDamageToRmbSteadyShot()
+    {
+        await using var server = await TestServer.StartAsync();
+        await using var ada = await UdpProtocolClient.JoinAsync(server.Port, server.Fingerprint, "ada");
+        await using var beau = await UdpProtocolClient.JoinAsync(server.Port, server.Fingerprint, "beau");
+        await ada.RequestAsync(new ProtocolMessage { Type = MessageTypes.Ready });
+        await beau.RequestAsync(new ProtocolMessage { Type = MessageTypes.Ready });
+        await WaitForPhaseAsync(ada, MatchPhases.MatchStart, TimeSpan.FromSeconds(8));
+
+        var sides = await ada.RequestAsync(new ProtocolMessage { Type = MessageTypes.Sides });
+        var adaSide = sides.Players!.Single(player => player.PlayerId == ada.PlayerId).Side;
+        var oryn = adaSide == LobbySides.Conquer ? ada : beau;
+        var other = oryn == ada ? beau : ada;
+        await oryn.RequestAsync(new ProtocolMessage { Type = MessageTypes.Character, Character = "oryn" });
+        await other.RequestAsync(new ProtocolMessage { Type = MessageTypes.Character, Character = "vexa" });
+        var bought = await oryn.RequestAsync(new ProtocolMessage
+        {
+            Type = MessageTypes.Purchases,
+            Purchase = PurchaseActions.Buy,
+            Item = "filed-edge",
+        });
+        Assert.Equal(MessageTypes.Purchases, bought.Type);
+
+        await WaitForPhaseAsync(ada, MatchPhases.RoundLive, TimeSpan.FromSeconds(8));
+        await WalkTogetherAsync(oryn, other);
+        var before = await HealthOfAsync(oryn, other.PlayerId);
+        var target = await PlayerOfAsync(oryn, other.PlayerId);
+        var shot = await oryn.RequestAsync(new ProtocolMessage
+        {
+            Type = MessageTypes.Skill,
+            Slot = "rmb",
+            AimX = target.X,
+            AimY = target.Y,
+        });
+        Assert.True(shot.Type is MessageTypes.Combat or MessageTypes.Arena, shot.Error);
+
+        var limit = DateTime.UtcNow + TimeSpan.FromSeconds(3);
+        var after = before;
+        while (DateTime.UtcNow < limit)
+        {
+            after = await HealthOfAsync(oryn, other.PlayerId);
+            if (after < before)
+            {
+                break;
+            }
+
+            await Task.Delay(40);
+        }
+
+        Assert.Equal(30, before - after);
+    }
+
+    [Fact]
     public async Task TruncatedHelloDoesNotStopALaterUdpJoin()
     {
         await using var server = await TestServer.StartAsync();
@@ -195,6 +248,81 @@ public sealed class UdpRpcPathTests
             {
             }
         }
+    }
+
+    private static async Task WalkTogetherAsync(UdpProtocolClient oryn, UdpProtocolClient other)
+    {
+        var limit = DateTime.UtcNow + TimeSpan.FromSeconds(6);
+        while (DateTime.UtcNow < limit)
+        {
+            var arena = await oryn.RequestAsync(new ProtocolMessage { Type = MessageTypes.Arena });
+            var shooter = arena.Players!.Single(player => player.PlayerId == oryn.PlayerId);
+            var target = arena.Players!.Single(player => player.PlayerId == other.PlayerId);
+            var dx = (target.X ?? 0) - (shooter.X ?? 0);
+            var dy = (target.Y ?? 0) - (shooter.Y ?? 0);
+            if (Math.Sqrt((dx * dx) + (dy * dy)) <= 4.0)
+            {
+                await oryn.SendIntentAsync(new ProtocolMessage { Type = MessageTypes.Move });
+                await other.SendIntentAsync(new ProtocolMessage { Type = MessageTypes.Move });
+                return;
+            }
+
+            await StepTowardAsync(oryn, dx, dy);
+            await StepTowardAsync(other, -dx, -dy);
+            await Task.Delay(40);
+        }
+
+        Assert.Fail("players did not close to Steady Shot range");
+    }
+
+    private static async Task StepTowardAsync(UdpProtocolClient client, double dx, double dy)
+    {
+        var bestDot = double.NegativeInfinity;
+        var best = (W: false, A: false, S: false, D: false);
+        foreach (var w in new[] { false, true })
+        {
+            foreach (var a in new[] { false, true })
+            {
+                foreach (var s in new[] { false, true })
+                {
+                    foreach (var d in new[] { false, true })
+                    {
+                        if (w == s && a == d)
+                        {
+                            continue;
+                        }
+
+                        var (mx, my) = ArenaMap.ScreenRelativeMove(w, a, s, d);
+                        var dot = (mx * dx) + (my * dy);
+                        if (dot > bestDot)
+                        {
+                            bestDot = dot;
+                            best = (w, a, s, d);
+                        }
+                    }
+                }
+            }
+        }
+
+        await client.SendIntentAsync(new ProtocolMessage
+        {
+            Type = MessageTypes.Move,
+            W = best.W,
+            A = best.A,
+            S = best.S,
+            D = best.D,
+        });
+    }
+
+    private static async Task<int> HealthOfAsync(UdpProtocolClient client, int playerId)
+    {
+        return (await PlayerOfAsync(client, playerId)).Health ?? 0;
+    }
+
+    private static async Task<SessionPlayer> PlayerOfAsync(UdpProtocolClient client, int playerId)
+    {
+        var arena = await client.RequestAsync(new ProtocolMessage { Type = MessageTypes.Arena });
+        return arena.Players!.Single(player => player.PlayerId == playerId);
     }
 
     private static async Task WaitForPhaseAsync(UdpProtocolClient client, string phase, TimeSpan timeout)

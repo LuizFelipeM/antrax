@@ -147,6 +147,18 @@ internal sealed partial class ArenaSimulation
         return EconomyMath.CooldownSeconds(seconds, body.Loadout.SkillCooldownReduction);
     }
 
+    private static double SlotCooldown(ArenaBody body, string slot, double seconds)
+    {
+        return slot == "rmb"
+            ? EconomyMath.CooldownSeconds(seconds, body.Loadout.BasicCooldownReduction)
+            : SkillCooldown(body, seconds);
+    }
+
+    private static bool UsesBasicAttackStats(Projectile projectile)
+    {
+        return projectile.Kind == "basic" || projectile.BasicAttack;
+    }
+
     private double SkillCooldownLeft(ArenaBody body, string slot)
     {
         if (!body.SkillState.SkillReadyAt.TryGetValue(slot, out var ready))
@@ -184,7 +196,7 @@ internal sealed partial class ArenaSimulation
         }
         else
         {
-            body.SkillState.SkillReadyAt[slot] = _now.AddSeconds(SkillCooldown(body, skill.CooldownSeconds));
+            body.SkillState.SkillReadyAt[slot] = _now.AddSeconds(SlotCooldown(body, slot, skill.CooldownSeconds));
         }
 
         InterruptBombAction(playerId);
@@ -254,7 +266,7 @@ internal sealed partial class ArenaSimulation
             var fired = skill.Bolts - body.SkillState.Cast.BoltsLeft;
             if (fired == 0 || body.SkillState.Cast.ChannelLeft <= skill.ChannelSeconds - ((fired + 1) * interval) + 1e-9)
             {
-                FireSkillBolt(body, skill, PlaytestNumbers.Current.NeededDefaults.FireStormSpeedMetersPerSecond, ignite: true, mark: false, PlaytestNumbers.Current.NeededDefaults.FireStormKnockbackMeters);
+                FireSkillBolt(body, skill, PlaytestNumbers.Current.NeededDefaults.FireStormSpeedMetersPerSecond, ignite: true, mark: false, PlaytestNumbers.Current.NeededDefaults.FireStormKnockbackMeters, basicAttack: true);
                 body.SkillState.Cast.BoltsLeft--;
             }
         }
@@ -318,7 +330,7 @@ internal sealed partial class ArenaSimulation
                 StartDash(body, WithItemRange(body, skill.RangeMeters), grab: false, immaterial: false, scorch: true);
                 break;
             case ("oryn", "rmb"):
-                FireSkillBolt(body, skill, PlaytestNumbers.Current.NeededDefaults.OrynSkillArrowSpeedMetersPerSecond, ignite: false, mark: true, knockback: 0);
+                FireSkillBolt(body, skill, PlaytestNumbers.Current.NeededDefaults.OrynSkillArrowSpeedMetersPerSecond, ignite: false, mark: true, knockback: 0, basicAttack: true);
                 break;
             case ("oryn", "q"):
                 _rains.Add(new RainZone
@@ -431,12 +443,12 @@ internal sealed partial class ArenaSimulation
     {
         var bonus = body.SkillState.Charges * PlaytestNumbers.Current.Passives.BrakkBloodAxeBonusPerCharge;
         body.SkillState.Charges = 0;
-        _projectiles.Add(MakeBolt(body, skill, PlaytestNumbers.Current.NeededDefaults.BloodAxeSpeedMetersPerSecond, skill.Damage + bonus, "blood"));
+        _projectiles.Add(MakeBolt(body, skill, PlaytestNumbers.Current.NeededDefaults.BloodAxeSpeedMetersPerSecond, skill.Damage + bonus, "blood", basicAttack: true));
     }
 
-    private void FireSkillBolt(ArenaBody body, SkillNumbers skill, double speed, bool ignite, bool mark, double knockback)
+    private void FireSkillBolt(ArenaBody body, SkillNumbers skill, double speed, bool ignite, bool mark, double knockback, bool basicAttack = false)
     {
-        var bolt = MakeBolt(body, skill, speed, skill.Damage, "skill");
+        var bolt = MakeBolt(body, skill, speed, skill.Damage, "skill", basicAttack);
         bolt = new Projectile
         {
             Id = bolt.Id,
@@ -454,6 +466,7 @@ internal sealed partial class ArenaSimulation
             Radius = bolt.Radius,
             Damage = bolt.Damage,
             Kind = bolt.Kind,
+            BasicAttack = bolt.BasicAttack,
             ApplyIgnite = ignite,
             ConsumeMark = mark,
             KnockbackMeters = knockback,
@@ -461,7 +474,7 @@ internal sealed partial class ArenaSimulation
         _projectiles.Add(bolt);
     }
 
-    private Projectile MakeBolt(ArenaBody body, SkillNumbers skill, double speed, int damage, string kind)
+    private Projectile MakeBolt(ArenaBody body, SkillNumbers skill, double speed, int damage, string kind, bool basicAttack = false)
     {
         return new Projectile
         {
@@ -478,8 +491,9 @@ internal sealed partial class ArenaSimulation
             Speed = speed,
             RangeMeters = WithItemRange(body, skill.RangeMeters),
             Radius = skill.RadiusMeters,
-            Damage = damage,
+            Damage = damage + (basicAttack ? body.Loadout.BasicAttackDamage : 0),
             Kind = kind,
+            BasicAttack = basicAttack,
         };
     }
 
@@ -504,6 +518,7 @@ internal sealed partial class ArenaSimulation
             Radius = attack.Character.ProjectileRadiusMeters,
             Damage = attack.Character.Damage + owner.Loadout.BasicAttackDamage,
             Kind = "basic",
+            BasicAttack = true,
             ApplyIgnite = ignite,
             ConsumeMark = mark,
         };
@@ -1174,7 +1189,7 @@ internal sealed partial class ArenaSimulation
 
     private void OnProjectileHit(Projectile projectile, int targetId, Dictionary<int, int> damage)
     {
-        AddDamage(damage, targetId, projectile.OwnerId, projectile.Damage, skill: projectile.Kind != "basic");
+        AddDamage(damage, targetId, projectile.OwnerId, projectile.Damage, skill: !UsesBasicAttackStats(projectile));
         if (projectile.Kind == "basic")
         {
             OnBasicHit(projectile.OwnerId, targetId);

@@ -473,6 +473,12 @@ internal sealed partial class ArenaSimulation
 
         public string Kind { get; init; } = "basic";
 
+        /// <summary>
+        /// RMB stays on its current projectile kind for effects. Damage and
+        /// defense still use basic-attack stats when this flag is set.
+        /// </summary>
+        public bool BasicAttack { get; init; }
+
         public bool ConsumeMark { get; init; }
 
         public bool ApplyIgnite { get; init; }

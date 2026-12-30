@@ -54,7 +54,8 @@ internal sealed partial class SkillBarView : Control
             var left = hud.LocalSkillCooldowns[i - 1];
             var skill = Skills.For(hud.LocalCharacterId, slot);
             icon.Text = left > 0.05 ? $"{left:0.0}" : skill.Name;
-            icon.TooltipText = Skills.Hover(hud.LocalCharacterId, slot);
+            var hover = Skills.Hover(hud.LocalCharacterId, slot);
+            icon.TooltipText = slot == "rmb" ? $"{hover} Basic attack." : hover;
             icon.Modulate = left > 0.05 ? new Color(0.55f, 0.55f, 0.55f) : Colors.White;
         }
     }
