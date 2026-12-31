@@ -117,11 +117,11 @@ The round objective is a bomb plant on that map. The map has two bomb sites. See
 
 Outer walls sit on the map edge. Each outer wall is 0.6 m thick, 1.8 m tall, and centered on that edge.
 
-Four cover blocks, each 3 by 3 by 1.8 meters, sit at (-12, 9), (-12, -9), (12, 9), and (12, -9). The center stays open.
+Four cover walls sit at (-12, 9), (-12, -9), (12, 9), and (12, -9). Each cover wall is 6.0 m long, 0.6 m thick, and 3.6 m tall. The long axis runs east-west. A standing body is 1.8 m tall, so a player behind a cover wall is hidden. The center stays open. Spawn lanes at y = -6, 0, and 6 stay open beside those walls.
 
-Movement collides a 0.6 m circle, the same radius as the combat hitbox. The drawn body radius is 0.525 m. A standing body is 1.8 m tall. The server keeps that 0.6 m circle outside the drawn outer walls and outside the cover blocks, and it keeps the circle on the interior side of the outer walls. A circle may touch a wall or cover face. A skill grab, push, or knockback uses that same circle, so a body cannot finish inside a wall or cover. A client does not declare collision. The character bodies are recorded in [Character models](character-models.md).
+Movement collides a 0.6 m circle, the same radius as the combat hitbox. The drawn body radius is 0.525 m. A standing body is 1.8 m tall. The server keeps that 0.6 m circle outside the drawn outer walls and outside the cover walls, and it keeps the circle on the interior side of the outer walls. A circle may touch a wall or cover face. A skill grab, push, or knockback uses that same circle, so a body cannot finish inside a wall or cover. A client does not declare collision. The character bodies are recorded in [Character models](character-models.md).
 
-Point checks such as whether a map point sits in a cover block stay on the cover and wall geometry. Shot range is unchanged.
+Point checks such as whether a map point sits in a cover wall stay on the cover and wall geometry. Shot range is unchanged. Cover walls still block movement and every attack that cover blocked before.
 
 ## Spawns
 
@@ -255,7 +255,7 @@ The headless harness proves all of the following, with no editor and no human at
 6. A live round uses the isometric camera. A placeholder camera is not the first playable match camera. Each player's camera is semi-fixed: it follows that player's character, and it also moves toward the mouse direction, up to a maximum distance where the player's character is still visible on one edge of the camera. This is exactly how Battlerite does it. A slightly off-center cursor held for many frames settles the camera short of the edge, and the whole body stays visible at the maximum.
 7. Players in that live round share one map.
 8. Playing players spawn on the spawn side for the current role. After the side swap, they spawn for the new role.
-9. Movement intent is screen-relative WASD, and W moves the character upward on screen. Aim intent is the mouse. The server stays authoritative. Clients send intent. Outer walls and cover blocks stop movement.
+9. Movement intent is screen-relative WASD, and W moves the character upward on screen. Aim intent is the mouse. The server stays authoritative. Clients send intent. Outer walls and cover walls stop movement.
 10. LMB and RMB are the basic-attack inputs. Q, E, SPACE, and F are skill inputs. Combat, input, and death are recorded in [Combat, input, and death](combat-input-death.md).
 11. A late join fills the smaller side, or either open side on a tie, and cannot play until the next round. A 1v1 start plus one late join is 2v1, and that 2v1 is correct.
 12. A disconnect after match start holds that player. The match continues short-handed. Remaining players keep their sides.

@@ -71,7 +71,7 @@ LMB and RMB are both basic attacks. Each character keeps the RMB attack already 
 - The server resolves every hit on the arena tick of about 20 ms. There is no lag compensation.
 - Every character has a circular hitbox with a 0.6 m radius. Players pass through each other.
 - A melee swing hits each enemy whose hitbox touches the arc, unless cover lies between the two centers.
-- An accepted projectile attack resolves on the next arena tick, after that tick's movement. The bolt launches from the attacker's center at that moment and travels straight. Range is measured from that launch point and does not follow the moving shooter. Each later tick the server sweeps its path. It stops at the first enemy, cover block, or outer wall it touches, or at the end of its range.
+- An accepted projectile attack resolves on the next arena tick, after that tick's movement. The bolt launches from the attacker's center at that moment and travels straight. Range is measured from that launch point and does not follow the moving shooter. Each later tick the server sweeps its path. It stops at the first enemy, cover wall, or outer wall it touches, or at the end of its range.
 - On that finishing tick the server writes the impact point or the max-range point and keeps the projectile in that snapshot. The next tick removes it. A hit still applies on the finishing tick.
 - Cover blocks every LMB basic attack. RMB and skill cover rules are on [Character skills](character-skills.md).
 - Friendly fire is off. Attacks pass through teammates and dead bodies.

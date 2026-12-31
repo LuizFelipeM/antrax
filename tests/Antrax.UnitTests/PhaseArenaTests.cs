@@ -120,8 +120,8 @@ public sealed class PhaseArenaTests
 
         var atCover = driver.Body(conquer);
         var cover = ArenaMap.CoverCenters[0];
-        var nearestX = Math.Clamp(atCover.X ?? 0, cover.X - ArenaMap.CoverHalfSizeMeters, cover.X + ArenaMap.CoverHalfSizeMeters);
-        var nearestY = Math.Clamp(atCover.Y ?? 0, cover.Y - ArenaMap.CoverHalfSizeMeters, cover.Y + ArenaMap.CoverHalfSizeMeters);
+        var nearestX = Math.Clamp(atCover.X ?? 0, cover.X - ArenaMap.CoverHalfLengthMeters, cover.X + ArenaMap.CoverHalfLengthMeters);
+        var nearestY = Math.Clamp(atCover.Y ?? 0, cover.Y - ArenaMap.CoverHalfThicknessMeters, cover.Y + ArenaMap.CoverHalfThicknessMeters);
         var coverDx = (atCover.X ?? 0) - nearestX;
         var coverDy = (atCover.Y ?? 0) - nearestY;
         Assert.True((coverDx * coverDx) + (coverDy * coverDy) >= (ArenaMap.CollisionRadiusMeters * ArenaMap.CollisionRadiusMeters) - 1e-9);

@@ -41,7 +41,7 @@ The unit tests cover server and client rules without starting Godot and without 
 | Lobby | Sides stay unassigned until start, ready can be cleared, odd counts stay in the lobby, even counts start, a late join fills a side and waits, a lobby disconnect removes that player, and a match disconnect holds the reserved slot |
 | Reconnect | A match reconnect with `reconnectToken` returns the reserved `playerId`, resumes from the next round, restores held cyber credits, drops items lost on a live-round disconnect, a name alone does not reconnect, a late join cannot take a reserved slot, a lobby disconnect still removes the player, and idle timeout is 3 minutes |
 | Phases | Match start leads into a live round, protect wins on timer expiry, sides swap after 2 rounds, first to 3 returns to the lobby, and round end lasts 5 seconds |
-| Arena | Role spawns, screen-relative WASD, the 0.6 m movement circle staying outside walls and cover, the 1.5 world scale, late-join wait, and spawns after the swap |
+| Arena | Role spawns, screen-relative WASD, the 0.6 m movement circle staying outside walls and cover walls, the 1.5 world scale, late-join wait, and spawns after the swap |
 | Combat | Character picks, fallback assignment, friendly fire off, cover blocking a shot, a walking shot launching from the resolve-tick pose, range staying measured from that launch point, a shot's final pose on the finishing snapshot, elimination, the next-round health reset, a melee swing following the caster, Blood Sword drawing with a visible radius, and basic-attack and death clips that fall back without a capsule |
 | RMB basic attack | Filed Edge raises Steady Shot and Blood Sword damage, ability power and skill cooldown reduction leave RMB unchanged, Crystal Vest reduces Steady Shot, Strike Tuner shortens Steady Shot, Range Bead extends Steady Shot, and Flamestrike still uses ability power |
 | Character skills | Settled slots, SPACE instead of R, live-round refusal, Blood Sword cover, Ignite, Flamestrike over cover, War Shout shields, refused-skill plant interrupt, playtest numbers without a rebuild, and a Heroic Charge push into cover or an outer wall that leaves both players outside and able to move |
@@ -54,7 +54,7 @@ The unit tests cover server and client rules without starting Godot and without 
 | Snapshot sync | Delivery tags, ignored late ticks, interpolation of remote bodies, remote projectiles, and the bomb, local shots drawn on the latest snapshot, and a dropped projectile omitted from the next sample |
 | UDP RPC | Byte round-trip, method ids, seal and fingerprint checks, saved fingerprints per host and port, a saved server identity that keeps the same fingerprint, nonce reorder, and local cheat refusals |
 
-Protocol helpers for the map, characters, bomb sites, cover, and round-end order are also covered.
+Protocol helpers for the map, characters, bomb sites, cover walls, and round-end order are also covered.
 
 ## End-to-end tests
 

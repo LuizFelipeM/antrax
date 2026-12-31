@@ -495,25 +495,25 @@ internal static class HarnessArenaClient
         var cover = ArenaMap.CoverCenters
             .OrderBy(c => Math.Abs(c.X - self.X!.Value) + Math.Abs(c.Y - self.Y!.Value))
             .First();
-        self = await WalkAxisAsync(channel, playerId, alongX: false, cover.Y, cancellationToken);
-        if (Math.Abs(self.Y!.Value - cover.Y) > ArenaMap.CoverHalfSizeMeters - 0.2)
+        self = await WalkAxisAsync(channel, playerId, alongX: true, cover.X, cancellationToken);
+        if (Math.Abs(self.X!.Value - cover.X) > ArenaMap.CoverHalfLengthMeters - 0.2)
         {
-            throw new InvalidOperationException($"Could not line up with cover at y={self.Y}");
+            throw new InvalidOperationException($"Could not line up with cover at x={self.X}");
         }
 
-        var towardCover = Math.Sign(cover.X - self.X!.Value);
-        var face = cover.X - (towardCover * ArenaMap.CoverHalfSizeMeters);
-        var keys = KeysToward(towardCover, 0);
+        var towardCover = Math.Sign(cover.Y - self.Y!.Value);
+        var face = cover.Y - (towardCover * ArenaMap.CoverHalfThicknessMeters);
+        var keys = KeysToward(0, towardCover);
         var stopped = await PushUntilStoppedAsync(channel, playerId, keys, cancellationToken);
-        var gap = (face - stopped.X!.Value) * towardCover;
+        var gap = (face - stopped.Y!.Value) * towardCover;
         if (gap < 0 || gap > MaxStopGap(stopped))
         {
             throw new InvalidOperationException($"Cover at x={cover.X} y={cover.Y} did not block the player at x={stopped.X} y={stopped.Y}");
         }
 
-        if (Math.Abs(stopped.Y!.Value - self.Y.Value) > 0.01)
+        if (Math.Abs(stopped.X!.Value - self.X.Value) > 0.01)
         {
-            throw new InvalidOperationException($"Player slid around cover from y={self.Y} to y={stopped.Y}");
+            throw new InvalidOperationException($"Player slid around cover from x={self.X} to x={stopped.X}");
         }
 
         GD.Print($"CLIENT_COVER_BLOCK playerId={playerId} coverX={cover.X} coverY={cover.Y} x={stopped.X} y={stopped.Y}");

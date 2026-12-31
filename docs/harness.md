@@ -532,7 +532,7 @@ The arena check also fails if:
 - Playing players do not spawn on the current role side
 - WASD intent or mouse aim is ignored, or a client can set position
 - W does not move the character up the screen
-- A player crosses an outer wall or a cover block
+- A player crosses an outer wall or a cover wall
 - A late join plays on the map during the current round
 - Spawns do not follow the new role after the side swap
 - A post-start disconnect drops the remaining player, reassigns that player's side, or ends the match
