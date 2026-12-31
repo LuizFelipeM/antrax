@@ -20,9 +20,9 @@ public static class ArenaMap
     public const double WallHalfThicknessMeters = WallThicknessMeters / 2;
     public static double CollisionRadiusMeters => Characters.HitboxRadiusMeters;
     public const double CameraYawDegrees = 45;
-    public const double CameraPitchDownDegrees = 48;
+    public const double CameraPitchDownDegrees = 36;
     public const double CameraHeightMeters = 16;
-    public const double CameraViewHeightMeters = 10;
+    public const double CameraViewHeightMeters = 8.5;
 
     public static readonly double[] SlotY = [-6, 0, 6];
 
