@@ -24,8 +24,13 @@ public sealed class ProtocolRulesTests
         Assert.True(ArenaMap.IsBodyBlocked(-31.65, 0));
         Assert.True(ArenaMap.IsInsideCover(-12, 7.5));
         Assert.True(ArenaMap.IsBodyBlocked(-12, 7.5));
+        Assert.False(ArenaMap.IsInsideCover(-10.5, 9));
         Assert.False(ArenaMap.IsBodyBlocked(-29.1, 0));
-        Assert.False(ArenaMap.IsBodyBlocked(-12, 6.9));
+        Assert.False(ArenaMap.IsBodyBlocked(-12, 6.3));
+        Assert.False(ArenaMap.IsBodyBlocked(-24, -6));
+        Assert.True(ArenaMap.CoverLengthMeters > 3);
+        Assert.True(ArenaMap.CoverThicknessMeters < 3);
+        Assert.True(ArenaMap.CoverHeightMeters > 1.8);
         var jumpedWall = ArenaMap.ResolveMove(-29.1, 0, -31.65, 0);
         Assert.Equal(-29.1, jumpedWall.X);
         Assert.Equal(0, jumpedWall.Y);
@@ -52,8 +57,8 @@ public sealed class ProtocolRulesTests
             Assert.False(ArenaMap.IsBodyBlocked(towardCover.Item1, towardCover.Item2));
         }
 
-        Assert.True(towardCover.Item2 <= 6.9 + 1e-9);
-        Assert.True(towardCover.Item2 > 6.6);
+        Assert.True(towardCover.Item2 <= 6.3 + 1e-9);
+        Assert.True(towardCover.Item2 > 6.0);
     }
 
     [Fact]
@@ -91,6 +96,9 @@ public sealed class ProtocolRulesTests
     public void CoverBetweenBlocksAStraightShotThroughABlock()
     {
         Assert.True(CombatGeometry.CoverBetween(-15, 9, -9, 9));
+        Assert.True(CombatGeometry.CoverBetween(-12, 6, -12, 12));
+        Assert.False(CombatGeometry.CoverBetween(-10.5, 6, -10.5, 12));
+        Assert.False(CombatGeometry.CoverBetween(-24, -6, 0, -6));
         Assert.False(CombatGeometry.CoverBetween(0, 0, 2, 0));
     }
 }

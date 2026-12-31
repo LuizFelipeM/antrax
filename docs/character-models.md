@@ -61,7 +61,8 @@ Missing-body and missing-clip stand-ins live in `client/scripts/CharacterClipFal
 | Camera height | 16 m |
 | Camera pitch down | 36 degrees |
 | Camera view height | 8.5 m |
-| Arena, speeds, ranges, hitboxes, cover, bomb reaches, and overlays | Grown by 1.5 from the previous playtest values |
+| Arena, speeds, ranges, hitboxes, bomb reaches, and overlays | Grown by 1.5 from the previous playtest values |
+| Cover walls | 4.2 m long, 0.6 m thick, and 2.7 m tall, at the same centers as the earlier cover |
 
 Names, health bars, the carried bomb, the local ring, and the camera body box follow the new height. A hat or a raised weapon may rise above 1.8 m. The camera box uses 2.2 m so the head stays on screen.
 

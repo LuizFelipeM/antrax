@@ -55,7 +55,9 @@ public sealed class CharacterSkillTests
         driver.Tick(40, 0.05);
         Assert.True((driver.Body(protect).Health ?? 0) < before);
 
+        driver.WalkToward(conquer, -8.25, 0, 0.5);
         driver.WalkToward(conquer, -8.25, 9, 0.5);
+        driver.WalkToward(protect, -15.75, 0, 0.5);
         driver.WalkToward(protect, -15.75, 9, 0.5);
         Thread.Sleep(3600);
         driver.Tick();
@@ -88,7 +90,9 @@ public sealed class CharacterSkillTests
         var driver = LiveDuel("vexa", "oryn");
         var conquer = driver.IdOnSide(LobbySides.Conquer);
         var protect = driver.IdOnSide(LobbySides.Protect);
+        driver.WalkToward(conquer, -8.25, 0, 0.5);
         driver.WalkToward(conquer, -8.25, 9, 0.5);
+        driver.WalkToward(protect, -15.75, 0, 0.5);
         driver.WalkToward(protect, -15.75, 9, 0.5);
         var before = driver.Body(protect).Health ?? 0;
         Assert.True(driver.Session.TrySkill(conquer, "q", driver.Body(protect).X, driver.Body(protect).Y, null, out var error), error);

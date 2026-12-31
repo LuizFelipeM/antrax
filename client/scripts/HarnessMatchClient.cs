@@ -613,9 +613,10 @@ internal sealed class HarnessMatchClient : IDisposable
 
     private static (double X, double Y)[] BuildWaypoints()
     {
-        const double offset = ArenaMap.CoverHalfSizeMeters + CoverClearanceMeters + 0.6;
+        const double offsetX = ArenaMap.CoverHalfThicknessMeters + CoverClearanceMeters + 0.6;
+        const double offsetY = ArenaMap.CoverHalfLengthMeters + CoverClearanceMeters + 0.6;
         return ArenaMap.CoverCenters
-            .SelectMany(cover => new[] { (cover.X - offset, cover.Y - offset), (cover.X + offset, cover.Y - offset), (cover.X - offset, cover.Y + offset), (cover.X + offset, cover.Y + offset) })
+            .SelectMany(cover => new[] { (cover.X - offsetX, cover.Y - offsetY), (cover.X + offsetX, cover.Y - offsetY), (cover.X - offsetX, cover.Y + offsetY), (cover.X + offsetX, cover.Y + offsetY) })
             .ToArray();
     }
 

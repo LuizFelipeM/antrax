@@ -486,12 +486,12 @@ public partial class ArenaPlay : Node3D
         AddChild(CreateBox("wall-south", new Vector3((float)ArenaMap.WidthMeters + wallT, wallH, wallT), new Vector3(0, wallY, -halfD), wallColor));
         AddChild(CreateBox("wall-north", new Vector3((float)ArenaMap.WidthMeters + wallT, wallH, wallT), new Vector3(0, wallY, halfD), wallColor));
 
-        var coverColor = new Color(0.45f, 0.32f, 0.22f);
-        var cover = (float)ArenaMap.CoverSizeMeters;
+        var coverThickness = (float)ArenaMap.CoverThicknessMeters;
+        var coverLength = (float)ArenaMap.CoverLengthMeters;
         var coverH = (float)ArenaMap.CoverHeightMeters;
         foreach (var (x, y) in ArenaMap.CoverCenters)
         {
-            AddChild(CreateBox($"cover-{x}-{y}", new Vector3(cover, coverH, cover), new Vector3((float)x, coverH / 2, (float)y), coverColor));
+            AddChild(CreateBox($"cover-{x}-{y}", new Vector3(coverThickness, coverH, coverLength), new Vector3((float)x, coverH / 2, (float)y), wallColor));
         }
 
         _camera = new Camera3D

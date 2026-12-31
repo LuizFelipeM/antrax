@@ -194,7 +194,7 @@ public sealed class CombatBombMatchTests
 
         Assert.NotEmpty(poses);
         var end = poses[^1];
-        var coverFace = -12 + ArenaMap.CoverHalfSizeMeters + Characters.Vexa.ProjectileRadiusMeters;
+        var coverFace = -12 + ArenaMap.CoverHalfThicknessMeters + Characters.Vexa.ProjectileRadiusMeters;
         Assert.Equal(coverFace, end.X, 4);
         Assert.InRange(end.Y, 8.55, 9.45);
         Assert.Equal(blocked, driver.Body(protect).Health);
@@ -294,6 +294,7 @@ public sealed class CombatBombMatchTests
         var protect = driver.IdOnSide(LobbySides.Protect);
         driver.WalkToward(conquer, BombRules.SpawnX, BombRules.SpawnY, 1.2);
         driver.Tick(2);
+        driver.WalkToward(conquer, 0, 0, 1.2);
         driver.WalkToward(conquer, 0, BombRules.SiteB.Y, 1.2);
         driver.WalkToward(conquer, BombRules.SiteB.X, BombRules.SiteB.Y, 1.2);
         driver.Stop(conquer);
@@ -301,6 +302,7 @@ public sealed class CombatBombMatchTests
         driver.WaitPhase((BombRules.PlantMilliseconds / 1000.0) + 0.4);
         Assert.Equal(BombStates.Planted, driver.Session.BombSnapshot().BombState);
 
+        driver.WalkToward(protect, 0, 0, 1.2);
         driver.WalkToward(protect, 0, BombRules.SiteB.Y, 1.2);
         driver.WalkToward(protect, BombRules.SiteB.X, BombRules.SiteB.Y, 1.2);
         driver.Stop(protect);
@@ -382,6 +384,7 @@ public sealed class CombatBombMatchTests
         Assert.True(driver.Body(protect[1]).Alive);
         Assert.Equal(MatchPhases.RoundLive, driver.Session.PhaseSnapshot().Phase);
 
+        driver.WalkToward(protect[1], 0, 0, 1.2);
         driver.WalkToward(protect[1], 0, BombRules.SiteA.Y, 1.2);
         driver.WalkToward(protect[1], BombRules.SiteA.X, BombRules.SiteA.Y, 1.2);
         driver.Stop(protect[1]);

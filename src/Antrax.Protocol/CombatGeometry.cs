@@ -44,7 +44,7 @@ public static class CombatGeometry
     }
 
     /// <summary>
-    /// True when a cover block lies on the straight line between two points.
+    /// True when a cover wall lies on the straight line between two points.
     /// </summary>
     public static bool CoverBetween(double fromX, double fromY, double toX, double toY)
     {
@@ -60,7 +60,7 @@ public static class CombatGeometry
     }
 
     /// <summary>
-    /// Distance along a ray to the first cover block or outer wall it touches.
+    /// Distance along a ray to the first cover wall or outer wall it touches.
     /// </summary>
     public static double? ObstacleDistance(
         double x,
@@ -140,14 +140,16 @@ public static class CombatGeometry
         double? nearest = null;
         foreach (var (cx, cy) in ArenaMap.CoverCenters)
         {
-            var half = ArenaMap.CoverHalfSizeMeters + radius;
-            if (radius > 0 && Math.Abs(launchX - cx) < half && Math.Abs(launchY - cy) < half)
+            var halfX = ArenaMap.CoverHalfThicknessMeters + radius;
+            var halfY = ArenaMap.CoverHalfLengthMeters + radius;
+            if (radius > 0 && Math.Abs(launchX - cx) < halfX && Math.Abs(launchY - cy) < halfY)
             {
-                // A shot fired from beside a block may travel away from it.
-                half = ArenaMap.CoverHalfSizeMeters;
+                // A shot fired from beside a wall may travel away from it.
+                halfX = ArenaMap.CoverHalfThicknessMeters;
+                halfY = ArenaMap.CoverHalfLengthMeters;
             }
 
-            var entry = BoxEntry(x, y, dirX, dirY, cx - half, cx + half, cy - half, cy + half);
+            var entry = BoxEntry(x, y, dirX, dirY, cx - halfX, cx + halfX, cy - halfY, cy + halfY);
             if (entry is not null && entry <= length && (nearest is null || entry < nearest))
             {
                 nearest = entry;

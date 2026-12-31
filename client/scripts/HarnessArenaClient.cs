@@ -496,13 +496,13 @@ internal static class HarnessArenaClient
             .OrderBy(c => Math.Abs(c.X - self.X!.Value) + Math.Abs(c.Y - self.Y!.Value))
             .First();
         self = await WalkAxisAsync(channel, playerId, alongX: false, cover.Y, cancellationToken);
-        if (Math.Abs(self.Y!.Value - cover.Y) > ArenaMap.CoverHalfSizeMeters - 0.2)
+        if (Math.Abs(self.Y!.Value - cover.Y) > ArenaMap.CoverHalfLengthMeters - 0.2)
         {
             throw new InvalidOperationException($"Could not line up with cover at y={self.Y}");
         }
 
         var towardCover = Math.Sign(cover.X - self.X!.Value);
-        var face = cover.X - (towardCover * ArenaMap.CoverHalfSizeMeters);
+        var face = cover.X - (towardCover * ArenaMap.CoverHalfThicknessMeters);
         var keys = KeysToward(towardCover, 0);
         var stopped = await PushUntilStoppedAsync(channel, playerId, keys, cancellationToken);
         var gap = (face - stopped.X!.Value) * towardCover;

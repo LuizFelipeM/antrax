@@ -12,9 +12,11 @@ public static class ArenaMap
     public const double HalfDepthMeters = DepthMeters / 2;
     public const double ConquerSpawnX = -24;
     public const double ProtectSpawnX = 24;
-    public const double CoverSizeMeters = 3;
-    public const double CoverHalfSizeMeters = CoverSizeMeters / 2;
-    public const double CoverHeightMeters = 1.8;
+    public const double CoverLengthMeters = 4.2;
+    public const double CoverThicknessMeters = 0.6;
+    public const double CoverHalfLengthMeters = CoverLengthMeters / 2;
+    public const double CoverHalfThicknessMeters = CoverThicknessMeters / 2;
+    public const double CoverHeightMeters = 2.7;
     public const double WallThicknessMeters = 0.6;
     public const double WallHeightMeters = 1.8;
     public const double WallHalfThicknessMeters = WallThicknessMeters / 2;
@@ -79,7 +81,7 @@ public static class ArenaMap
     {
         foreach (var (coverX, coverY) in CoverCenters)
         {
-            if (Math.Abs(x - coverX) <= CoverHalfSizeMeters && Math.Abs(y - coverY) <= CoverHalfSizeMeters)
+            if (Math.Abs(x - coverX) <= CoverHalfThicknessMeters && Math.Abs(y - coverY) <= CoverHalfLengthMeters)
             {
                 return true;
             }
@@ -94,7 +96,7 @@ public static class ArenaMap
     }
 
     /// <summary>
-    /// True when a movement circle of <see cref="CollisionRadiusMeters"/> overlaps a drawn outer wall or cover block,
+    /// True when a movement circle of <see cref="CollisionRadiusMeters"/> overlaps a drawn outer wall or cover wall,
     /// or when that circle is not on the interior side of the outer walls.
     /// Touching a face is allowed. The drawn walls are 0.6 m thick and centered on the map edge.
     /// </summary>
@@ -146,10 +148,10 @@ public static class ArenaMap
             if (CircleOverlapsBox(
                 x,
                 y,
-                coverX - CoverHalfSizeMeters,
-                coverX + CoverHalfSizeMeters,
-                coverY - CoverHalfSizeMeters,
-                coverY + CoverHalfSizeMeters))
+                coverX - CoverHalfThicknessMeters,
+                coverX + CoverHalfThicknessMeters,
+                coverY - CoverHalfLengthMeters,
+                coverY + CoverHalfLengthMeters))
             {
                 return true;
             }
