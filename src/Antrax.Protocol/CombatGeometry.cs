@@ -140,13 +140,13 @@ public static class CombatGeometry
         double? nearest = null;
         foreach (var (cx, cy) in ArenaMap.CoverCenters)
         {
-            var halfX = ArenaMap.CoverHalfThicknessMeters + radius;
-            var halfY = ArenaMap.CoverHalfLengthMeters + radius;
+            var halfX = ArenaMap.CoverHalfLengthMeters + radius;
+            var halfY = ArenaMap.CoverHalfThicknessMeters + radius;
             if (radius > 0 && Math.Abs(launchX - cx) < halfX && Math.Abs(launchY - cy) < halfY)
             {
                 // A shot fired from beside a wall may travel away from it.
-                halfX = ArenaMap.CoverHalfThicknessMeters;
-                halfY = ArenaMap.CoverHalfLengthMeters;
+                halfX = ArenaMap.CoverHalfLengthMeters;
+                halfY = ArenaMap.CoverHalfThicknessMeters;
             }
 
             var entry = BoxEntry(x, y, dirX, dirY, cx - halfX, cx + halfX, cy - halfY, cy + halfY);

@@ -491,7 +491,7 @@ public partial class ArenaPlay : Node3D
         var coverH = (float)ArenaMap.CoverHeightMeters;
         foreach (var (x, y) in ArenaMap.CoverCenters)
         {
-            AddChild(CreateBox($"cover-{x}-{y}", new Vector3(coverThickness, coverH, coverLength), new Vector3((float)x, coverH / 2, (float)y), wallColor));
+            AddChild(CreateBox($"cover-{x}-{y}", new Vector3(coverLength, coverH, coverThickness), new Vector3((float)x, coverH / 2, (float)y), wallColor));
         }
 
         _camera = new Camera3D

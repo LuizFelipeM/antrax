@@ -55,10 +55,10 @@ public sealed class CharacterSkillTests
         driver.Tick(40, 0.05);
         Assert.True((driver.Body(protect).Health ?? 0) < before);
 
-        driver.WalkToward(conquer, -8.25, 0, 0.5);
-        driver.WalkToward(conquer, -8.25, 9, 0.5);
-        driver.WalkToward(protect, -15.75, 0, 0.5);
-        driver.WalkToward(protect, -15.75, 9, 0.5);
+        driver.WalkToward(conquer, -8.0, 0, 0.5);
+        driver.WalkToward(conquer, -8.0, 9, 0.5);
+        driver.WalkToward(protect, -16.5, 0, 0.5);
+        driver.WalkToward(protect, -16.5, 9, 0.5);
         Thread.Sleep(3600);
         driver.Tick();
         var blocked = driver.Body(protect).Health;
@@ -90,10 +90,10 @@ public sealed class CharacterSkillTests
         var driver = LiveDuel("vexa", "oryn");
         var conquer = driver.IdOnSide(LobbySides.Conquer);
         var protect = driver.IdOnSide(LobbySides.Protect);
-        driver.WalkToward(conquer, -8.25, 0, 0.5);
-        driver.WalkToward(conquer, -8.25, 9, 0.5);
-        driver.WalkToward(protect, -15.75, 0, 0.5);
-        driver.WalkToward(protect, -15.75, 9, 0.5);
+        driver.WalkToward(conquer, -8.0, 0, 0.5);
+        driver.WalkToward(conquer, -8.0, 9, 0.5);
+        driver.WalkToward(protect, -16.5, 0, 0.5);
+        driver.WalkToward(protect, -16.5, 9, 0.5);
         var before = driver.Body(protect).Health ?? 0;
         Assert.True(driver.Session.TrySkill(conquer, "q", driver.Body(protect).X, driver.Body(protect).Y, null, out var error), error);
         driver.Tick(40, 0.05);
@@ -109,6 +109,8 @@ public sealed class CharacterSkillTests
         var conquer = driver.IdOnSide(LobbySides.Conquer);
         driver.WalkToward(conquer, BombRules.SpawnX, BombRules.SpawnY, 1.2);
         driver.Tick(2);
+        driver.WalkToward(conquer, 0, 0, 1.2);
+        driver.WalkToward(conquer, 0, BombRules.SiteA.Y, 1.2);
         driver.WalkToward(conquer, BombRules.SiteA.X, BombRules.SiteA.Y, 1.2);
         driver.Stop(conquer);
         Assert.True(driver.Session.TryHoldBomb(conquer, BombActions.Plant, true, out var error), error);
@@ -190,7 +192,7 @@ public sealed class CharacterSkillTests
     {
         if (Math.Abs(targetY) > 1)
         {
-            var sideX = targetX < 0 ? -15.75 : 15.75;
+            var sideX = targetX < 0 ? -16.5 : 16.5;
             var aroundY = targetY < 0 ? -15.3 : 15.3;
             driver.WalkToward(playerId, sideX, 0, 0.6);
             driver.WalkToward(playerId, sideX, aroundY, 0.5);

@@ -12,11 +12,11 @@ public static class ArenaMap
     public const double HalfDepthMeters = DepthMeters / 2;
     public const double ConquerSpawnX = -24;
     public const double ProtectSpawnX = 24;
-    public const double CoverLengthMeters = 4.2;
+    public const double CoverLengthMeters = 6.0;
     public const double CoverThicknessMeters = 0.6;
     public const double CoverHalfLengthMeters = CoverLengthMeters / 2;
     public const double CoverHalfThicknessMeters = CoverThicknessMeters / 2;
-    public const double CoverHeightMeters = 2.7;
+    public const double CoverHeightMeters = 3.6;
     public const double WallThicknessMeters = 0.6;
     public const double WallHeightMeters = 1.8;
     public const double WallHalfThicknessMeters = WallThicknessMeters / 2;
@@ -81,7 +81,7 @@ public static class ArenaMap
     {
         foreach (var (coverX, coverY) in CoverCenters)
         {
-            if (Math.Abs(x - coverX) <= CoverHalfThicknessMeters && Math.Abs(y - coverY) <= CoverHalfLengthMeters)
+            if (Math.Abs(x - coverX) <= CoverHalfLengthMeters && Math.Abs(y - coverY) <= CoverHalfThicknessMeters)
             {
                 return true;
             }
@@ -148,10 +148,10 @@ public static class ArenaMap
             if (CircleOverlapsBox(
                 x,
                 y,
-                coverX - CoverHalfThicknessMeters,
-                coverX + CoverHalfThicknessMeters,
-                coverY - CoverHalfLengthMeters,
-                coverY + CoverHalfLengthMeters))
+                coverX - CoverHalfLengthMeters,
+                coverX + CoverHalfLengthMeters,
+                coverY - CoverHalfThicknessMeters,
+                coverY + CoverHalfThicknessMeters))
             {
                 return true;
             }

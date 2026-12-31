@@ -117,7 +117,7 @@ The round objective is a bomb plant on that map. The map has two bomb sites. See
 
 Outer walls sit on the map edge. Each outer wall is 0.6 m thick, 1.8 m tall, and centered on that edge.
 
-Four cover walls sit at (-12, 9), (-12, -9), (12, 9), and (12, -9). Each cover wall is 4.2 m long, 0.6 m thick, and 2.7 m tall. The long axis runs north-south. A standing body is 1.8 m tall, so a player behind a cover wall is hidden. The center stays open. Spawn lanes at y = -6, 0, and 6 stay open beside those walls.
+Four cover walls sit at (-12, 9), (-12, -9), (12, 9), and (12, -9). Each cover wall is 6.0 m long, 0.6 m thick, and 3.6 m tall. The long axis runs east-west. A standing body is 1.8 m tall, so a player behind a cover wall is hidden. The center stays open. Spawn lanes at y = -6, 0, and 6 stay open beside those walls.
 
 Movement collides a 0.6 m circle, the same radius as the combat hitbox. The drawn body radius is 0.525 m. A standing body is 1.8 m tall. The server keeps that 0.6 m circle outside the drawn outer walls and outside the cover walls, and it keeps the circle on the interior side of the outer walls. A circle may touch a wall or cover face. A skill grab, push, or knockback uses that same circle, so a body cannot finish inside a wall or cover. A client does not declare collision. The character bodies are recorded in [Character models](character-models.md).
 

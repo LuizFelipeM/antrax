@@ -140,16 +140,16 @@ internal sealed class HarnessBombClient : IDisposable
         await WaitBombAsync(carrier, b => b.CarrierId == carrier.Id);
 
         // Cover stops a throw.
-        await WalkAsync(carrier, -7.5, 9);
-        await AimAsync(carrier, -16.5, 9);
+        await WalkAsync(carrier, -12, 6);
+        await AimAsync(carrier, -12, 12);
         await ThrowAsync(carrier);
         var stopped = await WaitBombAsync(carrier, b => b.BombState != BombStates.Thrown);
-        Require(stopped.X > -11.7 && stopped.X < -11.55 && !ArenaMap.IsBlocked(stopped.X!.Value, stopped.Y!.Value), $"Throw into cover landed at ({stopped.X}, {stopped.Y})");
-        await WalkAsync(carrier, stopped.X!.Value + 0.75, stopped.Y!.Value);
+        Require(stopped.Y > 8.55 && stopped.Y < 8.7 && !ArenaMap.IsBlocked(stopped.X!.Value, stopped.Y!.Value), $"Throw into cover landed at ({stopped.X}, {stopped.Y})");
+        await WalkAsync(carrier, stopped.X!.Value, stopped.Y!.Value - 0.75);
         await WaitBombAsync(carrier, b => b.CarrierId == carrier.Id);
-        Require(!BombRules.InReach(-11.4, 11.4, -12.6, 10.8, BombRules.PickupRadiusMeters), "Pickup reached through a cover corner");
-        Require(!BombRules.InReach(-11.1, 11.7, -12.9, 10.5, BombRules.DefuseRangeMeters), "Defuse reached through a cover corner");
-        Require(BombRules.InReach(-11.4, 9.6, -11.4, 10.5, BombRules.PickupRadiusMeters), "Pickup beside cover was refused");
+        Require(!BombRules.InReach(-15.3, 8.4, -14.7, 9.6, BombRules.PickupRadiusMeters), "Pickup reached through a cover corner");
+        Require(!BombRules.InReach(-15.6, 8.1, -14.4, 9.9, BombRules.DefuseRangeMeters), "Defuse reached through a cover corner");
+        Require(BombRules.InReach(-12, 8.0, -12, 7.2, BombRules.PickupRadiusMeters), "Pickup beside cover was refused");
         GD.Print("CLIENT_BOMB_THROW range=9 handoff=mate repickup=locked cover=stops");
 
         // Protect standing on the bomb does not pick it up.
