@@ -194,45 +194,50 @@ public sealed class ClientRulesTests
     [Fact]
     public void MissingClipsFallBackWithoutACapsule()
     {
-        Assert.Equal("res://assets/characters/bodies/Knight.glb", CharacterClipFallback.BodyPath("brakk", fallback: false));
-        Assert.Equal("res://assets/characters/bodies/Mage.glb", CharacterClipFallback.BodyPath("vexa", fallback: false));
-        Assert.Equal("res://assets/characters/bodies/Ranger.glb", CharacterClipFallback.BodyPath("oryn", fallback: false));
-        Assert.Equal("res://assets/character-fallback/Rogue.glb", CharacterClipFallback.BodyPath("brakk", fallback: true));
-        Assert.Contains("sword_1handed", CharacterClipFallback.WeaponPaths("brakk")[0], StringComparison.Ordinal);
-        Assert.Contains("shield_round", CharacterClipFallback.WeaponPaths("brakk")[1], StringComparison.Ordinal);
-        Assert.Equal("Idle_A", CharacterClipFallback.ResolveClip(CharacterClipFallback.IdleClip, ["Idle_A", "Walking_A"]));
-        Assert.Equal("Walking_A", CharacterClipFallback.ResolveClip(CharacterClipFallback.WalkClip, ["Idle_A", "Walking_A"]));
-        Assert.Equal("Idle_B", CharacterClipFallback.ResolveClip(CharacterClipFallback.IdleClip, ["Idle_B"]));
-        Assert.Equal("Idle_A", CharacterClipFallback.ResolveClip(CharacterClipFallback.WalkClip, ["Idle_A"]));
+        Assert.Equal("res://assets/characters/bodies/Warrior.fbx", CharacterClipFallback.BodyPath("brakk", fallback: false));
+        Assert.Equal("res://assets/characters/bodies/Wizard.fbx", CharacterClipFallback.BodyPath("vexa", fallback: false));
+        Assert.Equal("res://assets/characters/bodies/Ranger.fbx", CharacterClipFallback.BodyPath("oryn", fallback: false));
+        Assert.Equal("res://assets/character-fallback/Rogue.fbx", CharacterClipFallback.BodyPath("brakk", fallback: true));
+        Assert.Empty(CharacterClipFallback.WeaponPaths("brakk"));
+        Assert.DoesNotContain("shield", string.Join(",", CharacterClipFallback.WeaponPaths("brakk")), StringComparison.OrdinalIgnoreCase);
+        Assert.Equal("Idle_Weapon", CharacterClipFallback.ResolveClip(CharacterClipFallback.IdleClip, ["Idle_Weapon", "Walk"]));
+        Assert.Equal("Idle_Weapon", CharacterClipFallback.ResolveClip(CharacterClipFallback.IdleClip, ["Idle", "Idle_Weapon"]));
+        Assert.Equal("Walk", CharacterClipFallback.ResolveClip(CharacterClipFallback.WalkClip, ["Idle_Weapon", "Walk"]));
+        Assert.Equal("Idle", CharacterClipFallback.ResolveClip(CharacterClipFallback.IdleClip, ["Idle"]));
+        Assert.Equal("Idle_Weapon", CharacterClipFallback.ResolveClip(CharacterClipFallback.WalkClip, ["Idle_Weapon"]));
         Assert.Null(CharacterClipFallback.ResolveClip(CharacterClipFallback.IdleClip, []));
+        Assert.Equal("Idle", CharacterClipFallback.ShortClipName("CharacterArmature|Idle"));
+        Assert.Equal("Idle_Weapon", CharacterClipFallback.ShortClipName("CharacterArmature|Idle_Weapon"));
+        Assert.Equal("Sword_Attack", CharacterClipFallback.ShortClipName("CharacterArmature|Sword_Attack"));
+        Assert.Equal("Ranger_Bow_Texture.png", CharacterClipFallback.TextureFile("Bow_Texture"));
+        Assert.Equal("Warrior_Texture.png", CharacterClipFallback.TextureFile("Warrior_Texture"));
+        Assert.Equal("Wizard_Staff_Texture.png", CharacterClipFallback.TextureFile("Wizard_Staff_Texture"));
         Assert.DoesNotContain("capsule", CharacterClipFallback.BodyPath("vexa", fallback: true), StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]
     public void AttackAndDeathClipsFallBackWithoutACapsule()
     {
-        Assert.Equal("Melee_1H_Attack_Chop", CharacterClipFallback.AttackClip("brakk"));
-        Assert.Equal("Ranged_Magic_Shoot", CharacterClipFallback.AttackClip("vexa"));
-        Assert.Equal("Ranged_Bow_Release", CharacterClipFallback.AttackClip("oryn"));
+        Assert.Equal("Sword_Attack", CharacterClipFallback.AttackClip("brakk"));
+        Assert.Equal("Spell1", CharacterClipFallback.AttackClip("vexa"));
+        Assert.Equal("Bow_Attack_Shoot", CharacterClipFallback.AttackClip("oryn"));
         Assert.Equal(
-            "Melee_1H_Attack_Chop",
-            CharacterClipFallback.ResolveClip("Melee_1H_Attack_Chop", ["Melee_1H_Attack_Chop"], "brakk"));
+            "Sword_Attack",
+            CharacterClipFallback.ResolveClip("Sword_Attack", ["Sword_Attack"], "brakk"));
         Assert.Equal(
-            "Melee_1H_Attack_Slice_Diagonal",
-            CharacterClipFallback.ResolveClip("Melee_1H_Attack_Chop", ["Melee_1H_Attack_Slice_Diagonal"], "brakk"));
+            "Sword_AttackFast",
+            CharacterClipFallback.ResolveClip("Sword_Attack", ["Sword_AttackFast"], "brakk"));
         Assert.Equal(
-            "Ranged_Magic_Spellcasting",
-            CharacterClipFallback.ResolveClip("Ranged_Magic_Shoot", ["Ranged_Magic_Spellcasting"], "vexa"));
+            "Spell2",
+            CharacterClipFallback.ResolveClip("Spell1", ["Spell2"], "vexa"));
         Assert.Equal(
-            "Ranged_Bow_Draw",
-            CharacterClipFallback.ResolveClip("Ranged_Bow_Release", ["Ranged_Bow_Draw"], "oryn"));
-        Assert.Null(CharacterClipFallback.ResolveClip("Ranged_Bow_Release", ["Idle_A"], "oryn"));
-        Assert.Equal("Death_A", CharacterClipFallback.ResolveClip(CharacterClipFallback.DeathClip, ["Death_A", "Death_B"]));
-        Assert.Equal("Death_B", CharacterClipFallback.ResolveClip(CharacterClipFallback.DeathClip, ["Death_B"]));
-        Assert.Equal("Death_A_Pose", CharacterClipFallback.DeathHoldFor("Death_A"));
-        Assert.Equal("Death_B_Pose", CharacterClipFallback.DeathHoldFor("Death_B"));
-        Assert.Equal("Death_B_Pose", CharacterClipFallback.ResolveClip(CharacterClipFallback.DeathHoldClip, ["Death_B_Pose"]));
-        Assert.Null(CharacterClipFallback.ResolveClip(CharacterClipFallback.DeathClip, ["Idle_A"]));
+            "Bow_Attack_Draw",
+            CharacterClipFallback.ResolveClip("Bow_Attack_Shoot", ["Bow_Attack_Draw"], "oryn"));
+        Assert.Null(CharacterClipFallback.ResolveClip("Bow_Attack_Shoot", ["Idle"], "oryn"));
+        Assert.Equal("Death", CharacterClipFallback.ResolveClip(CharacterClipFallback.DeathClip, ["Death"]));
+        Assert.Equal("Death_Pose", CharacterClipFallback.DeathHoldFor("Death"));
+        Assert.Null(CharacterClipFallback.ResolveClip(CharacterClipFallback.DeathHoldClip, ["Death"]));
+        Assert.Null(CharacterClipFallback.ResolveClip(CharacterClipFallback.DeathClip, ["Idle"]));
         Assert.Equal(1, CharacterClipFallback.AttackSpeed(0.5, 0.6));
         Assert.Equal(1.333 / 0.25, CharacterClipFallback.AttackSpeed(1.333, 0.25), 3);
         Assert.False(CharacterClipFallback.ShouldLoop(CharacterClipFallback.DeathClip));
