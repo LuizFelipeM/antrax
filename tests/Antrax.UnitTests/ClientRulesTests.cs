@@ -1,3 +1,4 @@
+using System.IO;
 using Antrax.Client;
 using Antrax.Protocol;
 
@@ -177,8 +178,10 @@ public sealed class ClientRulesTests
     {
         Assert.Equal(60, ArenaMap.WidthMeters);
         Assert.Equal(36, ArenaMap.DepthMeters);
-        Assert.Equal(27, ArenaMap.CameraHeightMeters);
-        Assert.Equal(18, ArenaMap.CameraViewHeightMeters);
+        Assert.Equal(45, ArenaMap.CameraYawDegrees);
+        Assert.Equal(36, ArenaMap.CameraPitchDownDegrees);
+        Assert.Equal(16, ArenaMap.CameraHeightMeters);
+        Assert.Equal(8.5, ArenaMap.CameraViewHeightMeters);
         Assert.Equal(1.8f, ArenaCamera.BodyHeight);
         Assert.Equal(0.525f, ArenaCamera.BodyRadius);
         Assert.Equal(0.6, Characters.HitboxRadiusMeters);
@@ -194,50 +197,136 @@ public sealed class ClientRulesTests
     [Fact]
     public void MissingClipsFallBackWithoutACapsule()
     {
-        Assert.Equal("res://assets/characters/bodies/Knight.glb", CharacterClipFallback.BodyPath("brakk", fallback: false));
-        Assert.Equal("res://assets/characters/bodies/Mage.glb", CharacterClipFallback.BodyPath("vexa", fallback: false));
-        Assert.Equal("res://assets/characters/bodies/Ranger.glb", CharacterClipFallback.BodyPath("oryn", fallback: false));
-        Assert.Equal("res://assets/character-fallback/Rogue.glb", CharacterClipFallback.BodyPath("brakk", fallback: true));
-        Assert.Contains("sword_1handed", CharacterClipFallback.WeaponPaths("brakk")[0], StringComparison.Ordinal);
-        Assert.Contains("shield_round", CharacterClipFallback.WeaponPaths("brakk")[1], StringComparison.Ordinal);
-        Assert.Equal("Idle_A", CharacterClipFallback.ResolveClip(CharacterClipFallback.IdleClip, ["Idle_A", "Walking_A"]));
-        Assert.Equal("Walking_A", CharacterClipFallback.ResolveClip(CharacterClipFallback.WalkClip, ["Idle_A", "Walking_A"]));
-        Assert.Equal("Idle_B", CharacterClipFallback.ResolveClip(CharacterClipFallback.IdleClip, ["Idle_B"]));
-        Assert.Equal("Idle_A", CharacterClipFallback.ResolveClip(CharacterClipFallback.WalkClip, ["Idle_A"]));
+        Assert.Equal("res://assets/characters/bodies/Warrior.fbx", CharacterClipFallback.BodyPath("brakk", fallback: false));
+        Assert.Equal("res://assets/characters/bodies/Wizard.fbx", CharacterClipFallback.BodyPath("vexa", fallback: false));
+        Assert.Equal("res://assets/characters/bodies/Ranger.fbx", CharacterClipFallback.BodyPath("oryn", fallback: false));
+        Assert.Equal("res://assets/character-fallback/Rogue.fbx", CharacterClipFallback.BodyPath("brakk", fallback: true));
+        Assert.Empty(CharacterClipFallback.WeaponPaths("brakk"));
+        Assert.DoesNotContain("shield", string.Join(",", CharacterClipFallback.WeaponPaths("brakk")), StringComparison.OrdinalIgnoreCase);
+        Assert.Equal("Idle_Weapon", CharacterClipFallback.ResolveClip(CharacterClipFallback.IdleClip, ["Idle_Weapon", "Walk"]));
+        Assert.Equal("Idle_Weapon", CharacterClipFallback.ResolveClip(CharacterClipFallback.IdleClip, ["Idle", "Idle_Weapon"]));
+        Assert.Equal("Walk", CharacterClipFallback.ResolveClip(CharacterClipFallback.WalkClip, ["Idle_Weapon", "Walk"]));
+        Assert.Equal("Idle", CharacterClipFallback.ResolveClip(CharacterClipFallback.IdleClip, ["Idle"]));
+        Assert.Equal("Idle_Weapon", CharacterClipFallback.ResolveClip(CharacterClipFallback.WalkClip, ["Idle_Weapon"]));
         Assert.Null(CharacterClipFallback.ResolveClip(CharacterClipFallback.IdleClip, []));
+        Assert.Equal("Idle", CharacterClipFallback.ShortClipName("CharacterArmature|Idle"));
+        Assert.Equal("Idle_Weapon", CharacterClipFallback.ShortClipName("CharacterArmature|Idle_Weapon"));
+        Assert.Equal("Sword_Attack", CharacterClipFallback.ShortClipName("CharacterArmature|Sword_Attack"));
+        Assert.Equal("Ranger_Bow_Texture.png", CharacterClipFallback.TextureFile("Bow_Texture"));
+        Assert.Equal("Warrior_Texture.png", CharacterClipFallback.TextureFile("Warrior_Texture"));
+        Assert.Equal("Wizard_Staff_Texture.png", CharacterClipFallback.TextureFile("Wizard_Staff_Texture"));
         Assert.DoesNotContain("capsule", CharacterClipFallback.BodyPath("vexa", fallback: true), StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]
     public void AttackAndDeathClipsFallBackWithoutACapsule()
     {
-        Assert.Equal("Melee_1H_Attack_Chop", CharacterClipFallback.AttackClip("brakk"));
-        Assert.Equal("Ranged_Magic_Shoot", CharacterClipFallback.AttackClip("vexa"));
-        Assert.Equal("Ranged_Bow_Release", CharacterClipFallback.AttackClip("oryn"));
+        Assert.Equal("Sword_Attack", CharacterClipFallback.AttackClip("brakk"));
+        Assert.Equal("Spell1", CharacterClipFallback.AttackClip("vexa"));
+        Assert.Equal("Bow_Attack_Shoot", CharacterClipFallback.AttackClip("oryn"));
         Assert.Equal(
-            "Melee_1H_Attack_Chop",
-            CharacterClipFallback.ResolveClip("Melee_1H_Attack_Chop", ["Melee_1H_Attack_Chop"], "brakk"));
+            "Sword_Attack",
+            CharacterClipFallback.ResolveClip("Sword_Attack", ["Sword_Attack"], "brakk"));
         Assert.Equal(
-            "Melee_1H_Attack_Slice_Diagonal",
-            CharacterClipFallback.ResolveClip("Melee_1H_Attack_Chop", ["Melee_1H_Attack_Slice_Diagonal"], "brakk"));
+            "Sword_AttackFast",
+            CharacterClipFallback.ResolveClip("Sword_Attack", ["Sword_AttackFast"], "brakk"));
         Assert.Equal(
-            "Ranged_Magic_Spellcasting",
-            CharacterClipFallback.ResolveClip("Ranged_Magic_Shoot", ["Ranged_Magic_Spellcasting"], "vexa"));
+            "Spell2",
+            CharacterClipFallback.ResolveClip("Spell1", ["Spell2"], "vexa"));
         Assert.Equal(
-            "Ranged_Bow_Draw",
-            CharacterClipFallback.ResolveClip("Ranged_Bow_Release", ["Ranged_Bow_Draw"], "oryn"));
-        Assert.Null(CharacterClipFallback.ResolveClip("Ranged_Bow_Release", ["Idle_A"], "oryn"));
-        Assert.Equal("Death_A", CharacterClipFallback.ResolveClip(CharacterClipFallback.DeathClip, ["Death_A", "Death_B"]));
-        Assert.Equal("Death_B", CharacterClipFallback.ResolveClip(CharacterClipFallback.DeathClip, ["Death_B"]));
-        Assert.Equal("Death_A_Pose", CharacterClipFallback.DeathHoldFor("Death_A"));
-        Assert.Equal("Death_B_Pose", CharacterClipFallback.DeathHoldFor("Death_B"));
-        Assert.Equal("Death_B_Pose", CharacterClipFallback.ResolveClip(CharacterClipFallback.DeathHoldClip, ["Death_B_Pose"]));
-        Assert.Null(CharacterClipFallback.ResolveClip(CharacterClipFallback.DeathClip, ["Idle_A"]));
+            "Bow_Attack_Draw",
+            CharacterClipFallback.ResolveClip("Bow_Attack_Shoot", ["Bow_Attack_Draw"], "oryn"));
+        Assert.Null(CharacterClipFallback.ResolveClip("Bow_Attack_Shoot", ["Idle"], "oryn"));
+        Assert.Equal("Death", CharacterClipFallback.ResolveClip(CharacterClipFallback.DeathClip, ["Death"]));
+        Assert.Equal("Death_Pose", CharacterClipFallback.DeathHoldFor("Death"));
+        Assert.Null(CharacterClipFallback.ResolveClip(CharacterClipFallback.DeathHoldClip, ["Death"]));
+        Assert.Null(CharacterClipFallback.ResolveClip(CharacterClipFallback.DeathClip, ["Idle"]));
         Assert.Equal(1, CharacterClipFallback.AttackSpeed(0.5, 0.6));
         Assert.Equal(1.333 / 0.25, CharacterClipFallback.AttackSpeed(1.333, 0.25), 3);
         Assert.False(CharacterClipFallback.ShouldLoop(CharacterClipFallback.DeathClip));
         Assert.True(CharacterClipFallback.ShouldLoop(CharacterClipFallback.IdleClip));
         Assert.DoesNotContain("capsule", CharacterClipFallback.AttackClip("brakk"), StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void TeamTintKeepsCostumeReadableAndTeamHue()
+    {
+        var robe = new Godot.Color(0.14f, 0.20f, 0.43f);
+        var hat = new Godot.Color(0.82f, 0.84f, 0.86f);
+        var gold = new Godot.Color(0.72f, 0.55f, 0.18f);
+        var staffGold = new Godot.Color(0.70f, 0.50f, 0.16f);
+        var staffDark = new Godot.Color(0.16f, 0.19f, 0.23f);
+        var bowDark = new Godot.Color(0.25f, 0.24f, 0.11f);
+        var warriorDark = new Godot.Color(0.22f, 0.20f, 0.16f);
+        var localTeam = new Godot.Color(0.25f, 0.72f, 0.35f);
+        var localRobe = CharacterView.ReadableAlbedo(robe, localTeam);
+        var teammateRobe = CharacterView.ReadableAlbedo(robe, MatchHudModel.TeamBlue);
+        var enemyRobe = CharacterView.ReadableAlbedo(robe, MatchHudModel.TeamRed);
+        var localHat = CharacterView.ReadableAlbedo(hat, localTeam);
+        var localGold = CharacterView.ReadableAlbedo(gold, localTeam);
+        var localStaff = CharacterView.ReadableAlbedo(staffGold, localTeam, weapon: true);
+        var localStaffDark = CharacterView.ReadableAlbedo(staffDark, localTeam, weapon: true);
+        var localBowDark = CharacterView.ReadableAlbedo(bowDark, localTeam, weapon: true);
+        var localWarrior = CharacterView.ReadableAlbedo(warriorDark, localTeam);
+        Assert.True(localRobe.G > localRobe.R && localRobe.G > localRobe.B);
+        Assert.True(teammateRobe.B > teammateRobe.R && teammateRobe.B > teammateRobe.G);
+        Assert.True(enemyRobe.R > enemyRobe.G && enemyRobe.R > enemyRobe.B);
+        Assert.True(localRobe.G > 0.30f && localHat.G > localRobe.G);
+        Assert.True(teammateRobe.B > 0.40f && enemyRobe.R > 0.35f);
+        Assert.True(localGold.R > localRobe.R && localGold.G > localRobe.G);
+        Assert.True(Luma(localRobe) > 0.28f && Luma(localWarrior) > 0.28f);
+        Assert.True(localHat.G > localRobe.G + 0.08f);
+        Assert.True(localStaff.R > localStaff.B && localStaff.R > 0.45f);
+        Assert.True(Luma(localStaffDark) > 0.28f && localStaffDark.R > 0.20f);
+        Assert.True(Luma(localBowDark) > 0.28f && localBowDark.R > localBowDark.B);
+        Assert.True(CharacterView.IsHeldWeapon("Wizard_Staff_Texture"));
+        Assert.True(CharacterView.IsHeldWeapon("Warrior_Sword_Texture"));
+        Assert.True(CharacterView.IsHeldWeapon("Bow_Texture"));
+        Assert.False(CharacterView.IsHeldWeapon("Wizard_Texture"));
+        Assert.Equal(0.68f, CharacterView.BodyTeamMix);
+        Assert.Equal(0.18f, CharacterView.WeaponTeamMix);
+        Assert.Equal(0.40f, CharacterView.WeaponLiftGamma);
+        Assert.Equal(1.15f, CharacterView.WeaponGain);
+    }
+
+    [Fact]
+    public void TeamShaderKeepsTheSameRecolorWeights()
+    {
+        var shader = File.ReadAllText(Path.Combine(FindRepoRoot(), "client", "shaders", "character_team.gdshader"));
+        Assert.Contains("uniform float team_mix = 0.68;", shader, StringComparison.Ordinal);
+        Assert.Contains("uniform float lift_gamma = 0.48;", shader, StringComparison.Ordinal);
+        Assert.Contains("uniform float body_gain = 1.08;", shader, StringComparison.Ordinal);
+        Assert.Contains("pow(max(tex.rgb, vec3(0.0)), vec3(lift_gamma))", shader, StringComparison.Ordinal);
+        Assert.Contains("mix(vec3(1.0), team_color.rgb, team_mix)", shader, StringComparison.Ordinal);
+        Assert.Contains("uniform vec4 team_color", shader, StringComparison.Ordinal);
+        Assert.DoesNotContain("CONTRAST", shader, StringComparison.Ordinal);
+        Assert.Equal(0.48f, CharacterView.LiftGamma);
+        Assert.Equal(0.40f, CharacterView.WeaponLiftGamma);
+        Assert.Equal(1.08f, CharacterView.BodyGain);
+        Assert.Equal(1.15f, CharacterView.WeaponGain);
+        Assert.Equal(0.68f, CharacterView.BodyTeamMix);
+        Assert.Equal(0.18f, CharacterView.WeaponTeamMix);
+    }
+
+    private static float Luma(Godot.Color color)
+    {
+        return (0.2126f * color.R) + (0.7152f * color.G) + (0.0722f * color.B);
+    }
+
+    private static string FindRepoRoot()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir is not null)
+        {
+            if (File.Exists(Path.Combine(dir.FullName, "Antrax.slnx")))
+            {
+                return dir.FullName;
+            }
+
+            dir = dir.Parent;
+        }
+
+        throw new InvalidOperationException("Could not find the repository root.");
     }
 
     [Fact]

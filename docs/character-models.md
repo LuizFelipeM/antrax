@@ -2,53 +2,53 @@
 
 [Back to index](index.md)
 
-This page records the character-model cuts for Antrax. Players are KayKit Adventurers bodies, not capsules. The C# server still owns position, hits, and speed. The Godot client draws the bodies, turns them toward aim, and plays idle, walk, basic attack, and death.
+This page records the character-model cuts for Antrax. Players are Quaternius RPG Character Pack bodies, not capsules. The C# server still owns position, hits, and speed. The Godot client draws the bodies, turns them toward aim, and plays idle, walk, basic attack, and death.
 
 Before any harness run, install a .NET 10 SDK. A `dotnet` runtime alone is not enough, because `global.json` requires SDK 10.0.100. Godot .NET is required to run the client.
 
 ## Purpose
 
-Combat and the arena stay on [Combat, input, and death](combat-input-death.md) and [Isometric arena](isometric-arena.md). This cut replaces the old capsule drawing and grows the playable world by 1.5 so a standing body reads at 1.8 m. The camera view stays 18 m tall, so the larger bodies fill more of the screen.
+Combat and the arena stay on [Combat, input, and death](combat-input-death.md) and [Isometric arena](isometric-arena.md). This cut keeps the 1.5 world scale so a standing body reads at 1.8 m. The camera view is 8.5 m tall, so those bodies and their weapons read at the Battlerite on-screen scale.
 
 ## Bodies
 
-The free KayKit Adventurers 2.0 files are CC0. Credit is optional. The files live under `client/assets/characters/`. Extra-tier bodies are not used.
+The free Quaternius RPG Character Pack files are CC0. Credit is optional. The pack `License.txt` stays with the imported files under `client/assets/characters/` and `client/assets/character-fallback/`. The official free download lists glTF, and Google Drive refused that glTF with a quota error, so this cut imports the free FBX files. Pack textures live in `client/assets/characters/Textures/`, because the FBX materials arrive with no albedo texture until that path is bound. Imported clip names keep the `CharacterArmature|` prefix. The client plays the short names `Idle_Weapon`, `Walk`, `Sword_Attack`, `Spell1`, `Bow_Attack_Shoot`, and `Death`.
 
 | Character | Body | Held items |
 | --- | --- | --- |
-| Brakk | Knight | One-handed sword and round shield |
-| Vexa | Mage | Wand |
-| Oryn | Ranger | Bow |
+| Brakk | Warrior | One-handed sword. The left arm stays in a shield guard. No shield mesh is drawn yet |
+| Vexa | Wizard | Staff, already on the body. The pack has no wand |
+| Oryn | Ranger | Bow, already on the body |
 
-A player who has not picked yet draws as the Mage, matching Vexa's fallback movement speed. Local player bodies stay green. Teammates stay blue. Enemies stay red. The costume still shows through that tint.
+A player who has not picked yet draws as the Wizard, matching Vexa's fallback movement speed. Local player bodies stay green. Teammates stay blue. Enemies stay red. The pack materials ignore imported vertex color and draw unshaded. A team recolor lifts the dark Quaternius texels, then multiplies them by the team color mixed toward white, so skin, cloth, armor, and Brakk's shield-guard arm stay visible at the match camera. Held weapons keep more of the pack colors, with a lighter team mix and a stronger lift, so the staff and bow stay visible.
 
-Brakk holds a sword and a shield. Blood Sword is the RMB throw. Combat numbers for that throw stay the settled damage, cooldown, and cast time.
+Brakk holds a sword. Blood Sword is the RMB throw. Combat numbers for that throw stay the settled damage, cooldown, and cast time.
 
 ## Facing, idle, walk, attack, and death
 
-Each body turns toward the aim point. Idle plays `Idle_A`. Walk plays `Walking_A` while the snapshot position changes. Root motion stays off. The server pose stays the body position.
+Each body turns toward the aim point. Idle plays `Idle_Weapon`. Walk plays `Walk` while the snapshot position changes. Root motion stays off. The server pose stays the body position.
 
 LMB and RMB are both basic attacks. When `attackCount` rises, or when the RMB cooldown rises, the body plays that character's attack clip. Oryn's RMB recast spends bow charges without restarting that cooldown, so a drop in charges also plays the same clip. If the clip is longer than that character's LMB cooldown, playback speeds up so the next attack can start.
 
 | Character | Attack clip |
 | --- | --- |
-| Brakk | `Melee_1H_Attack_Chop` |
-| Vexa | `Ranged_Magic_Shoot` |
-| Oryn | `Ranged_Bow_Release` |
+| Brakk | `Sword_Attack` |
+| Vexa | `Spell1` |
+| Oryn | `Bow_Attack_Shoot` |
 
-A death in a live round plays `Death_A`, then holds `Death_A_Pose`. The body turns gray and is not flattened. Outside a live round the body stands again.
+A death in a live round plays `Death`, then holds the last frame of that clip. The body turns gray and is not flattened. Outside a live round the body stands again.
 
-Idle, walk, and death come from the Adventurers Rig_Medium files. Attack clips come from the free KayKit Character Animations 1.1 Rig_Medium libraries, which share that skeleton. Both packs are CC0.
+Each body file already contains its own clips. Imported names may include the armature prefix `CharacterArmature|`. The client plays the short clip name.
 
 ## Fallback
 
-Missing-body and missing-clip stand-ins live in `client/scripts/CharacterClipFallback.cs` and `client/assets/character-fallback/`. That script only names the stand-in body, the held items, and the clip to play when the requested clip is missing. It does not draw the arena or apply combat.
+Missing-body and missing-clip stand-ins live in `client/scripts/CharacterClipFallback.cs` and `client/assets/character-fallback/`. That script only names the stand-in body, the texture file, and the clip to play when the requested clip is missing. It does not draw the arena or apply combat.
 
-- A missing character body uses the Rogue stand-in, still tinted and still holding that character's items.
-- A missing idle clip holds the rest pose. `Idle_B` is used when `Idle_A` is missing.
-- A missing walk clip keeps idle and lets the server position slide the body. `Walking_B` or `Walking_C` is used when `Walking_A` is missing.
-- A missing Brakk attack uses `Melee_1H_Attack_Slice_Diagonal`, then `Melee_2H_Attack_Chop`. A missing Vexa attack uses `Ranged_Magic_Spellcasting`, then `Ranged_Magic_Raise`. A missing Oryn attack uses `Ranged_Bow_Draw`, then `Ranged_Bow_Aiming_Idle`.
-- A missing `Death_A` plays `Death_B` and holds `Death_B_Pose`. If both death clips are missing, the body holds its last pose and turns gray.
+- A missing character body uses the Rogue stand-in, still tinted. The pack weapons stay on that stand-in body.
+- A missing idle clip holds the rest pose. `Idle` is used when `Idle_Weapon` is missing.
+- A missing walk clip keeps idle and lets the server position slide the body.
+- A missing Brakk attack uses `Sword_AttackFast`, then `Punch`. A missing Vexa attack uses `Spell2`, then `Staff_Attack`. A missing Oryn attack uses `Bow_Attack_Draw`, then `Punch`.
+- A missing `Death` holds the last pose and turns gray.
 - A missing clip or body never brings back a capsule.
 
 ## Scale
@@ -58,13 +58,14 @@ Missing-body and missing-clip stand-ins live in `client/scripts/CharacterClipFal
 | Body height | 1.8 m |
 | Drawn body radius | 0.525 m |
 | Hitbox and move circle | 0.6 m |
-| Camera height | 27 m |
-| Camera view height | 18 m |
+| Camera height | 16 m |
+| Camera pitch down | 36 degrees |
+| Camera view height | 8.5 m |
 | Arena, speeds, ranges, hitboxes, cover, bomb reaches, and overlays | Grown by 1.5 from the previous playtest values |
 
 Names, health bars, the carried bomb, the local ring, and the camera body box follow the new height. A hat or a raised weapon may rise above 1.8 m. The camera box uses 2.2 m so the head stays on screen.
 
-Skill rings, trails, and extra skill drawings are not part of this cut. The existing melee swing, projectiles, and floor rings stay. Q, E, SPACE, and F do not play a body attack clip yet.
+Skill rings, trails, and extra skill drawings are not part of this cut. The existing melee swing, projectiles, and floor rings stay. Floor rings stay depth-tested so the body hides the far arc. Q, E, SPACE, and F do not play a body attack clip yet.
 
 ## Related pages
 

@@ -6,52 +6,39 @@ namespace Antrax.Client;
 /// </summary>
 internal static class CharacterClipFallback
 {
-    public const string IdleClip = "Idle_A";
-    public const string WalkClip = "Walking_A";
-    public const string DeathClip = "Death_A";
-    public const string DeathHoldClip = "Death_A_Pose";
+    public const string IdleClip = "Idle_Weapon";
+    public const string WalkClip = "Walk";
+    public const string DeathClip = "Death";
+    public const string DeathHoldClip = "Death_Pose";
 
     public static string BodyPath(string? characterId, bool fallback)
     {
         if (fallback)
         {
-            return "res://assets/character-fallback/Rogue.glb";
+            return "res://assets/character-fallback/Rogue.fbx";
         }
 
         return characterId switch
         {
-            "brakk" => "res://assets/characters/bodies/Knight.glb",
-            "oryn" => "res://assets/characters/bodies/Ranger.glb",
-            _ => "res://assets/characters/bodies/Mage.glb",
+            "brakk" => "res://assets/characters/bodies/Warrior.fbx",
+            "oryn" => "res://assets/characters/bodies/Ranger.fbx",
+            _ => "res://assets/characters/bodies/Wizard.fbx",
         };
     }
 
     public static IReadOnlyList<string> WeaponPaths(string? characterId)
     {
-        return characterId switch
-        {
-            "brakk" =>
-            [
-                "res://assets/characters/weapons/sword_1handed.gltf",
-                "res://assets/characters/weapons/shield_round.gltf",
-            ],
-            "oryn" => ["res://assets/characters/weapons/bow_withString.gltf"],
-            _ => ["res://assets/characters/weapons/wand.gltf"],
-        };
+        _ = characterId;
+        return [];
     }
 
-    public static IReadOnlyList<string> WeaponBones(string? characterId)
+    /// <summary>
+    /// Texture file for an imported material. Bow uses the pack bow texture.
+    /// </summary>
+    public static string TextureFile(string materialName)
     {
-        return characterId == "brakk" ? ["handslot.r", "handslot.l"] : ["handslot.r"];
+        return materialName == "Bow_Texture" ? "Ranger_Bow_Texture.png" : materialName + ".png";
     }
-
-    public static IReadOnlyList<string> AnimationLibraryPaths { get; } =
-    [
-        "res://assets/characters/animations/Rig_Medium_General.glb",
-        "res://assets/characters/animations/Rig_Medium_MovementBasic.glb",
-        "res://assets/characters/animations/Rig_Medium_CombatMelee.glb",
-        "res://assets/characters/animations/Rig_Medium_CombatRanged.glb",
-    ];
 
     /// <summary>
     /// Basic-attack clip for that character. Brakk holds a one-handed sword.
@@ -60,17 +47,15 @@ internal static class CharacterClipFallback
     {
         return characterId switch
         {
-            "brakk" => "Melee_1H_Attack_Chop",
-            "oryn" => "Ranged_Bow_Release",
-            _ => "Ranged_Magic_Shoot",
+            "brakk" => "Sword_Attack",
+            "oryn" => "Bow_Attack_Shoot",
+            _ => "Spell1",
         };
     }
 
     public static bool ShouldLoop(string clip)
     {
-        return clip == IdleClip
-            || clip == "Idle_B"
-            || clip.StartsWith("Walking_", StringComparison.Ordinal);
+        return clip is IdleClip or "Idle" or "Idle_Attacking" or WalkClip;
     }
 
     /// <summary>
@@ -88,12 +73,24 @@ internal static class CharacterClipFallback
 
     public static string DeathHoldFor(string? playedDeath)
     {
-        return playedDeath == "Death_B" ? "Death_B_Pose" : DeathHoldClip;
+        _ = playedDeath;
+        return DeathHoldClip;
+    }
+
+    /// <summary>
+    /// Imported clips may be named CharacterArmature|Idle_Weapon. Gameplay uses the short name.
+    /// </summary>
+    public static string ShortClipName(string animationName)
+    {
+        var split = animationName.LastIndexOf('|');
+        return split >= 0 && split < animationName.Length - 1
+            ? animationName[(split + 1)..]
+            : animationName;
     }
 
     /// <summary>
     /// Picks a loaded clip. Missing idle holds the rest pose. Missing walk keeps idle.
-    /// A missing attack clip uses that character's stand-in. A missing death clip uses Death_B.
+    /// A missing attack clip uses that character's stand-in. A missing death clip holds the last pose.
     /// </summary>
     public static string? ResolveClip(string requested, IReadOnlyCollection<string> available)
     {
@@ -109,34 +106,16 @@ internal static class CharacterClipFallback
 
         if (requested == WalkClip)
         {
-            foreach (var walk in new[] { "Walking_B", "Walking_C" })
-            {
-                if (available.Contains(walk))
-                {
-                    return walk;
-                }
-            }
-
             return ResolveClip(IdleClip, available);
         }
 
         if (requested == IdleClip)
         {
-            return available.Contains("Idle_B") ? "Idle_B" : null;
+            return available.Contains("Idle") ? "Idle" : null;
         }
 
-        if (requested == DeathClip)
+        if (requested == DeathClip || requested == DeathHoldClip)
         {
-            return available.Contains("Death_B") ? "Death_B" : null;
-        }
-
-        if (requested == DeathHoldClip || requested == "Death_B_Pose")
-        {
-            if (requested == DeathHoldClip && available.Contains("Death_B_Pose"))
-            {
-                return "Death_B_Pose";
-            }
-
             return null;
         }
 
@@ -156,24 +135,24 @@ internal static class CharacterClipFallback
 
     private static bool IsAttackStandIn(string requested)
     {
-        return requested is "Melee_1H_Attack_Chop"
-            or "Melee_1H_Attack_Slice_Diagonal"
-            or "Melee_2H_Attack_Chop"
-            or "Ranged_Magic_Shoot"
-            or "Ranged_Magic_Spellcasting"
-            or "Ranged_Magic_Raise"
-            or "Ranged_Bow_Release"
-            or "Ranged_Bow_Draw"
-            or "Ranged_Bow_Aiming_Idle";
+        return requested is "Sword_Attack"
+            or "Sword_AttackFast"
+            or "Punch"
+            or "Spell1"
+            or "Spell2"
+            or "Staff_Attack"
+            or "Bow_Attack_Shoot"
+            or "Bow_Attack_Draw"
+            or "Dagger_Attack";
     }
 
     private static IReadOnlyList<string> AttackStandIns(string? characterId)
     {
         return characterId switch
         {
-            "brakk" => ["Melee_1H_Attack_Chop", "Melee_1H_Attack_Slice_Diagonal", "Melee_2H_Attack_Chop"],
-            "oryn" => ["Ranged_Bow_Release", "Ranged_Bow_Draw", "Ranged_Bow_Aiming_Idle"],
-            _ => ["Ranged_Magic_Shoot", "Ranged_Magic_Spellcasting", "Ranged_Magic_Raise"],
+            "brakk" => ["Sword_Attack", "Sword_AttackFast", "Punch"],
+            "oryn" => ["Bow_Attack_Shoot", "Bow_Attack_Draw", "Punch"],
+            _ => ["Spell1", "Spell2", "Staff_Attack"],
         };
     }
 }

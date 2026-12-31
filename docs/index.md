@@ -22,7 +22,7 @@ Start here, then follow the page that matches the job.
 | [Server Docker image](docker.md) | Ubuntu-based image for local and online server starts, with the join code passed in at start |
 | [Match and round phases](match-and-round-phases.md) | Lobby, match start, live rounds, the 180-second timer, side swap, late join, first to 3, and return to lobby |
 | [Isometric arena](isometric-arena.md) | Shared 60 by 36 meter map, role spawns, screen-relative WASD, mouse aim, the isometric semi-fixed camera, LMB and RMB basic attacks, and skill inputs |
-| [Character models](character-models.md) | KayKit bodies, aim facing, idle, walk, basic attack, death, the separate missing-clip fallback, and the 1.5 world scale |
+| [Character models](character-models.md) | Quaternius bodies, aim facing, idle, walk, basic attack, death, the separate missing-clip fallback, and the 1.5 world scale |
 | [Round objective](round-objective.md) | Bomb sites, pickup, throw, 3.2-second plant, 40-second secure, 10-second defuse, interrupts, and round-end order |
 | [Combat, input, and death](combat-input-death.md) | Brakk, Vexa, and Oryn, character picks, LMB and RMB basic attacks, hit detection, cover, death, and elimination |
 | [Character skills](character-skills.md) | Settled RMB basic attacks, Q, E, SPACE, and F kits, passives, cover rules, and adjustable playtest numbers |

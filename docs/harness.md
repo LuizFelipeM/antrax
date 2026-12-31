@@ -203,7 +203,7 @@ dotnet run --project src/Antrax.Cli -- lobby-check
 dotnet run --project src/Antrax.Cli -- phase-check
 ```
 
-See [Isometric arena](isometric-arena.md) for the arena rules this check proves. The camera proof runs the Godot client headless and checks yaw 45 degrees, 30 degrees down, height 27 meters, a view 18 meters tall, character follow, mouse follow up to the edge-visibility limit for the whole body, and a still cursor that settles short of the edge. The bomb is built.
+See [Isometric arena](isometric-arena.md) for the arena rules this check proves. The camera proof runs the Godot client headless and checks yaw 45 degrees, 36 degrees down, height 16 meters, a view 8.5 meters tall, character follow, mouse follow up to the edge-visibility limit for the whole body, and a still cursor that settles short of the edge. The bomb is built.
 
 ## Combat check
 

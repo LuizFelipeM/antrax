@@ -139,7 +139,7 @@ For the first 2 seconds of each live round, the screen shows **Round N** and the
 | Resizing | Allowed, with the HUD scaled from a 1280 by 720 layout |
 | Also supported | 960 by 540 |
 | Smallest size | 640 by 360 |
-| Camera view | 18 m tall, unchanged |
+| Camera view | 8.5 m tall |
 
 960 by 540 lets four windows fit on a 1920 by 1080 screen when several clients run on one machine. The HUD and the lobby panel scale with the window. HUD elements are anchored to the screen edges and ignore mouse input, so clicking over them still attacks.
 
