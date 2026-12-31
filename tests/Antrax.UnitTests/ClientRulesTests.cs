@@ -178,8 +178,10 @@ public sealed class ClientRulesTests
     {
         Assert.Equal(60, ArenaMap.WidthMeters);
         Assert.Equal(36, ArenaMap.DepthMeters);
-        Assert.Equal(27, ArenaMap.CameraHeightMeters);
-        Assert.Equal(18, ArenaMap.CameraViewHeightMeters);
+        Assert.Equal(45, ArenaMap.CameraYawDegrees);
+        Assert.Equal(48, ArenaMap.CameraPitchDownDegrees);
+        Assert.Equal(16, ArenaMap.CameraHeightMeters);
+        Assert.Equal(10, ArenaMap.CameraViewHeightMeters);
         Assert.Equal(1.8f, ArenaCamera.BodyHeight);
         Assert.Equal(0.525f, ArenaCamera.BodyRadius);
         Assert.Equal(0.6, Characters.HitboxRadiusMeters);
