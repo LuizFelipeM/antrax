@@ -11,6 +11,16 @@ namespace Antrax.Client;
 internal sealed partial class CharacterView : Node3D
 {
     private const float WalkMoveMeters = 0.02f;
+    private const string TeamShaderPath = "res://shaders/character_team.gdshader";
+    internal const float TeamTintMix = 0.68f;
+    internal const float LiftGamma = 0.48f;
+    internal const float WeaponLiftGamma = 0.40f;
+    internal const float BodyGain = 1.08f;
+    internal const float WeaponGain = 1.15f;
+    internal const float BodyTeamMix = 0.68f;
+    internal const float WeaponTeamMix = 0.18f;
+
+    private static Shader? _teamShader;
 
     private Node3D? _model;
     private AnimationPlayer? _player;
@@ -178,27 +188,25 @@ internal sealed partial class CharacterView : Node3D
                     continue;
                 }
 
-                if (standard.AlbedoTexture is not null)
-                {
-                    continue;
-                }
-
-                var file = CharacterClipFallback.TextureFile(standard.ResourceName);
-                var texturePath = packFolder.PathJoin(file);
-                if (!ResourceLoader.Exists(texturePath))
-                {
-                    texturePath = bodyFolder.PathJoin(file);
-                }
-
-                if (!ResourceLoader.Exists(texturePath))
-                {
-                    continue;
-                }
-
                 var copy = (StandardMaterial3D)standard.Duplicate();
-                copy.AlbedoTexture = GD.Load<Texture2D>(texturePath);
-                copy.TextureFilter = BaseMaterial3D.TextureFilterEnum.Nearest;
-                mesh.SetSurfaceOverrideMaterial(surface, copy);
+                if (copy.AlbedoTexture is null)
+                {
+                    var file = CharacterClipFallback.TextureFile(standard.ResourceName);
+                    var texturePath = packFolder.PathJoin(file);
+                    if (!ResourceLoader.Exists(texturePath))
+                    {
+                        texturePath = bodyFolder.PathJoin(file);
+                    }
+
+                    if (ResourceLoader.Exists(texturePath))
+                    {
+                        copy.AlbedoTexture = GD.Load<Texture2D>(texturePath);
+                    }
+                }
+
+                PreparePackMaterial(copy);
+                var weapon = IsHeldWeapon(standard.ResourceName) || IsHeldWeapon(mesh.Name);
+                mesh.SetSurfaceOverrideMaterial(surface, TeamMaterial(copy, weapon) ?? (Material)copy);
             }
         }
 
@@ -471,6 +479,100 @@ internal sealed partial class CharacterView : Node3D
         _skeleton.SetBonePoseRotation(index, _skeleton.GetBonePoseRotation(index) * extra);
     }
 
+    /// <summary>
+    /// Mixes the team color with white so an untextured pack material stays visible.
+    /// </summary>
+    internal static Color ReadableTint(Color tint)
+    {
+        return Colors.White.Lerp(tint, TeamTintMix);
+    }
+
+    /// <summary>
+    /// Held sword, staff, and bow materials keep more of the pack texture.
+    /// </summary>
+    internal static bool IsHeldWeapon(string? name)
+    {
+        if (string.IsNullOrEmpty(name))
+        {
+            return false;
+        }
+
+        return name.Contains("Sword", StringComparison.OrdinalIgnoreCase)
+            || name.Contains("Staff", StringComparison.OrdinalIgnoreCase)
+            || name.Contains("Bow", StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
+    /// Lifts dark Quaternius texels, then multiplies by a team color mixed toward white.
+    /// The live body uses the same weights in character_team.gdshader.
+    /// Costume contrast stays, and the body still reads green, blue, or red.
+    /// Held weapons keep more pack color and take a stronger lift so the staff and bow stay visible.
+    /// </summary>
+    internal static Color ReadableAlbedo(Color texture, Color team, bool weapon = false)
+    {
+        var gamma = weapon ? WeaponLiftGamma : LiftGamma;
+        var gain = weapon ? WeaponGain : BodyGain;
+        var teamMix = weapon ? WeaponTeamMix : BodyTeamMix;
+        var lifted = new Color(
+            Math.Clamp(MathF.Pow(Math.Clamp(texture.R, 0f, 1f), gamma) * gain, 0f, 1f),
+            Math.Clamp(MathF.Pow(Math.Clamp(texture.G, 0f, 1f), gamma) * gain, 0f, 1f),
+            Math.Clamp(MathF.Pow(Math.Clamp(texture.B, 0f, 1f), gamma) * gain, 0f, 1f),
+            texture.A);
+        var tint = Colors.White.Lerp(team, teamMix);
+        return new Color(
+            Math.Clamp(lifted.R * tint.R, 0f, 1f),
+            Math.Clamp(lifted.G * tint.G, 0f, 1f),
+            Math.Clamp(lifted.B * tint.B, 0f, 1f),
+            texture.A);
+    }
+
+    private static void PreparePackMaterial(StandardMaterial3D material)
+    {
+        material.VertexColorUseAsAlbedo = false;
+        material.EmissionEnabled = false;
+        material.ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded;
+        material.TextureFilter = BaseMaterial3D.TextureFilterEnum.Nearest;
+        material.AlbedoColor = Colors.White;
+    }
+
+    private static ShaderMaterial? TeamMaterial(StandardMaterial3D prepared, bool weapon)
+    {
+        if (prepared.AlbedoTexture is null)
+        {
+            return null;
+        }
+
+        var shader = LoadTeamShader();
+        if (shader is null)
+        {
+            return null;
+        }
+
+        var material = new ShaderMaterial { Shader = shader };
+        material.SetShaderParameter("albedo_tex", prepared.AlbedoTexture);
+        material.SetShaderParameter("team_color", Colors.White);
+        material.SetShaderParameter("team_mix", weapon ? WeaponTeamMix : BodyTeamMix);
+        material.SetShaderParameter("lift_gamma", weapon ? WeaponLiftGamma : LiftGamma);
+        material.SetShaderParameter("body_gain", weapon ? WeaponGain : BodyGain);
+        return material;
+    }
+
+    private static Shader? LoadTeamShader()
+    {
+        if (_teamShader is not null)
+        {
+            return _teamShader;
+        }
+
+        if (!ResourceLoader.Exists(TeamShaderPath))
+        {
+            return null;
+        }
+
+        _teamShader = GD.Load<Shader>(TeamShaderPath);
+        return _teamShader;
+    }
+
     private void ApplyTint(Color tint)
     {
         if (_model is null)
@@ -494,10 +596,17 @@ internal sealed partial class CharacterView : Node3D
             for (var surface = 0; surface < count; surface++)
             {
                 var material = mesh.GetActiveMaterial(surface);
+                if (material is ShaderMaterial shader)
+                {
+                    shader.SetShaderParameter("team_color", tint);
+                    continue;
+                }
+
                 if (material is StandardMaterial3D standard)
                 {
                     var copy = (StandardMaterial3D)standard.Duplicate();
-                    copy.AlbedoColor = tint;
+                    PreparePackMaterial(copy);
+                    copy.AlbedoColor = ReadableTint(tint);
                     mesh.SetSurfaceOverrideMaterial(surface, copy);
                 }
             }

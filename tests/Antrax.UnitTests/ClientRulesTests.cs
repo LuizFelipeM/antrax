@@ -1,3 +1,4 @@
+using System.IO;
 using Antrax.Client;
 using Antrax.Protocol;
 
@@ -243,6 +244,87 @@ public sealed class ClientRulesTests
         Assert.False(CharacterClipFallback.ShouldLoop(CharacterClipFallback.DeathClip));
         Assert.True(CharacterClipFallback.ShouldLoop(CharacterClipFallback.IdleClip));
         Assert.DoesNotContain("capsule", CharacterClipFallback.AttackClip("brakk"), StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void TeamTintKeepsCostumeReadableAndTeamHue()
+    {
+        var robe = new Godot.Color(0.14f, 0.20f, 0.43f);
+        var hat = new Godot.Color(0.82f, 0.84f, 0.86f);
+        var gold = new Godot.Color(0.72f, 0.55f, 0.18f);
+        var staffGold = new Godot.Color(0.70f, 0.50f, 0.16f);
+        var staffDark = new Godot.Color(0.16f, 0.19f, 0.23f);
+        var bowDark = new Godot.Color(0.25f, 0.24f, 0.11f);
+        var warriorDark = new Godot.Color(0.22f, 0.20f, 0.16f);
+        var localTeam = new Godot.Color(0.25f, 0.72f, 0.35f);
+        var localRobe = CharacterView.ReadableAlbedo(robe, localTeam);
+        var teammateRobe = CharacterView.ReadableAlbedo(robe, MatchHudModel.TeamBlue);
+        var enemyRobe = CharacterView.ReadableAlbedo(robe, MatchHudModel.TeamRed);
+        var localHat = CharacterView.ReadableAlbedo(hat, localTeam);
+        var localGold = CharacterView.ReadableAlbedo(gold, localTeam);
+        var localStaff = CharacterView.ReadableAlbedo(staffGold, localTeam, weapon: true);
+        var localStaffDark = CharacterView.ReadableAlbedo(staffDark, localTeam, weapon: true);
+        var localBowDark = CharacterView.ReadableAlbedo(bowDark, localTeam, weapon: true);
+        var localWarrior = CharacterView.ReadableAlbedo(warriorDark, localTeam);
+        Assert.True(localRobe.G > localRobe.R && localRobe.G > localRobe.B);
+        Assert.True(teammateRobe.B > teammateRobe.R && teammateRobe.B > teammateRobe.G);
+        Assert.True(enemyRobe.R > enemyRobe.G && enemyRobe.R > enemyRobe.B);
+        Assert.True(localRobe.G > 0.30f && localHat.G > localRobe.G);
+        Assert.True(teammateRobe.B > 0.40f && enemyRobe.R > 0.35f);
+        Assert.True(localGold.R > localRobe.R && localGold.G > localRobe.G);
+        Assert.True(Luma(localRobe) > 0.28f && Luma(localWarrior) > 0.28f);
+        Assert.True(localHat.G > localRobe.G + 0.08f);
+        Assert.True(localStaff.R > localStaff.B && localStaff.R > 0.45f);
+        Assert.True(Luma(localStaffDark) > 0.28f && localStaffDark.R > 0.20f);
+        Assert.True(Luma(localBowDark) > 0.28f && localBowDark.R > localBowDark.B);
+        Assert.True(CharacterView.IsHeldWeapon("Wizard_Staff_Texture"));
+        Assert.True(CharacterView.IsHeldWeapon("Warrior_Sword_Texture"));
+        Assert.True(CharacterView.IsHeldWeapon("Bow_Texture"));
+        Assert.False(CharacterView.IsHeldWeapon("Wizard_Texture"));
+        Assert.Equal(0.68f, CharacterView.BodyTeamMix);
+        Assert.Equal(0.18f, CharacterView.WeaponTeamMix);
+        Assert.Equal(0.40f, CharacterView.WeaponLiftGamma);
+        Assert.Equal(1.15f, CharacterView.WeaponGain);
+    }
+
+    [Fact]
+    public void TeamShaderKeepsTheSameRecolorWeights()
+    {
+        var shader = File.ReadAllText(Path.Combine(FindRepoRoot(), "client", "shaders", "character_team.gdshader"));
+        Assert.Contains("uniform float team_mix = 0.68;", shader, StringComparison.Ordinal);
+        Assert.Contains("uniform float lift_gamma = 0.48;", shader, StringComparison.Ordinal);
+        Assert.Contains("uniform float body_gain = 1.08;", shader, StringComparison.Ordinal);
+        Assert.Contains("pow(max(tex.rgb, vec3(0.0)), vec3(lift_gamma))", shader, StringComparison.Ordinal);
+        Assert.Contains("mix(vec3(1.0), team_color.rgb, team_mix)", shader, StringComparison.Ordinal);
+        Assert.Contains("uniform vec4 team_color", shader, StringComparison.Ordinal);
+        Assert.DoesNotContain("CONTRAST", shader, StringComparison.Ordinal);
+        Assert.Equal(0.48f, CharacterView.LiftGamma);
+        Assert.Equal(0.40f, CharacterView.WeaponLiftGamma);
+        Assert.Equal(1.08f, CharacterView.BodyGain);
+        Assert.Equal(1.15f, CharacterView.WeaponGain);
+        Assert.Equal(0.68f, CharacterView.BodyTeamMix);
+        Assert.Equal(0.18f, CharacterView.WeaponTeamMix);
+    }
+
+    private static float Luma(Godot.Color color)
+    {
+        return (0.2126f * color.R) + (0.7152f * color.G) + (0.0722f * color.B);
+    }
+
+    private static string FindRepoRoot()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir is not null)
+        {
+            if (File.Exists(Path.Combine(dir.FullName, "Antrax.slnx")))
+            {
+                return dir.FullName;
+            }
+
+            dir = dir.Parent;
+        }
+
+        throw new InvalidOperationException("Could not find the repository root.");
     }
 
     [Fact]
