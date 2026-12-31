@@ -120,6 +120,11 @@ public static class RpcFingerprintPin
             return pinnedEnv;
         }
 
+        if (port is >= 1 and <= 65535 && RpcFingerprintStore.TryRead(host, port, out var saved))
+        {
+            return saved;
+        }
+
         if (IsLoopbackHost(host))
         {
             var pinned = TryReadLocalServerStart();
@@ -127,11 +132,6 @@ public static class RpcFingerprintPin
             {
                 return fromLog;
             }
-        }
-
-        if (port is >= 1 and <= 65535 && RpcFingerprintStore.TryRead(host, port, out var saved))
-        {
-            return saved;
         }
 
         return null;
@@ -186,7 +186,6 @@ public static class RpcFingerprintPin
                          {
                              Path.Combine("logs", "harness", "server.log"),
                              Path.Combine("logs", "packages", "exported-server.log"),
-                             Path.Combine("logs", "docker", "server.log"),
                          })
                 {
                     var path = Path.Combine(directory.FullName, relative);
