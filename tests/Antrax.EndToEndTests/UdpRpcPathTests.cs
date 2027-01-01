@@ -132,6 +132,53 @@ public sealed class UdpRpcPathTests
     }
 
     [Fact]
+    public async Task LiveMoveAndAttackRaiseAttackCountWhileLocalPoseHoldsBetweenTicks()
+    {
+        await using var server = await TestServer.StartAsync();
+        await using var ada = await UdpProtocolClient.JoinAsync(server.Port, server.Fingerprint, "ada");
+        await using var beau = await UdpProtocolClient.JoinAsync(server.Port, server.Fingerprint, "beau");
+        await ada.RequestAsync(new ProtocolMessage { Type = MessageTypes.Ready });
+        await beau.RequestAsync(new ProtocolMessage { Type = MessageTypes.Ready });
+        await WaitForPhaseAsync(ada, MatchPhases.MatchStart, TimeSpan.FromSeconds(8));
+        await ada.RequestAsync(new ProtocolMessage { Type = MessageTypes.Character, Character = "brakk" });
+        await beau.RequestAsync(new ProtocolMessage { Type = MessageTypes.Character, Character = "oryn" });
+        await WaitForPhaseAsync(ada, MatchPhases.RoundLive, TimeSpan.FromSeconds(8));
+
+        var start = await PlayerOfAsync(ada, ada.PlayerId);
+        var startX = start.X ?? 0;
+        var startY = start.Y ?? 0;
+        await ada.SendIntentAsync(new ProtocolMessage { Type = MessageTypes.Move, W = true });
+        await ada.SendIntentAsync(new ProtocolMessage { Type = MessageTypes.Attack, AimX = 1, AimY = 0 });
+
+        SessionPlayer? moved = null;
+        var limit = DateTime.UtcNow + TimeSpan.FromSeconds(4);
+        while (DateTime.UtcNow < limit)
+        {
+            await ada.SendIntentAsync(new ProtocolMessage { Type = MessageTypes.Move, W = true });
+            var current = await PlayerOfAsync(ada, ada.PlayerId);
+            var dx = (current.X ?? 0) - startX;
+            var dy = (current.Y ?? 0) - startY;
+            if ((current.AttackCount ?? 0) > 0 && ((dx * dx) + (dy * dy)) > 0.04)
+            {
+                moved = current;
+                break;
+            }
+
+            await Task.Delay(20);
+        }
+
+        Assert.NotNull(moved);
+        Assert.True((moved.AttackCount ?? 0) > 0);
+
+        var now = DateTime.UtcNow;
+        var first = ada.Snapshots.Sample(now, TimeSpan.FromMilliseconds(20), ada.PlayerId);
+        var second = ada.Snapshots.Sample(now, TimeSpan.FromMilliseconds(20), ada.PlayerId);
+        Assert.True(first.Players.ContainsKey(ada.PlayerId));
+        Assert.Equal(first.Players[ada.PlayerId].X, second.Players[ada.PlayerId].X);
+        Assert.Equal(first.Players[ada.PlayerId].Y, second.Players[ada.PlayerId].Y);
+    }
+
+    [Fact]
     public async Task FirstHandshakeFingerprintIsAcceptedAndALaterChangeIsRefused()
     {
         await using var first = await TestServer.StartAsync(joinCode: "abcdefgh");

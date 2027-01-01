@@ -2,7 +2,7 @@
 
 [Back to index](index.md)
 
-This page records the character-model cuts for Antrax. Players are Quaternius RPG Character Pack bodies, not capsules. The C# server still owns position, hits, and speed. The Godot client draws the bodies, turns them toward aim, and plays idle, walk, basic attack, and death.
+This page records the character-model cuts for Antrax. Players are Quaternius RPG Character Pack bodies, not capsules. The C# server still owns position, hits, and speed. The Godot client draws the bodies, turns them toward aim, and plays idle, walk, basic attack, and death. A moving body keeps the walk cycle on the legs while a basic attack plays.
 
 Before any harness run, install a .NET 10 SDK. A `dotnet` runtime alone is not enough, because `global.json` requires SDK 10.0.100. Godot .NET is required to run the client.
 
@@ -26,11 +26,11 @@ Brakk holds a sword. Blood Sword is the RMB throw. Combat numbers for that throw
 
 ## Facing, idle, walk, attack, and death
 
-Each body turns toward the aim point. Idle plays `Idle_Weapon`. Walk plays `Walk` while the snapshot position changes. Root motion stays off. The server pose stays the body position.
+Each body turns toward the aim point. Idle plays `Idle_Weapon` while the body stands still. Walk plays `Walk` while the body is moving. The local body stays on the latest snapshot between arena ticks, so walk holds for a short window after the last drawn move. Root motion stays off. The server pose stays the body position.
 
 Standing aim turns the whole body node. The waist stays aligned with the legs, so the mesh does not twist apart while Brakk stands and the aim point moves. Brakk's shield-guard offset is applied once from the current clip pose when that clip writes the bone rotation, and from the rest pose when the clip does not. The Warrior `Idle_Weapon`, `Walk`, and `Sword_Attack` clips leave `Shoulder.L` without a rotation track. Starting that offset from the previous frame would spin the shoulder and tear the chest from the legs.
 
-LMB and RMB are both basic attacks. When `attackCount` rises, or when the RMB cooldown rises, the body plays that character's attack clip. Oryn's RMB recast spends bow charges without restarting that cooldown, so a drop in charges also plays the same clip. If the clip is longer than that character's LMB cooldown, playback speeds up so the next attack can start.
+LMB and RMB are both basic attacks. When `attackCount` rises, or when the RMB cooldown rises, the body plays that character's attack clip. Oryn's RMB recast spends bow charges without restarting that cooldown, so a drop in charges also plays the same clip. If the clip is longer than that character's LMB cooldown, playback speeds up so the next attack can start. A moving body keeps `Walk` on the hips, legs, feet, and leg pole targets while that attack clip plays on the upper body. A standing body may play the attack over idle.
 
 | Character | Attack clip |
 | --- | --- |
