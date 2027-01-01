@@ -13,21 +13,32 @@ internal static class DockerCommands
     {
         if (ProcessRunner.FindOnPath("docker") is null)
         {
-            throw new CliException("docker-start: docker is required to start the Ubuntu server image");
+            throw new CliException("server-start: docker is required to start the Ubuntu server image");
         }
 
         var join = JoinCode.FromArgs(args);
-        JoinCode.RequireMinimum(join, "docker-start");
+        JoinCode.RequireMinimum(join, "server-start");
         var image = CliDefaults.FlagOrEnv(args, "image", "ANTRAX_DOCKER_IMAGE", "antrax-server");
         var name = CliDefaults.FlagOrEnv(args, "name", "ANTRAX_DOCKER_NAME", "antrax-server");
         var names = ProcessRunner.Run("docker", ["ps", "-a", "--format", "{{.Names}}"]);
-        if (names.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Contains(name, StringComparer.Ordinal))
+        var containerExists = names.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Contains(name, StringComparer.Ordinal);
+        if (containerExists)
         {
-            throw new CliException($"docker-start: a container named {name} already exists. Stop it before starting another.");
+            if (!args.Has("recreate"))
+            {
+                throw new CliException($"server-start: a container named {name} already exists. Stop it before starting another.");
+            }
+
+            var removed = ProcessRunner.Run("docker", DockerRemoveArgs(name));
+            Console.Write(removed.Output);
+            if (removed.ExitCode != 0)
+            {
+                return removed.ExitCode;
+            }
         }
 
         var inspect = ProcessRunner.Run("docker", ["image", "inspect", image]);
-        if (inspect.ExitCode != 0)
+        if (ShouldBuildImage(inspect.ExitCode == 0, args.Has("build")))
         {
             var build = ProcessRunner.Run("docker", DockerBuildArgs(image));
             Console.Write(build.Output);
@@ -261,6 +272,16 @@ internal static class DockerCommands
         {
             client.Dispose();
         }
+    }
+
+    internal static bool ShouldBuildImage(bool imageExists, bool buildRequested)
+    {
+        return buildRequested || !imageExists;
+    }
+
+    internal static string[] DockerRemoveArgs(string name)
+    {
+        return ["rm", "-f", name];
     }
 
     private static string[] DockerBuildArgs(string image)

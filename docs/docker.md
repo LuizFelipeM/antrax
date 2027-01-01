@@ -33,17 +33,23 @@ From the repo root:
 docker build --build-arg ANTRAX_BUILD_COMMIT="$(git rev-parse HEAD)" -t antrax-server .
 ```
 
-The build publishes the Ubuntu server with the same `linux-x64` self-contained settings as the packaged server. The join code is not a build argument. `docker-start` and `docker-check` pass the current git commit as `ANTRAX_BUILD_COMMIT` so the image presents the same build id as the matching client. A manual `docker build` without that argument stamps `dev`.
+The build publishes the Ubuntu server with the same `linux-x64` self-contained settings as the packaged server. The join code is not a build argument. `server-start` and `docker-check` pass the current git commit as `ANTRAX_BUILD_COMMIT` so the image presents the same build id as the matching client. A manual `docker build` without that argument stamps `dev`.
 
 ## Start
 
 Pass the join code at start. The local start command maps host port `17777` to container port `17777`:
 
 ```bash
-dotnet run --project src/Antrax.Cli -- docker-start --join-code 'replace-with-your-code'
+dotnet run --project src/Antrax.Cli -- server-start --join-code 'replace-with-your-code'
 ```
 
 That command builds `antrax-server` if the local image is missing, then runs it in the foreground. Stop it with Ctrl+C.
+
+`--build` rebuilds the image even when it already exists. This start path uses `docker build` and `docker run`, not Compose. `--build` is the Compose `--build` equivalent: it always runs `docker build`. `--recreate` is the Compose `--force-recreate` equivalent: it runs `docker rm -f` on an existing container with the same name, then starts a new one. Without `--recreate`, an existing container with that name still refuses the start.
+
+```bash
+dotnet run --project src/Antrax.Cli -- server-start --join-code 'replace-with-your-code' --build --recreate
+```
 
 Players join `127.0.0.1` on a local machine, or the host address for an online start, with port `17777` and the same join code. The client saves the first server fingerprint it sees for that host and port. Stopping the container and starting it again keeps the same fingerprint, so those clients can join again. A matching build id still refuses a different identity, such as a start without that volume. A different build id clears the saved fingerprint and pins the new identity. The server still prints `SERVER_FINGERPRINT` for local pin checks. Client downloads stay the Windows and Linux packages.
 
