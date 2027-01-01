@@ -83,6 +83,52 @@ public sealed class ClientLobbyFingerprintTests
     }
 
     [Fact]
+    public async Task StaleDockerCheckLogDoesNotBlockALoopbackJoin()
+    {
+        var previousDir = Environment.GetEnvironmentVariable(RpcFingerprintStore.DirectoryVariable);
+        var previousPin = Environment.GetEnvironmentVariable(RpcFingerprintPin.EnvironmentVariable);
+        var previousLog = Environment.GetEnvironmentVariable(RpcFingerprintPin.ServerLogVariable);
+        var previousCwd = Directory.GetCurrentDirectory();
+        var repo = Path.Combine(Path.GetTempPath(), "antrax-lobby-docker-log-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(Path.Combine(repo, "logs", "docker"));
+        File.WriteAllText(Path.Combine(repo, "Antrax.slnx"), "");
+        using var stale = RpcServerIdentity.Create();
+        File.WriteAllText(
+            Path.Combine(repo, "logs", "docker", "server.log"),
+            $"SERVER_FINGERPRINT {stale.FingerprintHex}\nSERVER_READY host=0.0.0.0 port=17777\n");
+        var storeDir = Path.Combine(repo, "store");
+        Directory.CreateDirectory(storeDir);
+        try
+        {
+            Environment.SetEnvironmentVariable(RpcFingerprintStore.DirectoryVariable, storeDir);
+            Environment.SetEnvironmentVariable(RpcFingerprintPin.EnvironmentVariable, null);
+            Environment.SetEnvironmentVariable(RpcFingerprintPin.ServerLogVariable, null);
+            Directory.SetCurrentDirectory(repo);
+
+            await using var server = await FingerprintTestServer.StartAsync();
+            Assert.NotEqual(stale.FingerprintHex, server.Fingerprint);
+            using var session = new ClientLobbySession
+            {
+                Name = "ada",
+                Host = "127.0.0.1",
+                PortText = server.Port.ToString(CultureInfo.InvariantCulture),
+            };
+            await session.JoinAsync();
+            Assert.Equal(ClientScreen.Lobby, session.Screen);
+            Assert.True(RpcFingerprintStore.TryRead("127.0.0.1", server.Port, out var saved));
+            Assert.Equal(server.Fingerprint, saved);
+        }
+        finally
+        {
+            Directory.SetCurrentDirectory(previousCwd);
+            Environment.SetEnvironmentVariable(RpcFingerprintStore.DirectoryVariable, previousDir);
+            Environment.SetEnvironmentVariable(RpcFingerprintPin.EnvironmentVariable, previousPin);
+            Environment.SetEnvironmentVariable(RpcFingerprintPin.ServerLogVariable, previousLog);
+            Directory.Delete(repo, recursive: true);
+        }
+    }
+
+    [Fact]
     public async Task UnreadableFingerprintStoreReturnsToTheJoinScreen()
     {
         var previousDir = Environment.GetEnvironmentVariable(RpcFingerprintStore.DirectoryVariable);

@@ -232,6 +232,81 @@ public sealed class UdpRpcTests
     }
 
     [Fact]
+    public void StaleDockerCheckLogDoesNotPinLoopbackJoins()
+    {
+        var previousDir = Environment.GetEnvironmentVariable(RpcFingerprintStore.DirectoryVariable);
+        var previousPin = Environment.GetEnvironmentVariable(RpcFingerprintPin.EnvironmentVariable);
+        var previousLog = Environment.GetEnvironmentVariable(RpcFingerprintPin.ServerLogVariable);
+        var previousCwd = Directory.GetCurrentDirectory();
+        var repo = Path.Combine(Path.GetTempPath(), "antrax-docker-log-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            Directory.CreateDirectory(Path.Combine(repo, "logs", "docker"));
+            File.WriteAllText(Path.Combine(repo, "Antrax.slnx"), "");
+            using var stale = RpcServerIdentity.Create();
+            File.WriteAllText(
+                Path.Combine(repo, "logs", "docker", "server.log"),
+                $"SERVER_FINGERPRINT {stale.FingerprintHex}\nSERVER_READY host=0.0.0.0 port=17777\n");
+            Environment.SetEnvironmentVariable(RpcFingerprintStore.DirectoryVariable, Path.Combine(repo, "store"));
+            Environment.SetEnvironmentVariable(RpcFingerprintPin.EnvironmentVariable, null);
+            Environment.SetEnvironmentVariable(RpcFingerprintPin.ServerLogVariable, null);
+            Directory.SetCurrentDirectory(repo);
+
+            Assert.Null(RpcFingerprintPin.ResolveExpected("127.0.0.1", 17777, typed: null));
+        }
+        finally
+        {
+            Directory.SetCurrentDirectory(previousCwd);
+            Environment.SetEnvironmentVariable(RpcFingerprintStore.DirectoryVariable, previousDir);
+            Environment.SetEnvironmentVariable(RpcFingerprintPin.EnvironmentVariable, previousPin);
+            Environment.SetEnvironmentVariable(RpcFingerprintPin.ServerLogVariable, previousLog);
+            if (Directory.Exists(repo))
+            {
+                Directory.Delete(repo, recursive: true);
+            }
+        }
+    }
+
+    [Fact]
+    public void SavedFingerprintBeatsALocalHarnessLogOnLoopback()
+    {
+        var previousDir = Environment.GetEnvironmentVariable(RpcFingerprintStore.DirectoryVariable);
+        var previousPin = Environment.GetEnvironmentVariable(RpcFingerprintPin.EnvironmentVariable);
+        var previousLog = Environment.GetEnvironmentVariable(RpcFingerprintPin.ServerLogVariable);
+        var previousCwd = Directory.GetCurrentDirectory();
+        var repo = Path.Combine(Path.GetTempPath(), "antrax-saved-over-log-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            Directory.CreateDirectory(Path.Combine(repo, "logs", "harness"));
+            File.WriteAllText(Path.Combine(repo, "Antrax.slnx"), "");
+            using var fromLog = RpcServerIdentity.Create();
+            using var saved = RpcServerIdentity.Create();
+            File.WriteAllText(
+                Path.Combine(repo, "logs", "harness", "server.log"),
+                $"SERVER_FINGERPRINT {fromLog.FingerprintHex}\nSERVER_READY host=127.0.0.1 port=17777\n");
+            var storeDir = Path.Combine(repo, "store");
+            Environment.SetEnvironmentVariable(RpcFingerprintStore.DirectoryVariable, storeDir);
+            Environment.SetEnvironmentVariable(RpcFingerprintPin.EnvironmentVariable, null);
+            Environment.SetEnvironmentVariable(RpcFingerprintPin.ServerLogVariable, null);
+            Directory.SetCurrentDirectory(repo);
+            RpcFingerprintStore.Remember("127.0.0.1", 17777, saved.FingerprintHex);
+
+            Assert.Equal(saved.FingerprintHex, RpcFingerprintPin.ResolveExpected("127.0.0.1", 17777, typed: null));
+        }
+        finally
+        {
+            Directory.SetCurrentDirectory(previousCwd);
+            Environment.SetEnvironmentVariable(RpcFingerprintStore.DirectoryVariable, previousDir);
+            Environment.SetEnvironmentVariable(RpcFingerprintPin.EnvironmentVariable, previousPin);
+            Environment.SetEnvironmentVariable(RpcFingerprintPin.ServerLogVariable, previousLog);
+            if (Directory.Exists(repo))
+            {
+                Directory.Delete(repo, recursive: true);
+            }
+        }
+    }
+
+    [Fact]
     public void SavedServerIdentityKeepsTheSameFingerprintAcrossLoads()
     {
         var directory = Path.Combine(Path.GetTempPath(), "antrax-identity-" + Guid.NewGuid().ToString("N"));

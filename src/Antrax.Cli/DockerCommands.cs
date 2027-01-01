@@ -7,6 +7,7 @@ namespace Antrax.Cli;
 internal static class DockerCommands
 {
     private const int Port = 17777;
+    private const string IdentityVolume = "antrax-server-identity:/var/lib/antrax";
 
     public static int Start(ParsedArgs args)
     {
@@ -40,7 +41,7 @@ internal static class DockerCommands
         Console.WriteLine("Pass the join code on the client join screen. The code is not printed here.");
         using var process = ProcessRunner.Start(
             "docker",
-            ["run", "--rm", "--name", name, "-e", "ANTRAX_JOIN_CODE=" + join, "-p", $"{Port}:{Port}/udp", "-v", "antrax-server-identity:/var/lib/antrax", image],
+            ["run", "--rm", "--name", name, "-e", "ANTRAX_JOIN_CODE=" + join, "-p", $"{Port}:{Port}/udp", "-v", IdentityVolume, image],
             redirect: false);
         process.WaitForExit();
         return process.ExitCode;
@@ -164,7 +165,9 @@ internal static class DockerCommands
 
             var joinCode = "chk-" + Convert.ToHexString(RandomNumberGenerator.GetBytes(8)).ToLowerInvariant();
             log.Tee("Starting with a passed-in join code");
-            var started = ProcessRunner.Run("docker", ["run", "-d", "--name", name, "-e", "ANTRAX_JOIN_CODE=" + joinCode, "-p", $"{Port}:{Port}/udp", image]);
+            var started = ProcessRunner.Run(
+                "docker",
+                ["run", "-d", "--name", name, "-e", "ANTRAX_JOIN_CODE=" + joinCode, "-p", $"{Port}:{Port}/udp", "-v", IdentityVolume, image]);
             if (started.ExitCode != 0)
             {
                 throw new CliException(started.Output);
