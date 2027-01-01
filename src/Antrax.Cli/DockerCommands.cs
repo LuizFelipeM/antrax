@@ -29,7 +29,7 @@ internal static class DockerCommands
         var inspect = ProcessRunner.Run("docker", ["image", "inspect", image]);
         if (inspect.ExitCode != 0)
         {
-            var build = ProcessRunner.Run("docker", ["build", "-t", image, RepoPaths.Root]);
+            var build = ProcessRunner.Run("docker", DockerBuildArgs(image));
             Console.Write(build.Output);
             if (build.ExitCode != 0)
             {
@@ -65,7 +65,7 @@ internal static class DockerCommands
         try
         {
             log.Tee("Building " + image);
-            var build = ProcessRunner.Run("docker", ["build", "-t", image, RepoPaths.Root]);
+            var build = ProcessRunner.Run("docker", DockerBuildArgs(image));
             Console.Write(build.Output);
             log.Append(build.Output);
             if (build.ExitCode != 0)
@@ -261,5 +261,16 @@ internal static class DockerCommands
         {
             client.Dispose();
         }
+    }
+
+    private static string[] DockerBuildArgs(string image)
+    {
+        return ["build", "--build-arg", "ANTRAX_BUILD_COMMIT=" + ReadBuildCommit(), "-t", image, RepoPaths.Root];
+    }
+
+    private static string ReadBuildCommit()
+    {
+        var commit = ProcessRunner.Run("git", ["rev-parse", "HEAD"]).Output.Trim();
+        return string.IsNullOrWhiteSpace(commit) ? RpcBuildId.Fallback : commit;
     }
 }

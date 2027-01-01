@@ -17,6 +17,8 @@ internal sealed class RpcClientHandshake
 
     public string ServerFingerprint { get; private set; } = "";
 
+    public string ServerBuildId { get; private set; } = "";
+
     public byte[] BuildInitialHello(ushort version)
     {
         return BuildHello(version, cookie: default, includeKey: false);
@@ -29,7 +31,7 @@ internal sealed class RpcClientHandshake
         return _helloWithCookie;
     }
 
-    public void AcceptServerHello(ReadOnlySpan<byte> body, string? expectedFingerprint)
+    public void AcceptServerHello(ReadOnlySpan<byte> body, string? expectedFingerprint, bool pinFromSavedStore, string host, int port)
     {
         var reader = new ByteReader(body);
         var nonce = reader.ReadBytes(RpcProtocol.NonceSize);
@@ -41,6 +43,12 @@ internal sealed class RpcClientHandshake
         _ = reader.ReadBytes(RpcProtocol.NonceSize);
         var serverEph = reader.ReadBytes(reader.ReadByte()).ToArray();
         var identity = reader.ReadBytes(reader.ReadByte()).ToArray();
+        var serverBuildId = reader.ReadString(RpcProtocol.MaxBuildIdBytes);
+        if (!RpcBuildId.TryValidate(serverBuildId, out var normalizedBuildId))
+        {
+            throw new InvalidDataException(RpcAuthReasons.AuthFailed);
+        }
+
         var signature = reader.ReadBytes(reader.ReadByte()).ToArray();
         reader.ExpectEnd();
         var unsignedLength = body.Length - signature.Length - 1;
@@ -57,13 +65,17 @@ internal sealed class RpcClientHandshake
         }
 
         var fingerprint = RpcFingerprint.FromPublicKey(identity);
-        if (!string.IsNullOrWhiteSpace(expectedFingerprint)
+        var savedPinMayBeCleared = RpcFingerprintPin.SavedPinMayBeCleared(host, port, normalizedBuildId);
+        var enforcePin = !pinFromSavedStore || !savedPinMayBeCleared;
+        if (enforcePin
+            && !string.IsNullOrWhiteSpace(expectedFingerprint)
             && !RpcFingerprint.Matches(expectedFingerprint, fingerprint))
         {
             throw new InvalidDataException(RpcAuthReasons.FingerprintMismatch);
         }
 
         ServerFingerprint = fingerprint;
+        ServerBuildId = normalizedBuildId;
         _keys = RpcHandshakeCrypto.Derive(_ephemeral, serverEph, transcript);
     }
 
@@ -237,6 +249,12 @@ internal sealed class RpcServerHandshake
         writer.WriteBytes(serverEph);
         writer.WriteByte((byte)_identity.PublicKey.Length);
         writer.WriteBytes(_identity.PublicKey);
+        if (!RpcBuildId.TryValidate(RpcBuildId.Current, out var buildId))
+        {
+            throw new InvalidOperationException("build id is outside the packet bound");
+        }
+
+        writer.WriteString(buildId, RpcProtocol.MaxBuildIdBytes);
         var unsignedBody = unsigned[..writer.Length].ToArray();
         var signTranscript = RpcHandshakeCrypto.Transcript(_helloWithCookie, _cookie, unsignedBody);
         var signature = _identity.Sign(signTranscript);

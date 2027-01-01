@@ -48,7 +48,7 @@ The windowed client always opens on the join screen. The join screen shows the c
 | Server address | An IP address or a host name |
 | Port | A whole number from 1 to 65535 |
 | Join code | A masked field. Surrounding spaces are trimmed. It may be left empty for a local server that has no code |
-| Server fingerprint | Not typed on the join screen. After the handshake signature checks out, the client saves the fingerprint for that host and port. The saved file holds only the host, port, and public fingerprint. Stopping and starting the same server keeps that fingerprint, so a later join still matches. A later different fingerprint, from a different server identity, is refused before Join and never sends the join code. A loopback join may pin the fingerprint from the local server start |
+| Server fingerprint | Not typed on the join screen. After the handshake signature checks out, the client saves the fingerprint for that host and port. The saved file holds the host, port, public fingerprint, and the build id from that handshake. Stopping and starting the same server keeps that fingerprint, so a later join still matches. When the client and server present the same build id, a later different fingerprint, from a different server identity, is refused before Join and never sends the join code. When the build ids differ, the client clears the saved fingerprint for that host and port, accepts the new fingerprint, saves it, and continues the join. A saved record from before this change has no build id, so the next join treats it as a version mismatch, clears it, and pins the live fingerprint. After that save, a matching build id still refuses a later fingerprint change. A loopback join may pin the fingerprint from the local server start |
 | Join | Click Join, or press Enter in any field |
 | While connecting | The button reads "Connecting..." and the fields are locked |
 | Time limit | 5 seconds to connect and receive `join_ack` |
@@ -75,7 +75,7 @@ The online server requires a join code.
 
 A refused connection does not join. The client opens a new connection for each retry.
 
-The live windowed client uses encrypted UDP RPC. The join code still keeps out people who find the server address. The client checks the saved server fingerprint before it sends the join code.
+The live windowed client uses encrypted UDP RPC. The join code still keeps out people who find the server address. The server presents its build id in the signed handshake. When that build id matches the client, the client checks the saved server fingerprint before it sends the join code. When the build ids differ, the join continues and the player is not asked to type a fingerprint.
 
 ## Lobby view
 

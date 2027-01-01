@@ -4,6 +4,7 @@
 
 FROM mcr.microsoft.com/dotnet/sdk:10.0-noble AS build
 WORKDIR /src
+ARG ANTRAX_BUILD_COMMIT=dev
 
 COPY global.json Directory.Build.props playtest.json ./
 COPY src/Antrax.Protocol/Antrax.Protocol.csproj src/Antrax.Protocol/
@@ -25,6 +26,7 @@ RUN dotnet publish src/Antrax.Server/Antrax.Server.csproj \
     -p:InvariantGlobalization=true \
     -p:DebugType=None \
     -p:DebugSymbols=false \
+    -p:AntraxBuildCommit=${ANTRAX_BUILD_COMMIT} \
     -o /out \
     --nologo
 

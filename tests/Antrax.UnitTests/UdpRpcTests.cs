@@ -16,7 +16,7 @@ public sealed class UdpRpcTests
         Assert.Equal(48, (ushort)RpcMethodId.JoinAck);
         Assert.Equal(56, (ushort)RpcMethodId.ArenaState);
         Assert.Equal(59, (ushort)RpcMethodId.Refusal);
-        Assert.Equal(2, RpcProtocol.Version);
+        Assert.Equal(3, RpcProtocol.Version);
         Assert.Equal(1, (byte)RpcDelivery.Reliable);
         Assert.Equal(3, (byte)RpcDelivery.UnreliableOrdered);
     }
@@ -141,7 +141,7 @@ public sealed class UdpRpcTests
         Assert.Equal((byte)'N', frame[1]);
         Assert.Equal((byte)'R', frame[2]);
         Assert.Equal((byte)'X', frame[3]);
-        Assert.Equal(2, frame[4] | (frame[5] << 8));
+        Assert.Equal(3, frame[4] | (frame[5] << 8));
         Assert.Equal((byte)RpcPacketKind.Rpc, frame[6]);
         Assert.Equal(16, frame[10] | (frame[11] << 8));
     }
@@ -222,6 +222,10 @@ public sealed class UdpRpcTests
             RpcFingerprintStore.Remember("203.0.113.10", 17777, second.FingerprintHex);
             Assert.True(RpcFingerprintStore.TryRead("203.0.113.10", 17777, out saved));
             Assert.Equal(first.FingerprintHex, saved);
+
+            RpcFingerprintStore.Clear("203.0.113.10", 17777);
+            Assert.False(RpcFingerprintStore.TryRead("203.0.113.10", 17777, out _));
+            Assert.Null(RpcFingerprintPin.ResolveExpected("203.0.113.10", 17777, typed: null));
         }
         finally
         {
@@ -304,6 +308,42 @@ public sealed class UdpRpcTests
                 Directory.Delete(repo, recursive: true);
             }
         }
+    }
+
+    [Fact]
+    public void SavedFingerprintStoreReadsTheOldStringFormat()
+    {
+        var previous = Environment.GetEnvironmentVariable(RpcFingerprintStore.DirectoryVariable);
+        var directory = Path.Combine(Path.GetTempPath(), "antrax-fingerprint-legacy-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+        try
+        {
+            Environment.SetEnvironmentVariable(RpcFingerprintStore.DirectoryVariable, directory);
+            using var identity = RpcServerIdentity.Create();
+            File.WriteAllText(
+                Path.Combine(directory, "server-fingerprints.json"),
+                $"{{\"203.0.113.10:17777\":\"{identity.FingerprintHex}\"}}");
+            Assert.True(RpcFingerprintStore.TryRead("203.0.113.10", 17777, out var saved, out var version));
+            Assert.Equal(identity.FingerprintHex, saved);
+            Assert.Equal("", version);
+            Assert.True(RpcFingerprintStore.SavedEntryLacksBuildId("203.0.113.10", 17777));
+            Assert.True(RpcFingerprintPin.SavedPinMayBeCleared("203.0.113.10", 17777, RpcBuildId.Current));
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable(RpcFingerprintStore.DirectoryVariable, previous);
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void ClientAndServerShareTheJoinScreenBuildId()
+    {
+        Assert.False(string.IsNullOrWhiteSpace(RpcBuildId.Current));
+        Assert.True(RpcBuildId.TryValidate(RpcBuildId.Current, out var buildId));
+        Assert.Equal(RpcBuildId.Current, buildId);
+        Assert.True(RpcBuildId.Same(RpcBuildId.Current, buildId));
+        Assert.False(RpcBuildId.Same(RpcBuildId.Current, "other-build"));
     }
 
     [Fact]

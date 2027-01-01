@@ -5,4 +5,21 @@
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
   </PropertyGroup>
+  <Target Name="AntraxStampBuildCommit" BeforeTargets="GetAssemblyAttributes">
+    <Exec Command="git rev-parse HEAD"
+          ConsoleToMSBuild="true"
+          IgnoreExitCode="true"
+          WorkingDirectory="$(MSBuildThisFileDirectory)"
+          Condition="'$(AntraxBuildCommit)' == ''"
+          StandardOutputImportance="Low">
+      <Output TaskParameter="ConsoleOutput" PropertyName="_AntraxGitHead" />
+    </Exec>
+    <PropertyGroup>
+      <AntraxBuildCommit Condition="'$(AntraxBuildCommit)' == '' and '$(_AntraxGitHead)' != ''">$(_AntraxGitHead.Trim())</AntraxBuildCommit>
+      <AntraxBuildCommit Condition="'$(AntraxBuildCommit)' == ''">dev</AntraxBuildCommit>
+    </PropertyGroup>
+    <ItemGroup>
+      <AssemblyMetadata Include="AntraxBuildCommit" Value="$(AntraxBuildCommit)" />
+    </ItemGroup>
+  </Target>
 </Project>

@@ -32,7 +32,7 @@ The packaged server listens on UDP `127.0.0.1:17777` unless `ANTRAX_HOST` or `AN
 
 ## Join screen
 
-The join screen shows the commit the build came from, as `Build` followed by the commit. A build from source shows the current commit when git is available, otherwise `dev`.
+The join screen shows the commit the build came from, as `Build` followed by the commit. A build from source shows the current commit when git is available, otherwise `dev`. The client and the packaged server stamp that same commit. The server presents it during the handshake.
 
 Default host and port stay `127.0.0.1` and `17777` unless `ANTRAX_HOST` or `ANTRAX_PORT` override them. Packaging does not put a playtest server address into the build. Packaging never puts the join code into a build.
 
@@ -77,7 +77,7 @@ A passing run prints `EXPORTED_CLIENT_CHECK_OK`. Ordinary checks stay [Tests](te
    ```
 
 2. Extract the client archive for this machine and open the client two or more times.
-3. Join each window with a different name, `127.0.0.1`, port `17777`, and the same join code. The client saves the server fingerprint after the first handshake. Stopping and starting the same server keeps that fingerprint. A loopback join may pin the fingerprint from the local server start.
+3. Join each window with a different name, `127.0.0.1`, port `17777`, and the same join code. The client saves the server fingerprint after the first handshake. Stopping and starting the same server keeps that fingerprint. A matching build id still refuses a later fingerprint change. A different build id clears the saved fingerprint and pins the server again. A loopback join may pin the fingerprint from the local server start.
 
 The packaged server archive remains available. Extract `Antrax-server-linux-x64.tar.gz` and run `./Antrax.Server` when Docker is not used. That loopback start needs no join code unless one is set. The server saves its identity under the user data directory and reuses it on the next start.
 

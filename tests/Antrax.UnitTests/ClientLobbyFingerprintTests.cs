@@ -36,6 +36,7 @@ public sealed class ClientLobbyFingerprintTests
             };
             await session.JoinAsync();
             Assert.Equal(ClientScreen.Lobby, session.Screen);
+            Assert.Null(session.FailureMessage);
             Assert.Equal("", session.Fingerprint);
             Assert.True(RpcFingerprintStore.TryRead("127.0.0.1", first.Port, out var savedFirst));
             Assert.Equal(first.Fingerprint, savedFirst);
@@ -46,6 +47,7 @@ public sealed class ClientLobbyFingerprintTests
             session.PortText = second.Port.ToString(CultureInfo.InvariantCulture);
             await session.JoinAsync();
             Assert.Equal(ClientScreen.Lobby, session.Screen);
+            Assert.Null(session.FailureMessage);
             Assert.True(RpcFingerprintStore.TryRead("127.0.0.1", second.Port, out var savedSecond));
             Assert.Equal(second.Fingerprint, savedSecond);
 
@@ -72,6 +74,19 @@ public sealed class ClientLobbyFingerprintTests
             Assert.Equal(ClientScreen.Join, session.Screen);
             Assert.Equal("Server fingerprint does not match", session.FailureMessage);
             Assert.DoesNotContain("JOIN_ACK", replaced.Log, StringComparison.Ordinal);
+
+            session.Leave();
+            await replaced.StopAsync();
+            await using var newer = await FingerprintTestServer.StartAsync(first.Port, buildId: "next-build");
+            Assert.NotEqual(first.Fingerprint, newer.Fingerprint);
+            session.Name = "eve";
+            session.Host = "127.0.0.1";
+            session.PortText = first.Port.ToString(CultureInfo.InvariantCulture);
+            await session.JoinAsync();
+            Assert.Equal(ClientScreen.Lobby, session.Screen);
+            Assert.Null(session.FailureMessage);
+            Assert.True(RpcFingerprintStore.TryRead("127.0.0.1", first.Port, out var savedNewer));
+            Assert.Equal(newer.Fingerprint, savedNewer);
         }
         finally
         {
@@ -129,6 +144,63 @@ public sealed class ClientLobbyFingerprintTests
     }
 
     [Fact]
+    public async Task LegacySavedFingerprintWithoutABuildIdIsClearedAndPinnedAgain()
+    {
+        var previousDir = Environment.GetEnvironmentVariable(RpcFingerprintStore.DirectoryVariable);
+        var previousPin = Environment.GetEnvironmentVariable(RpcFingerprintPin.EnvironmentVariable);
+        var previousLog = Environment.GetEnvironmentVariable(RpcFingerprintPin.ServerLogVariable);
+        var directory = Path.Combine(Path.GetTempPath(), "antrax-legacy-fingerprint-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+        try
+        {
+            Environment.SetEnvironmentVariable(RpcFingerprintStore.DirectoryVariable, directory);
+            Environment.SetEnvironmentVariable(RpcFingerprintPin.EnvironmentVariable, null);
+            Environment.SetEnvironmentVariable(RpcFingerprintPin.ServerLogVariable, Path.Combine(directory, "missing-server.log"));
+
+            await using var server = await FingerprintTestServer.StartAsync();
+            using var stale = RpcServerIdentity.Create();
+            Assert.NotEqual(stale.FingerprintHex, server.Fingerprint);
+            File.WriteAllText(
+                Path.Combine(directory, "server-fingerprints.json"),
+                $"{{\"127.0.0.1:{server.Port}\":\"{stale.FingerprintHex}\"}}");
+            Assert.True(RpcFingerprintStore.SavedEntryLacksBuildId("127.0.0.1", server.Port));
+
+            using var session = new ClientLobbySession
+            {
+                Name = "ada",
+                Host = "127.0.0.1",
+                PortText = server.Port.ToString(CultureInfo.InvariantCulture),
+            };
+            await session.JoinAsync();
+            Assert.Equal(ClientScreen.Lobby, session.Screen);
+            Assert.Null(session.FailureMessage);
+            Assert.True(RpcFingerprintStore.TryRead("127.0.0.1", server.Port, out var saved, out var version));
+            Assert.Equal(server.Fingerprint, saved);
+            Assert.Equal(RpcBuildId.Current, version);
+            Assert.False(RpcFingerprintStore.SavedEntryLacksBuildId("127.0.0.1", server.Port));
+
+            session.Leave();
+            await server.StopAsync();
+            await using var replaced = await FingerprintTestServer.StartAsync(server.Port);
+            Assert.NotEqual(server.Fingerprint, replaced.Fingerprint);
+            session.Name = "beau";
+            await session.JoinAsync();
+            Assert.Equal(ClientScreen.Join, session.Screen);
+            Assert.Equal("Server fingerprint does not match", session.FailureMessage);
+            Assert.DoesNotContain("JOIN_ACK", replaced.Log, StringComparison.Ordinal);
+            Assert.True(RpcFingerprintStore.TryRead("127.0.0.1", replaced.Port, out var kept));
+            Assert.Equal(server.Fingerprint, kept);
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable(RpcFingerprintStore.DirectoryVariable, previousDir);
+            Environment.SetEnvironmentVariable(RpcFingerprintPin.EnvironmentVariable, previousPin);
+            Environment.SetEnvironmentVariable(RpcFingerprintPin.ServerLogVariable, previousLog);
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [Fact]
     public async Task UnreadableFingerprintStoreReturnsToTheJoinScreen()
     {
         var previousDir = Environment.GetEnvironmentVariable(RpcFingerprintStore.DirectoryVariable);
@@ -179,7 +251,7 @@ internal sealed class FingerprintTestServer : IAsyncDisposable
 
     private StringBuilder LogBuilder { get; }
 
-    public static async Task<FingerprintTestServer> StartAsync(int? port = null, string? identityPath = null)
+    public static async Task<FingerprintTestServer> StartAsync(int? port = null, string? identityPath = null, string? buildId = null)
     {
         var chosen = port ?? FreePort();
         identityPath ??= Path.Combine(Path.GetTempPath(), "antrax-lobby-identity-" + Guid.NewGuid().ToString("N"));
@@ -195,6 +267,11 @@ internal sealed class FingerprintTestServer : IAsyncDisposable
         start.Environment["ANTRAX_PORT"] = chosen.ToString(CultureInfo.InvariantCulture);
         start.Environment[RpcServerIdentity.PathVariable] = identityPath;
         start.Environment.Remove("ANTRAX_JOIN_CODE");
+        start.Environment.Remove(RpcBuildId.EnvironmentVariable);
+        if (!string.IsNullOrWhiteSpace(buildId))
+        {
+            start.Environment[RpcBuildId.EnvironmentVariable] = buildId;
+        }
         var process = Process.Start(start) ?? throw new InvalidOperationException("server process did not start");
         var log = new StringBuilder();
         var fingerprint = "";

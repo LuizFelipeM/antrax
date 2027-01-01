@@ -4,10 +4,11 @@ public static class RpcProtocol
 {
     public static ReadOnlySpan<byte> Magic => "ANRX"u8;
 
-    public const ushort Version = 2;
+    public const ushort Version = 3;
     public const int PrefixSize = 8;
     public const int MaxFrameSize = 1400;
     public const int ClientHelloPadSize = 512;
+    public const int MaxBuildIdBytes = 64;
     public const int NonceSize = 16;
     public const int CookieSize = 32;
     public const int AesNonceSize = 12;
