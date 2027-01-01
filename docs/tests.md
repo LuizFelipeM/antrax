@@ -54,6 +54,7 @@ The unit tests cover server and client rules without starting Godot and without 
 | Contract and seams | Reserved protocol names, playtest file ownership, handler registration, snapshot skill fields, and the empty arena item fill |
 | Snapshot sync | Delivery tags, ignored late ticks, interpolation of remote bodies, remote projectiles, and the bomb, local shots drawn on the latest snapshot, and a dropped projectile omitted from the next sample |
 | UDP RPC | Byte round-trip, method ids, seal and fingerprint checks, saved fingerprints per host and port, the shared join-screen build id, a saved server identity that keeps the same fingerprint, nonce reorder, and local cheat refusals |
+| Developer CLI | `server-start` replaces `docker-start`, help lists `--join-code` / `-jc`, `--build`, and `--recreate`, and those start flags choose a rebuild or a container recreate |
 
 Protocol helpers for the map, characters, bomb sites, Kiln walls, and round-end order are also covered.
 
@@ -64,6 +65,8 @@ The end-to-end tests start the dedicated server and open the UDP RPC adapter. Th
 The default path covers join, ping/pong, session view, a refused client-set position, ready-up, match start, the first live round, a move, intent sent without waiting for the previous snapshot, bomb state, score, and the midpoint match camera with unchanged world meters. It also covers a pushed arena and bomb snapshot without a poll. That check waits until a live-round push shows the bomb on the floor, because match-start pushes still carry `none`. It also covers a duplicate name, a seventh join, a join code, unused player ids after a lobby disconnect, match reconnect with `reconnectToken`, a reserved slot that a late join cannot take, and the 3-minute idle timeout.
 
 The same UDP suite also covers live move and aim without an arena reply, join-code refusal, a first handshake that accepts the server fingerprint, a restart that keeps the saved identity and fingerprint, a later fingerprint change that never sends the join code, a matching build id that still refuses a changed fingerprint, a build-id mismatch that clears the saved fingerprint and joins, a legacy saved fingerprint with no build id that is cleared and pinned again, protocol version mismatch, a truncated hello that does not stop a later join, a dropped unreliable snapshot that does not stall a reliable attack, a Filed Edge buy that raises RMB Steady Shot from 28 to 30, and a capture that the join code and display name are not on the wire.
+
+The end-to-end suite also invokes the developer CLI. It requires `help` to list `server-start`, `--join-code`, `-jc`, `--build`, and `--recreate`, and it requires `docker-start` to be an unknown command.
 
 The end-to-end server uses the Debug clock speedup so match start stays short. Production still runs in real time.
 
