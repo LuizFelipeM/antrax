@@ -50,6 +50,7 @@ The unit tests cover server and client rules without starting Godot and without 
 | Match | A timer match can reach first to 3 and return to a cleared lobby |
 | Client lobby | Join-screen validation, lobby status lines, a saved fingerprint that stays with its host and port, a restart of the same server that still joins, a matching build id that still refuses a different identity, a build-id mismatch that clears the saved fingerprint and joins, and a legacy saved fingerprint with no build id that is cleared and pinned again |
 | Match HUD | Score mapping, the swap-safe score read, round results, team colors, refused-action feedback, spectating a living teammate, the circular floor ring under each living player, and that the floor ring depth-tests so the body can hide the far arc |
+| Character standing pose | Standing aim yaw turns the whole body, waist yaw stays zero, and Brakk's shield-guard offset does not accumulate when the clip writes no shoulder rotation |
 | Economy and store | Starting cash, buy, undo, sell, give, save bonus, cash cap, death item loss, defense math, hidden enemy items during the buy phase, the skills roster ignoring `playtest.json` character stats, and one shared assist reward |
 | Contract and seams | Reserved protocol names, playtest file ownership, handler registration, snapshot skill fields, and the empty arena item fill |
 | Snapshot sync | Delivery tags, ignored late ticks, interpolation of remote bodies, remote projectiles, and the bomb, local shots drawn on the latest snapshot, and a dropped projectile omitted from the next sample |
@@ -60,7 +61,7 @@ Protocol helpers for the map, characters, bomb sites, Kiln walls, and round-end 
 
 ## End-to-end tests
 
-The end-to-end tests start the dedicated server and open the UDP RPC adapter. They do not start Godot.
+The end-to-end tests start the dedicated server and open the UDP RPC adapter. They do not start Godot. One live-round check keeps a standing Brakk in place while aim moves, so the client still receives a still position and a changing aim point.
 
 The default path covers join, ping/pong, session view, a refused client-set position, ready-up, match start, the first live round, a move, intent sent without waiting for the previous snapshot, bomb state, score, and the midpoint match camera with unchanged world meters. It also covers a pushed arena and bomb snapshot without a poll. That check waits until a live-round push shows the bomb on the floor, because match-start pushes still carry `none`. It also covers a duplicate name, a seventh join, a join code, unused player ids after a lobby disconnect, match reconnect with `reconnectToken`, a reserved slot that a late join cannot take, and the 3-minute idle timeout.
 

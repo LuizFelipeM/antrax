@@ -52,6 +52,35 @@ public sealed class UdpRpcPathTests
     }
 
     [Fact]
+    public async Task StandingBrakkKeepsPositionWhileAimChanges()
+    {
+        await using var server = await TestServer.StartAsync();
+        await using var ada = await UdpProtocolClient.JoinAsync(server.Port, server.Fingerprint, "ada");
+        await using var beau = await UdpProtocolClient.JoinAsync(server.Port, server.Fingerprint, "beau");
+        await ada.RequestAsync(new ProtocolMessage { Type = MessageTypes.Ready });
+        await beau.RequestAsync(new ProtocolMessage { Type = MessageTypes.Ready });
+        await WaitForPhaseAsync(ada, MatchPhases.MatchStart, TimeSpan.FromSeconds(8));
+        await ada.RequestAsync(new ProtocolMessage { Type = MessageTypes.Character, Character = "brakk" });
+        await WaitForPhaseAsync(ada, MatchPhases.RoundLive, TimeSpan.FromSeconds(8));
+
+        var before = await PlayerOfAsync(ada, ada.PlayerId);
+        Assert.Equal("brakk", before.Character);
+        Assert.NotNull(before.X);
+        Assert.NotNull(before.Y);
+
+        await ada.SendIntentAsync(new ProtocolMessage { Type = MessageTypes.Aim, AimX = before.X + 3, AimY = before.Y });
+        var aimedRight = await WaitForAimAsync(ada, ada.PlayerId, before.X.Value + 3, before.Y.Value);
+        Assert.Equal(before.X, aimedRight.X);
+        Assert.Equal(before.Y, aimedRight.Y);
+
+        await ada.SendIntentAsync(new ProtocolMessage { Type = MessageTypes.Aim, AimX = before.X - 3, AimY = before.Y + 2 });
+        var aimedLeft = await WaitForAimAsync(ada, ada.PlayerId, before.X.Value - 3, before.Y.Value + 2);
+        Assert.Equal(before.X, aimedLeft.X);
+        Assert.Equal(before.Y, aimedLeft.Y);
+        Assert.Equal("brakk", aimedLeft.Character);
+    }
+
+    [Fact]
     public async Task UdpJoinCodeAuthFingerprintAndVersionStayDistinct()
     {
         await using var locked = await TestServer.StartAsync(joinCode: "abcdefgh");
@@ -515,6 +544,31 @@ public sealed class UdpRpcPathTests
     {
         var arena = await client.RequestAsync(new ProtocolMessage { Type = MessageTypes.Arena });
         return arena.Players!.Single(player => player.PlayerId == playerId);
+    }
+
+    private static async Task<SessionPlayer> WaitForAimAsync(
+        UdpProtocolClient client,
+        int playerId,
+        double aimX,
+        double aimY)
+    {
+        var limit = DateTime.UtcNow + TimeSpan.FromSeconds(3);
+        SessionPlayer? last = null;
+        while (DateTime.UtcNow < limit)
+        {
+            last = await PlayerOfAsync(client, playerId);
+            if (last.AimX is { } x && last.AimY is { } y
+                && Math.Abs(x - aimX) < 0.001
+                && Math.Abs(y - aimY) < 0.001)
+            {
+                return last;
+            }
+
+            await Task.Delay(20);
+        }
+
+        Assert.Fail($"aim stayed {last?.AimX},{last?.AimY} instead of {aimX},{aimY}");
+        return last!;
     }
 
     private static async Task WaitForPhaseAsync(UdpProtocolClient client, string phase, TimeSpan timeout)
