@@ -66,7 +66,7 @@ Missing-body and missing-clip stand-ins live in `client/scripts/CharacterClipFal
 
 Names, health bars, the carried bomb, the local ring, and the camera body box follow the new height. A hat or a raised weapon may rise above 1.8 m. The camera box uses 2.2 m so the head stays on screen.
 
-Skill rings, trails, and extra skill drawings are not part of this cut. The existing melee swing, projectiles, and floor rings stay. Floor rings stay depth-tested so the body hides the far arc. Q, E, SPACE, and F do not play a body attack clip yet.
+Skill rings, trails, and extra skill drawings after a cast are not part of this cut. Immediate LMB attacks show no range cone. The casting player sees a range mark only during a cast that has cast time and reach. Projectiles and floor rings stay. Floor rings stay depth-tested so the body hides the far arc. Q, E, SPACE, and F do not play a body attack clip yet.
 
 ## Related pages
 

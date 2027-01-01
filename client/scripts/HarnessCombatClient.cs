@@ -163,7 +163,7 @@ internal sealed class HarnessCombatClient : IDisposable
         await SettleAsync(first);
         await RequireHealthAsync(fallback, Characters.Vexa.Health - Characters.Vexa.Damage - Characters.Brakk.Damage, "Brakk's swing did not land");
         _view.Apply(await CombatAsync(brakk), brakk.Id);
-        Require(_view.SwingCount == 1, "Swing flash was not shown");
+        Require(_view.SwingCount == 0, "Immediate melee showed a range mark");
         Require(_view.CooldownShown < 1, "Cooldown bar did not show the cooldown");
         GD.Print("CLIENT_COMBAT_ATTACKS brakk=24 vexa=15 oryn=16");
 

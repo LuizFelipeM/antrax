@@ -59,6 +59,7 @@ LMB and RMB are both basic attacks. Each character keeps the RMB attack already 
 
 - Players fight only during a live round. A dead player and a late joiner waiting for the next round cannot fight.
 - LMB attacks release immediately, and players move at full speed while attacking. RMB keeps the cast or channel already defined for that attack.
+- The casting player sees a blue range mark only during a cast that has both cast time and reach. Immediate LMB attacks show no range mark. The mark disappears when the attack executes. Other players never see that mark.
 - There is no ammo, reload, critical hit, or damage falloff.
 - The attack goes from the character toward the aim point. If the aim point is on the character, the server uses the last valid direction, which starts facing the enemy spawn.
 - The LMB cooldown starts when the server accepts the attack, even if the attack misses. The RMB cooldown stays the settled cooldown for that attack.
@@ -123,7 +124,7 @@ The server refuses these requests with `error`:
 
 ## Client feedback
 
-The arena client draws a health bar, the player name, and the character name above each player. The local player is green, teammates are blue, and enemies are red. Bodies are the Quaternius models recorded in [Character models](character-models.md). Projectiles and Brakk's swing use the owner's team color. A melee swing stays on the caster while it is shown, so walking does not leave the swing behind. A flying shot, including Blood Sword, draws at a visible radius even when the caster's LMB is melee. When the latest arena snapshot no longer lists a projectile, the client drops that mesh at once, including on the per-frame draw. A circular ring sits on the floor under each living player. The body hides the far arc of that ring, and the near arc stays visible in front of the body. A dead player plays the death clip, holds the fallen pose, and turns gray. [Match HUD](match-hud.md) records the waiting view and the rest of the in-match display.
+The arena client draws a health bar, the player name, and the character name above each player. The local player is green, teammates are blue, and enemies are red. Bodies are the Quaternius models recorded in [Character models](character-models.md). Projectiles use the owner's team color. Brakk's LMB swing is the attack animation. A local range mark, such as Bulwark's cone, stays on the caster while it is shown, so walking does not leave the mark behind. A flying shot, including Blood Sword, draws at a visible radius even when the caster's LMB is melee. When the latest arena snapshot no longer lists a projectile, the client drops that mesh at once, including on the per-frame draw. A circular ring sits on the floor under each living player. The body hides the far arc of that ring, and the near arc stays visible in front of the body. A dead player plays the death clip, holds the fallen pose, and turns gray. [Match HUD](match-hud.md) records the waiting view and the rest of the in-match display.
 
 ## Harness
 

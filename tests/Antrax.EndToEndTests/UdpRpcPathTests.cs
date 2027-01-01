@@ -348,6 +348,82 @@ public sealed class UdpRpcPathTests
     }
 
     [Fact]
+    public async Task BrakkLmbStaysImmediateAndBloodSwordKeepsItsCast()
+    {
+        await using var server = await TestServer.StartAsync();
+        await using var ada = await UdpProtocolClient.JoinAsync(server.Port, server.Fingerprint, "ada");
+        await using var beau = await UdpProtocolClient.JoinAsync(server.Port, server.Fingerprint, "beau");
+        await ada.RequestAsync(new ProtocolMessage { Type = MessageTypes.Ready });
+        await beau.RequestAsync(new ProtocolMessage { Type = MessageTypes.Ready });
+        await WaitForPhaseAsync(ada, MatchPhases.MatchStart, TimeSpan.FromSeconds(8));
+
+        var sides = await ada.RequestAsync(new ProtocolMessage { Type = MessageTypes.Sides });
+        var adaSide = sides.Players!.Single(player => player.PlayerId == ada.PlayerId).Side;
+        var brakk = adaSide == LobbySides.Conquer ? ada : beau;
+        var other = brakk == ada ? beau : ada;
+        await brakk.RequestAsync(new ProtocolMessage { Type = MessageTypes.Character, Character = "brakk" });
+        await other.RequestAsync(new ProtocolMessage { Type = MessageTypes.Character, Character = "vexa" });
+        await WaitForPhaseAsync(ada, MatchPhases.RoundLive, TimeSpan.FromSeconds(12));
+        await WalkTogetherAsync(brakk, other);
+
+        var before = await PlayerOfAsync(brakk, brakk.PlayerId);
+        var target = await PlayerOfAsync(brakk, other.PlayerId);
+        var swing = await brakk.RequestAsync(new ProtocolMessage
+        {
+            Type = MessageTypes.Attack,
+            AimX = target.X,
+            AimY = target.Y,
+        });
+        Assert.True(swing.Type is MessageTypes.Combat or MessageTypes.Arena, swing.Error);
+
+        SessionPlayer? afterSwing = null;
+        var swingLimit = DateTime.UtcNow + TimeSpan.FromSeconds(1);
+        while (DateTime.UtcNow < swingLimit)
+        {
+            afterSwing = await PlayerOfAsync(brakk, brakk.PlayerId);
+            if ((afterSwing.AttackCount ?? 0) > (before.AttackCount ?? 0))
+            {
+                break;
+            }
+
+            await Task.Delay(20);
+        }
+
+        Assert.True((afterSwing?.AttackCount ?? 0) > (before.AttackCount ?? 0));
+        var afterLmb = await brakk.RequestAsync(new ProtocolMessage { Type = MessageTypes.Arena });
+        Assert.DoesNotContain(afterLmb.Projectiles ?? [], bolt => bolt.OwnerId == brakk.PlayerId);
+
+        var thrown = await brakk.RequestAsync(new ProtocolMessage
+        {
+            Type = MessageTypes.Skill,
+            Slot = "rmb",
+            AimX = target.X,
+            AimY = target.Y,
+        });
+        Assert.True(thrown.Type is MessageTypes.Combat or MessageTypes.Arena, thrown.Error);
+
+        var justAfterPress = await brakk.RequestAsync(new ProtocolMessage { Type = MessageTypes.Arena });
+        Assert.DoesNotContain(justAfterPress.Projectiles ?? [], bolt => bolt.OwnerId == brakk.PlayerId);
+
+        ProtocolMessage? flying = null;
+        var castLimit = DateTime.UtcNow + TimeSpan.FromSeconds(2);
+        while (DateTime.UtcNow < castLimit)
+        {
+            flying = await brakk.RequestAsync(new ProtocolMessage { Type = MessageTypes.Arena });
+            if ((flying.Projectiles ?? []).Any(bolt => bolt.OwnerId == brakk.PlayerId))
+            {
+                break;
+            }
+
+            await Task.Delay(20);
+        }
+
+        Assert.Contains(flying?.Projectiles ?? [], bolt => bolt.OwnerId == brakk.PlayerId);
+        Assert.Equal(0.5, Skills.For("brakk", "rmb").CastSeconds);
+        Assert.Equal(0.1, Skills.For("brakk", "q").CastSeconds);
+    }
+
+    [Fact]
     public async Task TruncatedHelloDoesNotStopALaterUdpJoin()
     {
         await using var server = await TestServer.StartAsync();
