@@ -19,6 +19,7 @@ Skills run during live rounds on the shared [Isometric arena](isometric-arena.md
 - Skill cooldowns start ready at the beginning of each live round and reset only when the next live round starts. The RMB cooldown uses the same start and reset.
 - Friendly fire stays off. A skill may help a teammate.
 - Skills keep Battlerite cast times. LMB still has no windup. RMB keeps the cast time already defined for that attack.
+- After the button is pressed, the casting player sees a range mark only while an attack or skill with cast time and reach is casting. The mark disappears when that attack executes. LMB has no windup, so it shows no range mark. Other players see the projectile, ring, or trail only after the cast finishes.
 - Skills currently ignore energy. F skills are ultimates and will require energy later. Until then the 1 s cooldown is the gate.
 - No Petrify.
 - Cover and outer walls count as a wall. Everything that has collision, except players, counts as a wall.

@@ -130,10 +130,17 @@ public partial class ArenaPlay : Node3D
             {
                 _skillsQueued.Enqueue((slot, slot == "f" ? true : null));
                 _hud.NoteLocalPress("skill", _state, _bomb, _playerId);
+                var caster = _state?.Players?.FirstOrDefault(player => player.PlayerId == _playerId);
+                _combat?.NoteLocalPress(caster?.Character, slot, DateTime.UtcNow);
+                if (_state is not null)
+                {
+                    _combat?.Apply(_state, _playerId);
+                }
             }
             else if (slot == "f" && @event.IsActionReleased("skill_f"))
             {
                 _skillsQueued.Enqueue(("f", false));
+                _combat?.NoteLocalRelease("f", DateTime.UtcNow);
             }
         }
 
@@ -350,6 +357,19 @@ public partial class ArenaPlay : Node3D
         return _sidesMessage?.Players?.FirstOrDefault(player => player.PlayerId == _playerId)?.Side;
     }
 
+    private static bool IsSkillRefusal(string? error)
+    {
+        return error is "skill on cooldown"
+            or "skill already casting"
+            or "unknown skill slot"
+            or "cannot fight in this phase"
+            or "cannot fight while dead"
+            or "cannot fight while stunned"
+            or "cannot play until the next round"
+            or "dragon slayer charge too short"
+            or "skill aim requires aimX and aimY";
+    }
+
     private void DrainIntentErrors()
     {
         if (_session is null)
@@ -360,6 +380,10 @@ public partial class ArenaPlay : Node3D
         while (_session.TryDequeueError(out var refusal))
         {
             _hud.NoteServerError(MessageTypes.BombPlant, refusal.Error, bombRelease: false);
+            if (IsSkillRefusal(refusal.Error))
+            {
+                _combat?.NoteLocalRefusal();
+            }
         }
     }
 
@@ -883,6 +907,7 @@ public partial class ArenaPlay : Node3D
         }
 
         _bodies.Clear();
+        _combat?.NoteLocalRefusal();
         _state = null;
         _bomb = null;
         _character = Vector3.Zero;

@@ -4,13 +4,13 @@ using Godot;
 namespace Antrax.Client;
 
 /// <summary>
-/// Draws the combat state the server reports: health bars, projectiles, swings, and dead markers.
+/// Draws the combat state the server reports: health bars, projectiles, local range marks, and dead markers.
 /// </summary>
 public partial class CombatView : Node3D
 {
     private const float BarWidth = 1.8f;
-    private const double SwingSeconds = 0.15;
     internal const float SwingHeight = 0.15f;
+    internal static readonly Color RangeMarkBlue = new(0.3f, 0.6f, 1f, 0.45f);
     internal const float AimRingHeight = 0.045f;
     internal const float FallbackProjectileRadius = 0.3f;
 
@@ -24,7 +24,9 @@ public partial class CombatView : Node3D
 
     private readonly Dictionary<int, Marker> _markers = [];
     private readonly Dictionary<int, MeshInstance3D> _projectiles = [];
-    private readonly List<Swing> _swings = [];
+    private readonly RangeMarkClock _rangeMarks = new();
+    private MeshInstance3D? _rangeMark;
+    private MeshInstance3D? _rangeMarkTarget;
     private ProgressBar? _cooldown;
     private readonly Dictionary<int, MeshInstance3D> _aimRings = [];
     private readonly Dictionary<int, Label3D> _names = [];
@@ -35,12 +37,16 @@ public partial class CombatView : Node3D
 
     public int ProjectileCount => _projectiles.Count;
 
-    public int SwingCount => _swings.Count;
+    public int SwingCount => RangeMarkCount;
+
+    public int RangeMarkCount => _rangeMark is null ? 0 : 1;
+
+    internal RangeMarkClock RangeMarks => _rangeMarks;
 
     public double CooldownShown => _cooldown?.Value ?? 0;
 
     /// <summary>
-    /// World pose of a melee swing, or any other effect that stays on the caster.
+    /// World pose of a range mark, or any other effect that stays on the caster.
     /// </summary>
     internal static Vector3 AttachedEffectPosition(double x, double y)
     {
@@ -122,18 +128,24 @@ public partial class CombatView : Node3D
         AddChild(layer);
     }
 
-    public override void _Process(double delta)
+    public void NoteLocalPress(string? characterId, string slot, DateTime utcNow)
     {
-        for (var i = _swings.Count - 1; i >= 0; i--)
+        _rangeMarks.NotePress(characterId, slot, utcNow, _projectiles.Keys);
+    }
+
+    public void NoteLocalRelease(string slot, DateTime utcNow)
+    {
+        _rangeMarks.NoteRelease(slot, utcNow);
+        if (!_rangeMarks.Visible)
         {
-            var swing = _swings[i];
-            swing.Left -= delta;
-            if (swing.Left <= 0)
-            {
-                swing.Mesh.QueueFree();
-                _swings.RemoveAt(i);
-            }
+            ClearRangeMarks();
         }
+    }
+
+    public void NoteLocalRefusal()
+    {
+        _rangeMarks.NoteRefusal();
+        ClearRangeMarks();
     }
 
     public static bool IsDead(ProtocolMessage state, SessionPlayer player)
@@ -248,13 +260,7 @@ public partial class CombatView : Node3D
             marker.Fill.Scale = new Vector3(fraction, 1, 1);
             marker.Fill.Position = new Vector3(-BarWidth * (1 - fraction) / 2, 0, 0.01f);
 
-            var count = player.AttackCount ?? 0;
-            if (count > marker.AttackCount && character.Attack == AttackKind.Melee)
-            {
-                AddSwing(state, player, character, playerId);
-            }
-
-            marker.AttackCount = count;
+            marker.AttackCount = player.AttackCount ?? 0;
         }
 
         foreach (var id in _markers.Keys.Where(id => !seen.Contains(id)).ToArray())
@@ -279,7 +285,7 @@ public partial class CombatView : Node3D
         }
 
         ApplyProjectiles(state, playerId, state.Projectiles ?? []);
-        FollowAttachedEffects(points: null, state);
+        ApplyRangeMarks(state, playerId, DateTime.UtcNow, motion: null);
     }
 
     public void ApplyMotion(InterpolatedMotion motion, ProtocolMessage state, int playerId)
@@ -312,7 +318,7 @@ public partial class CombatView : Node3D
             }
         }
 
-        FollowAttachedEffects(motion.Players, state);
+        ApplyRangeMarks(state, playerId, DateTime.UtcNow, motion);
 
         var latest = motion.Arena ?? state;
         DropOmittedProjectiles(latest);
@@ -329,7 +335,6 @@ public partial class CombatView : Node3D
             mesh.Position = ArenaCamera.WorldFromMap(point.X, point.Y, 1.05);
         }
 
-        _ = playerId;
     }
 
     internal void BindHud(MatchHudModel hud)
@@ -373,16 +378,81 @@ public partial class CombatView : Node3D
         }
     }
 
-    private void AddSwing(ProtocolMessage state, SessionPlayer player, Character character, int localId)
+    private void ApplyRangeMarks(ProtocolMessage state, int localId, DateTime utcNow, InterpolatedMotion? motion)
     {
-        var x = player.X!.Value;
-        var y = player.Y!.Value;
-        var angle = Mathf.Atan2((float)((player.AimY ?? y) - y), (float)((player.AimX ?? x) - x));
-        var half = Mathf.DegToRad((float)character.ArcDegrees / 2);
-        var range = (float)character.RangeMeters;
+        _rangeMarks.Apply(state, localId, utcNow);
+        var self = state.Players?.FirstOrDefault(player => player.PlayerId == localId);
+        if (!_rangeMarks.Visible
+            || self is null
+            || self.X is null
+            || self.Y is null
+            || !RangeMarkRules.ShowsMarksForViewer(localCaster: true, self.Character, _rangeMarks.Slot))
+        {
+            ClearRangeMarks();
+            return;
+        }
+
+        var spec = RangeMarkRules.Spec(
+            self.Character,
+            _rangeMarks.Slot,
+            RangeMarkRules.ItemRange(self.Items),
+            _rangeMarks.HeldSeconds(utcNow));
+        if (spec.Shape == RangeMarkShape.None)
+        {
+            ClearRangeMarks();
+            return;
+        }
+
+        var x = self.X.Value;
+        var y = self.Y.Value;
+        if (motion is not null && motion.Players.TryGetValue(localId, out var point))
+        {
+            x = point.X;
+            y = point.Y;
+        }
+
+        DrawRangeMark(self, spec, x, y);
+    }
+
+    private void DrawRangeMark(SessionPlayer player, RangeMarkSpec spec, double x, double y)
+    {
+        var aimX = player.AimX ?? x;
+        var aimY = player.AimY ?? y;
+        var angle = Mathf.Atan2((float)(aimY - y), (float)(aimX - x));
+        var previous = _rangeMark;
+        var previousTarget = _rangeMarkTarget;
+        _rangeMark = null;
+        _rangeMarkTarget = null;
+
+        switch (spec.Shape)
+        {
+            case RangeMarkShape.Cone:
+                _rangeMark = AddSector(x, y, angle, spec.ArcDegrees, spec.RangeMeters);
+                break;
+            case RangeMarkShape.Circle:
+                _rangeMark = AddSector(x, y, 0, 360, spec.RangeMeters);
+                break;
+            case RangeMarkShape.Line:
+                _rangeMark = AddLine(x, y, angle, spec.RangeMeters, Math.Max(0.45, spec.RadiusMeters * 2));
+                break;
+            case RangeMarkShape.Ground:
+                _rangeMark = AddRing(x, y, spec.RangeMeters);
+                var target = ClampAim(x, y, aimX, aimY, spec.RangeMeters);
+                _rangeMarkTarget = AddSector(target.X, target.Y, 0, 360, spec.RadiusMeters);
+                break;
+        }
+
+        previous?.QueueFree();
+        previousTarget?.QueueFree();
+    }
+
+    private MeshInstance3D AddSector(double x, double y, float angle, double arcDegrees, double rangeMeters)
+    {
+        var half = Mathf.DegToRad((float)arcDegrees / 2);
+        var range = (float)rangeMeters;
         var surface = new SurfaceTool();
         surface.Begin(Mesh.PrimitiveType.Triangles);
-        const int segments = 12;
+        var segments = arcDegrees >= 359 ? 24 : 12;
         for (var i = 0; i < segments; i++)
         {
             var a = angle - half + (2 * half * i / segments);
@@ -392,61 +462,90 @@ public partial class CombatView : Node3D
             surface.AddVertex(new Vector3(Mathf.Cos(b) * range, 0, Mathf.Sin(b) * range));
         }
 
-        var swing = TeamBarColor(state, player, localId);
-        var material = Flat(new Color(swing.R, swing.G, swing.B, 0.45f));
-        material.Transparency = BaseMaterial3D.TransparencyEnum.Alpha;
-        material.CullMode = BaseMaterial3D.CullModeEnum.Disabled;
+        return AddMarkMesh(surface.Commit(), x, y);
+    }
+
+    private MeshInstance3D AddLine(double x, double y, float angle, double rangeMeters, double widthMeters)
+    {
+        var range = (float)rangeMeters;
+        var half = (float)widthMeters / 2;
+        var cos = Mathf.Cos(angle);
+        var sin = Mathf.Sin(angle);
+        var surface = new SurfaceTool();
+        surface.Begin(Mesh.PrimitiveType.Triangles);
+        var nearLeft = new Vector3(-sin * half, 0, cos * half);
+        var nearRight = new Vector3(sin * half, 0, -cos * half);
+        var farLeft = new Vector3((cos * range) - (sin * half), 0, (sin * range) + (cos * half));
+        var farRight = new Vector3((cos * range) + (sin * half), 0, (sin * range) - (cos * half));
+        surface.AddVertex(nearLeft);
+        surface.AddVertex(farLeft);
+        surface.AddVertex(farRight);
+        surface.AddVertex(nearLeft);
+        surface.AddVertex(farRight);
+        surface.AddVertex(nearRight);
+        return AddMarkMesh(surface.Commit(), x, y);
+    }
+
+    private MeshInstance3D AddRing(double x, double y, double rangeMeters)
+    {
+        var outer = (float)rangeMeters;
+        var inner = Math.Max(0.05f, outer - 0.12f);
         var mesh = new MeshInstance3D
         {
-            Mesh = surface.Commit(),
-            MaterialOverride = material,
-            Position = AttachedEffectPosition(x, y),
+            Mesh = new TorusMesh { InnerRadius = inner, OuterRadius = outer },
+            MaterialOverride = RangeMarkMaterial(),
+            Position = ArenaCamera.WorldFromMap(x, y, SwingHeight),
         };
         AddChild(mesh);
-        _swings.Add(new Swing(mesh, player.PlayerId, SwingSeconds));
+        return mesh;
     }
 
-    private void FollowAttachedEffects(Dictionary<int, MapPoint>? points, ProtocolMessage state)
+    private MeshInstance3D AddMarkMesh(Mesh mesh, double x, double y)
     {
-        Dictionary<int, SessionPlayer>? owners = null;
-        for (var i = _swings.Count - 1; i >= 0; i--)
+        var instance = new MeshInstance3D
         {
-            var swing = _swings[i];
-            Vector3? next = null;
-            if (points is not null && points.TryGetValue(swing.OwnerId, out var point))
-            {
-                next = AttachedEffectFollow(ownerOnMap: true, point.X, point.Y);
-            }
-            else
-            {
-                owners ??= IndexPlayers(state);
-                if (owners.TryGetValue(swing.OwnerId, out var owner))
-                {
-                    next = AttachedEffectFollow(owner.OnMap == true, owner.X, owner.Y);
-                }
-            }
-
-            if (next is { } pose)
-            {
-                swing.Mesh.Position = pose;
-                continue;
-            }
-
-            // The caster left the map, died out of the snapshot, or disconnected during the flash.
-            swing.Mesh.QueueFree();
-            _swings.RemoveAt(i);
-        }
+            Mesh = mesh,
+            MaterialOverride = RangeMarkMaterial(),
+            Position = AttachedEffectPosition(x, y),
+        };
+        AddChild(instance);
+        return instance;
     }
 
-    private static Dictionary<int, SessionPlayer> IndexPlayers(ProtocolMessage state)
+    private static StandardMaterial3D RangeMarkMaterial()
     {
-        var owners = new Dictionary<int, SessionPlayer>();
-        foreach (var player in state.Players ?? [])
+        var material = Flat(RangeMarkBlue);
+        material.Transparency = BaseMaterial3D.TransparencyEnum.Alpha;
+        material.CullMode = BaseMaterial3D.CullModeEnum.Disabled;
+        return material;
+    }
+
+    private static (double X, double Y) ClampAim(double x, double y, double aimX, double aimY, double range)
+    {
+        var dx = aimX - x;
+        var dy = aimY - y;
+        var distance = Math.Sqrt((dx * dx) + (dy * dy));
+        if (distance <= range || distance < 1e-6)
         {
-            owners[player.PlayerId] = player;
+            return (aimX, aimY);
         }
 
-        return owners;
+        return (x + (dx / distance * range), y + (dy / distance * range));
+    }
+
+    private void ClearRangeMarks()
+    {
+        if (_rangeMark is not null)
+        {
+            _rangeMark.QueueFree();
+            _rangeMark = null;
+        }
+
+        if (_rangeMarkTarget is not null)
+        {
+            _rangeMarkTarget.QueueFree();
+            _rangeMarkTarget = null;
+        }
     }
 
     private Marker CreateMarker(Character character, SessionPlayer player, int localId, ProtocolMessage state, int attackCount)
@@ -602,14 +701,5 @@ public partial class CombatView : Node3D
         public Label3D NameLabel { get; } = nameLabel;
 
         public int AttackCount { get; set; }
-    }
-
-    private sealed class Swing(MeshInstance3D mesh, int ownerId, double left)
-    {
-        public MeshInstance3D Mesh { get; } = mesh;
-
-        public int OwnerId { get; } = ownerId;
-
-        public double Left { get; set; } = left;
     }
 }
