@@ -38,7 +38,7 @@ Every parameter that used to be an environment variable is a flag. The join code
 
 Run `help <command>` for the flags that command accepts. Log defaults stay `logs/analysis`, `logs/tests`, `logs/harness`, `logs/packages`, and `logs/docker`.
 
-A leftover environment variable is still read when the matching flag is omitted, so an inherited join code still refuses packaging and the Docker image check. Harness checks clear a join code. `start-server` and `docker-start` honor `--join-code`.
+A leftover environment variable is still read when the matching flag is omitted, so an inherited join code still refuses packaging and the Docker image check. Harness checks clear a join code. `start-server` and `server-start` honor `--join-code`. `server-start` also accepts `--build` and `--recreate`.
 
 ## Success lines
 
@@ -46,7 +46,7 @@ The CLI keeps the existing success lines, including `ANALYSIS_OK`, `UNIT_TESTS_O
 
 ## Commands
 
-`help` lists every command. The commands are: `help`, `install-git-hooks`, `analysis`, `tests`, `classify-diff`, `ensure-tools`, `resolve-godot`, `check`, `session-check`, `roster-check`, `lobby-check`, `phase-check`, `arena-check`, `combat-check`, `bomb-check`, `match-check`, `client-lobby-check`, `match-hud-check`, `all-checks`, `start-server`, `stop-server`, `run-client`, `install-export-templates`, `build-packages`, `exported-client-check`, `assert-no-join-code`, `docker-start`, `docker-check`, and `export-wiki`.
+`help` lists every command. The commands are: `help`, `install-git-hooks`, `analysis`, `tests`, `classify-diff`, `ensure-tools`, `resolve-godot`, `check`, `session-check`, `roster-check`, `lobby-check`, `phase-check`, `arena-check`, `combat-check`, `bomb-check`, `match-check`, `client-lobby-check`, `match-hud-check`, `all-checks`, `start-server`, `stop-server`, `run-client`, `install-export-templates`, `build-packages`, `exported-client-check`, `assert-no-join-code`, `server-start`, `docker-check`, and `export-wiki`.
 
 ## Ordinary checks
 

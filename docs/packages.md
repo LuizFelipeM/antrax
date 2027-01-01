@@ -73,7 +73,7 @@ A passing run prints `EXPORTED_CLIENT_CHECK_OK`. Ordinary checks stay [Tests](te
 1. Start the Ubuntu server image with a join code, as in [Server Docker image](docker.md):
 
    ```bash
-   dotnet run --project src/Antrax.Cli -- docker-start --join-code 'replace-with-your-code'
+   dotnet run --project src/Antrax.Cli -- server-start --join-code 'replace-with-your-code'
    ```
 
 2. Extract the client archive for this machine and open the client two or more times.

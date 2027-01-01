@@ -57,6 +57,50 @@ public sealed class CliCommandTests
         Assert.True(join.Secret);
         Assert.Contains("--join-code, -jc", HelpText.ForCommand(start), StringComparison.Ordinal);
         Assert.DoesNotContain("replace-with-your-code", HelpText.ForCommand(start), StringComparison.Ordinal);
+
+        var serverStart = CommandCatalog.Find("server-start");
+        Assert.NotNull(serverStart);
+        var serverJoin = serverStart!.Parameters.Single(parameter => parameter.LongName == "join-code");
+        Assert.Equal("jc", serverJoin.ShortName);
+        Assert.True(serverJoin.Secret);
+        Assert.Contains("--join-code, -jc", HelpText.ForCommand(serverStart), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ServerStartReplacesDockerStartAndListsBuildAndRecreateFlags()
+    {
+        Assert.Null(CommandCatalog.Find("docker-start"));
+        var command = CommandCatalog.Find("server-start");
+        Assert.NotNull(command);
+        Assert.Contains("server-start", HelpText.Overview(CommandCatalog.Commands), StringComparison.Ordinal);
+        Assert.DoesNotContain("docker-start", HelpText.Overview(CommandCatalog.Commands), StringComparison.Ordinal);
+        Assert.Contains(command!.Description, HelpText.ForCommand(command), StringComparison.Ordinal);
+
+        var build = command.Parameters.Single(parameter => parameter.LongName == "build");
+        var recreate = command.Parameters.Single(parameter => parameter.LongName == "recreate");
+        Assert.False(build.TakesValue);
+        Assert.False(recreate.TakesValue);
+        Assert.Contains("--build", HelpText.ForCommand(command), StringComparison.Ordinal);
+        Assert.Contains("--recreate", HelpText.ForCommand(command), StringComparison.Ordinal);
+        Assert.Contains("--join-code", HelpText.ForCommand(command), StringComparison.Ordinal);
+
+        var parsed = ArgParser.Parse(command, ["--join-code", "abcdefgh", "--build", "--recreate"]);
+        Assert.True(parsed.Has("join-code"));
+        Assert.True(parsed.Has("build"));
+        Assert.True(parsed.Has("recreate"));
+        var shortJoin = ArgParser.Parse(command, ["-jc", "abcdefgh", "--build"]);
+        Assert.True(shortJoin.Has("join-code"));
+        Assert.True(shortJoin.Has("build"));
+    }
+
+    [Fact]
+    public void ServerStartBuildAndRecreateChooseTheDockerOperations()
+    {
+        Assert.True(DockerCommands.ShouldBuildImage(imageExists: false, buildRequested: false));
+        Assert.False(DockerCommands.ShouldBuildImage(imageExists: true, buildRequested: false));
+        Assert.True(DockerCommands.ShouldBuildImage(imageExists: true, buildRequested: true));
+        Assert.True(DockerCommands.ShouldBuildImage(imageExists: false, buildRequested: true));
+        Assert.Equal(["rm", "-f", "antrax-server"], DockerCommands.DockerRemoveArgs("antrax-server"));
     }
 
     [Fact]
