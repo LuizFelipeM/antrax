@@ -15,5 +15,8 @@ void fragment() {
 	vec3 lifted = min(pow(max(tex.rgb, vec3(0.0)), vec3(lift_gamma)) * body_gain, vec3(1.0));
 	vec3 tint = mix(vec3(1.0), team_color.rgb, team_mix);
 	ALBEDO = clamp(lifted * tint, 0.0, 1.0);
-	ALPHA = tex.a;
+	// Leave the alpha channel unwritten. Writing it moves the body onto
+	// Godot's transparent pipeline, and the Compatibility renderer then
+	// blends the floor through Brakk, Vexa, and Oryn even when every
+	// sampled texel is fully opaque.
 }

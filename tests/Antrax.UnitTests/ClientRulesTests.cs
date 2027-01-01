@@ -338,6 +338,50 @@ public sealed class ClientRulesTests
         Assert.Equal(1.15f, CharacterView.WeaponGain);
         Assert.Equal(0.68f, CharacterView.BodyTeamMix);
         Assert.Equal(0.18f, CharacterView.WeaponTeamMix);
+        Assert.DoesNotContain("ALPHA", shader, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void CharacterBodiesStayOpaque()
+    {
+        var root = FindRepoRoot();
+        var shader = File.ReadAllText(Path.Combine(root, "client", "shaders", "character_team.gdshader"));
+        Assert.Contains("render_mode unshaded, shadows_disabled, specular_disabled;", shader, StringComparison.Ordinal);
+        Assert.DoesNotContain("ALPHA", shader, StringComparison.Ordinal);
+        Assert.DoesNotContain("blend_", shader, StringComparison.Ordinal);
+        Assert.DoesNotContain("depth_draw_never", shader, StringComparison.Ordinal);
+        Assert.Contains("Leave the alpha channel unwritten.", shader, StringComparison.Ordinal);
+
+        var wash = new Godot.Color(0.22f, 0.20f, 0.16f, 0.35f);
+        var localTeam = new Godot.Color(0.25f, 0.72f, 0.35f, 0.40f);
+        Assert.Equal(1f, CharacterView.ReadableAlbedo(wash, localTeam).A);
+        Assert.Equal(1f, CharacterView.ReadableAlbedo(wash, localTeam, weapon: true).A);
+        Assert.Equal(1f, CharacterView.ReadableTint(localTeam).A);
+
+        foreach (var relative in OpaquePackTextures)
+        {
+            Assert.Equal(2, PngColorType(Path.Combine(root, relative)));
+        }
+    }
+
+    private static readonly string[] OpaquePackTextures =
+    [
+        Path.Combine("client", "assets", "characters", "Textures", "Ranger_Texture.png"),
+        Path.Combine("client", "assets", "characters", "Textures", "Ranger_Bow_Texture.png"),
+        Path.Combine("client", "assets", "characters", "Textures", "Warrior_Texture.png"),
+        Path.Combine("client", "assets", "characters", "Textures", "Warrior_Sword_Texture.png"),
+        Path.Combine("client", "assets", "characters", "Textures", "Wizard_Texture.png"),
+        Path.Combine("client", "assets", "characters", "Textures", "Wizard_Staff_Texture.png"),
+        Path.Combine("client", "assets", "character-fallback", "Rogue_Texture.png"),
+        Path.Combine("client", "assets", "character-fallback", "Rogue_Dagger_Texture.png"),
+    ];
+
+    private static int PngColorType(string path)
+    {
+        var bytes = File.ReadAllBytes(path);
+        Assert.True(bytes.Length > 25, path);
+        Assert.Equal(137, bytes[0]);
+        return bytes[25];
     }
 
     private static float Luma(Godot.Color color)

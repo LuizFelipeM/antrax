@@ -20,7 +20,7 @@ The free Quaternius RPG Character Pack files are CC0. Credit is optional. The pa
 | Vexa | Wizard | Staff, already on the body. The pack has no wand |
 | Oryn | Ranger | Bow, already on the body |
 
-A player who has not picked yet draws as the Wizard, matching Vexa's fallback movement speed. Local player bodies stay green. Teammates stay blue. Enemies stay red. The pack materials ignore imported vertex color and draw unshaded. A team recolor lifts the dark Quaternius texels, then multiplies them by the team color mixed toward white, so skin, cloth, armor, and Brakk's shield-guard arm stay visible at the match camera. Held weapons keep more of the pack colors, with a lighter team mix and a stronger lift, so the staff and bow stay visible.
+A player who has not picked yet draws as the Wizard, matching Vexa's fallback movement speed. Local player bodies stay green. Teammates stay blue. Enemies stay red. The pack materials ignore imported vertex color and draw unshaded and opaque, so Brakk, Vexa, and Oryn hide the floor behind the body. A team recolor lifts the dark Quaternius texels, then multiplies them by the team color mixed toward white, so skin, cloth, armor, and Brakk's shield-guard arm stay visible at the match camera. Held weapons keep more of the pack colors, with a lighter team mix and a stronger lift, so the staff and bow stay visible.
 
 Brakk holds a sword. Blood Sword is the RMB throw. Combat numbers for that throw stay the settled damage, cooldown, and cast time.
 
