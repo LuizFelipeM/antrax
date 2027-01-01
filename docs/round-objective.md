@@ -31,6 +31,7 @@ LMB, RMB, Q, E, SPACE, and F stay with combat. Gamepad button names are not chos
 - The bomb exists only during a live round. It is removed when the round ends.
 - Conquer always sees the bomb, whether it is carried, dropped, or planted.
 - Protect does not see the bomb while a conquer player carries it, and sees it when it is dropped or planted so protect can defuse. The blank bomb arrow is removed.
+- A dropped or thrown bomb also needs line of sight. Carried and planted bombs keep these side rules. See [Wall line of sight](wall-line-of-sight.md).
 - The carrier moves and fights normally. The bomb does not block movement.
 - Distances are measured between the player's position and the bomb's position.
 

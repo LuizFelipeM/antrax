@@ -12,6 +12,7 @@ public partial class ArenaPlay : Node3D
 {
     private readonly Dictionary<int, CharacterView> _bodies = [];
     private Camera3D? _camera;
+    private readonly List<ShaderMaterial> _wallMaterials = [];
     private ClientLobbySession? _session;
     private int _playerId;
     private Vector3 _character = Vector3.Zero;
@@ -80,6 +81,7 @@ public partial class ArenaPlay : Node3D
         var viewport = GetViewport().GetVisibleRect().Size;
         var focus = _hud.Watching || _hud.SpectateLabel is not null ? _hud.CameraFocus : _character;
         ArenaCamera.SemiFixedLookAt(_camera, focus, mouse, viewport);
+        ApplyWallSight();
         RefreshHudView();
     }
 
@@ -520,14 +522,14 @@ public partial class ArenaPlay : Node3D
         var wallT = (float)ArenaMap.WallThicknessMeters;
         var wallH = (float)ArenaMap.WallHeightMeters;
         var wallY = wallH / 2;
-        AddChild(CreateBox("wall-west", new Vector3(wallT, wallH, (float)ArenaMap.DepthMeters + wallT), new Vector3(-halfW, wallY, 0), wallColor));
-        AddChild(CreateBox("wall-east", new Vector3(wallT, wallH, (float)ArenaMap.DepthMeters + wallT), new Vector3(halfW, wallY, 0), wallColor));
-        AddChild(CreateBox("wall-south", new Vector3((float)ArenaMap.WidthMeters + wallT, wallH, wallT), new Vector3(0, wallY, -halfD), wallColor));
-        AddChild(CreateBox("wall-north", new Vector3((float)ArenaMap.WidthMeters + wallT, wallH, wallT), new Vector3(0, wallY, halfD), wallColor));
+        AddChild(CreateWall("wall-west", new Vector3(wallT, wallH, (float)ArenaMap.DepthMeters + wallT), new Vector3(-halfW, wallY, 0), wallColor));
+        AddChild(CreateWall("wall-east", new Vector3(wallT, wallH, (float)ArenaMap.DepthMeters + wallT), new Vector3(halfW, wallY, 0), wallColor));
+        AddChild(CreateWall("wall-south", new Vector3((float)ArenaMap.WidthMeters + wallT, wallH, wallT), new Vector3(0, wallY, -halfD), wallColor));
+        AddChild(CreateWall("wall-north", new Vector3((float)ArenaMap.WidthMeters + wallT, wallH, wallT), new Vector3(0, wallY, halfD), wallColor));
 
         foreach (var wall in ArenaMap.ShellWalls)
         {
-            AddChild(CreateBox(
+            AddChild(CreateWall(
                 $"shell-{wall.MinX}-{wall.MinY}",
                 new Vector3((float)wall.Width, wallH, (float)wall.Depth),
                 new Vector3((float)wall.CenterX, wallY, (float)wall.CenterY),
@@ -537,7 +539,7 @@ public partial class ArenaPlay : Node3D
         var coverH = (float)ArenaMap.CoverHeightMeters;
         foreach (var wall in ArenaMap.InteriorWalls)
         {
-            AddChild(CreateBox(
+            AddChild(CreateWall(
                 $"wall-{wall.MinX}-{wall.MinY}",
                 new Vector3((float)wall.Width, coverH, (float)wall.Depth),
                 new Vector3((float)wall.CenterX, coverH / 2, (float)wall.CenterY),
@@ -952,6 +954,45 @@ public partial class ArenaPlay : Node3D
         };
         mesh.MaterialOverride = new StandardMaterial3D { AlbedoColor = color };
         return mesh;
+    }
+
+    private MeshInstance3D CreateWall(string name, Vector3 size, Vector3 position, Color color)
+    {
+        var mesh = CreateBox(name, size, position, color);
+        var material = WallSightDraw.CutawayMaterial(color);
+        mesh.MaterialOverride = material;
+        _wallMaterials.Add(material);
+        return mesh;
+    }
+
+    private void ApplyWallSight()
+    {
+        if (_state is null || _camera is null)
+        {
+            return;
+        }
+
+        var origin = WallSight.Origin(_state, _playerId, _hud.Watching, _hud.WatchedPlayerId);
+        foreach (var body in _bodies)
+        {
+            var clip = !origin.Full && origin.SourcePlayerId != body.Key;
+            body.Value.ApplySight(origin, clip);
+        }
+
+        _combat?.ApplySight(origin, _state);
+        if (_bomb is not null)
+        {
+            _bombView?.ApplySight(origin, _bomb, ViewerSide());
+        }
+
+        var local = _state.Players?.FirstOrDefault(player => player.PlayerId == _playerId);
+        var localFeet = local is { OnMap: true, X: { } x, Y: { } y }
+            ? ArenaCamera.WorldFromMap(x, y)
+            : _character;
+        foreach (var material in _wallMaterials)
+        {
+            WallSightDraw.ApplyCutaway(material, _camera, localFeet, enabled: local is { OnMap: true });
+        }
     }
 
     private Vector3 ProjectMouseToGround(Vector2 mouse)
