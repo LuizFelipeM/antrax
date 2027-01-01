@@ -22,10 +22,12 @@ internal static class WallSightDraw
     private static Shader? _fadeShader;
     private static Godot.Collections.Array<Vector4>? _wallValues;
 
-    public static ShaderMaterial FadeMaterial(Color color)
+    public static ShaderMaterial FadeMaterial()
     {
         var material = new ShaderMaterial { Shader = LoadFadeShader() };
-        material.SetShaderParameter("albedo_color", color);
+        material.SetShaderParameter("top_color", WallFaceShade.Top);
+        material.SetShaderParameter("side_east_west_color", WallFaceShade.SideEastWest);
+        material.SetShaderParameter("side_north_south_color", WallFaceShade.SideNorthSouth);
         material.SetShaderParameter("fade", false);
         material.SetShaderParameter("fade_alpha", FadeAlpha);
         return material;

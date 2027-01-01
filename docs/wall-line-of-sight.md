@@ -40,13 +40,14 @@ Carried and planted bombs keep the current side rules in [Round objective](round
 
 ## Camera wall fade
 
-A wall between the camera and the local character fades until it is mostly see-through. The wall stays faintly visible, so the local character remains in view. The fade follows the local character. It does not fade extra walls for other characters. The cutaway hole is removed, and no outline is drawn.
+A wall between the camera and the local character fades until it is mostly see-through. The wall stays faintly visible, so the local character remains in view. Face shading stays on that faded wall. The fade follows the local character. It does not fade extra walls for other characters. The cutaway hole is removed, and no outline is drawn.
 
 Outer walls use the same sight and fade rules when they block the view or the local view.
 
 ## Related pages
 
 - [Isometric arena](isometric-arena.md)
+- [Wall face shading](wall-face-shading.md)
 - [Match HUD](match-hud.md)
 - [Round objective](round-objective.md)
 - [Character models](character-models.md)

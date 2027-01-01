@@ -516,7 +516,7 @@ public partial class ArenaPlay : Node3D
             new Vector3(0, -0.05f, 0),
             new Color(0.35f, 0.38f, 0.34f)));
 
-        var wallColor = new Color(0.22f, 0.22f, 0.24f);
+        var wallColor = WallFaceShade.BaseGray;
         var halfW = (float)ArenaMap.HalfWidthMeters;
         var halfD = (float)ArenaMap.HalfDepthMeters;
         var wallT = (float)ArenaMap.WallThicknessMeters;
@@ -959,7 +959,7 @@ public partial class ArenaPlay : Node3D
     private MeshInstance3D CreateWall(string name, Vector3 size, Vector3 position, Color color)
     {
         var mesh = CreateBox(name, size, position, color);
-        mesh.MaterialOverride = WallSightDraw.FadeMaterial(color);
+        mesh.MaterialOverride = WallSightDraw.FadeMaterial();
         _walls.Add(mesh);
         return mesh;
     }
