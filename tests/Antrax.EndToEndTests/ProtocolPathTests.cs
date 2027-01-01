@@ -96,10 +96,10 @@ public sealed class ProtocolPathTests
         Assert.Equal(36, ArenaMap.CameraPitchDownDegrees);
         Assert.Equal((27 + 16) / 2.0, ArenaMap.CameraHeightMeters);
         Assert.Equal((18 + 8.5) / 2.0, ArenaMap.CameraViewHeightMeters);
-        Assert.Equal(60, ArenaMap.WidthMeters);
-        Assert.Equal(36, ArenaMap.DepthMeters);
-        Assert.Equal(-24, ArenaMap.ConquerSpawnX);
-        Assert.Equal(24, ArenaMap.ProtectSpawnX);
+        Assert.Equal(64, ArenaMap.WidthMeters);
+        Assert.Equal(42, ArenaMap.DepthMeters);
+        Assert.Equal(-28, ArenaMap.ConquerSpawnX);
+        Assert.Equal(26, ArenaMap.ProtectSpawnX);
         Assert.Equal(0.6, Characters.HitboxRadiusMeters);
         Assert.Equal(10.2, Characters.Brakk.SpeedMetersPerSecond);
         Assert.Equal(3.0, Characters.Brakk.RangeMeters);
@@ -317,7 +317,7 @@ internal sealed class TestServer : IAsyncDisposable
 
     public StringBuilder Log { get; }
 
-    public static async Task<TestServer> StartAsync(string? joinCode = null, int idleScale = 1, bool dropNextUdpSnapshot = false, int? port = null, string? identityPath = null, string? buildId = null)
+    public static async Task<TestServer> StartAsync(string? joinCode = null, int idleScale = 1, bool dropNextUdpSnapshot = false, int? port = null, string? identityPath = null, string? buildId = null, int clockScale = 20)
     {
         port ??= FreePort();
         identityPath ??= Path.Combine(Path.GetTempPath(), "antrax-e2e-identity-" + Guid.NewGuid().ToString("N"));
@@ -332,7 +332,7 @@ internal sealed class TestServer : IAsyncDisposable
         };
         start.Environment["ANTRAX_HOST"] = "127.0.0.1";
         start.Environment["ANTRAX_PORT"] = port.Value.ToString(CultureInfo.InvariantCulture);
-        start.Environment["ANTRAX_HARNESS_CLOCK_SCALE"] = "20";
+        start.Environment["ANTRAX_HARNESS_CLOCK_SCALE"] = clockScale.ToString(CultureInfo.InvariantCulture);
         start.Environment["ANTRAX_HARNESS_IDLE_SCALE"] = idleScale.ToString(CultureInfo.InvariantCulture);
         start.Environment[RpcServerIdentity.PathVariable] = identityPath;
         start.Environment.Remove("ANTRAX_JOIN_CODE");

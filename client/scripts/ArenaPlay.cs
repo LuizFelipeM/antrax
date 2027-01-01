@@ -486,12 +486,23 @@ public partial class ArenaPlay : Node3D
         AddChild(CreateBox("wall-south", new Vector3((float)ArenaMap.WidthMeters + wallT, wallH, wallT), new Vector3(0, wallY, -halfD), wallColor));
         AddChild(CreateBox("wall-north", new Vector3((float)ArenaMap.WidthMeters + wallT, wallH, wallT), new Vector3(0, wallY, halfD), wallColor));
 
-        var coverThickness = (float)ArenaMap.CoverThicknessMeters;
-        var coverLength = (float)ArenaMap.CoverLengthMeters;
-        var coverH = (float)ArenaMap.CoverHeightMeters;
-        foreach (var (x, y) in ArenaMap.CoverCenters)
+        foreach (var wall in ArenaMap.ShellWalls)
         {
-            AddChild(CreateBox($"cover-{x}-{y}", new Vector3(coverLength, coverH, coverThickness), new Vector3((float)x, coverH / 2, (float)y), wallColor));
+            AddChild(CreateBox(
+                $"shell-{wall.MinX}-{wall.MinY}",
+                new Vector3((float)wall.Width, wallH, (float)wall.Depth),
+                new Vector3((float)wall.CenterX, wallY, (float)wall.CenterY),
+                wallColor));
+        }
+
+        var coverH = (float)ArenaMap.CoverHeightMeters;
+        foreach (var wall in ArenaMap.InteriorWalls)
+        {
+            AddChild(CreateBox(
+                $"wall-{wall.MinX}-{wall.MinY}",
+                new Vector3((float)wall.Width, coverH, (float)wall.Depth),
+                new Vector3((float)wall.CenterX, coverH / 2, (float)wall.CenterY),
+                wallColor));
         }
 
         _camera = new Camera3D

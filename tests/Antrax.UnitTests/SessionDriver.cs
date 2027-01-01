@@ -137,7 +137,26 @@ internal sealed class SessionDriver
         Assert.True(Session.TryMove(playerId, false, false, false, false, out var error), error);
     }
 
-    public void WalkToward(int playerId, double targetX, double targetY, double arriveMeters, int maxSteps = 400)
+    public void WalkToward(int playerId, double targetX, double targetY, double arriveMeters, int maxSteps = 1200)
+    {
+        var start = Body(playerId);
+        var route = ArenaRoute.Waypoints(start.X ?? 0, start.Y ?? 0, targetX, targetY);
+        for (var index = 0; index < route.Count; index++)
+        {
+            var (wayX, wayY) = route[index];
+            var arrive = index == route.Count - 1 ? arriveMeters : Math.Max(arriveMeters, 0.45);
+            WalkLeg(playerId, wayX, wayY, arrive, maxSteps);
+        }
+
+        var last = Body(playerId);
+        var remaining = Math.Sqrt(((targetX - (last.X ?? 0)) * (targetX - (last.X ?? 0))) + ((targetY - (last.Y ?? 0)) * (targetY - (last.Y ?? 0))));
+        if (remaining > arriveMeters)
+        {
+            Assert.Fail($"player {playerId} did not reach ({targetX}, {targetY}) from ({last.X}, {last.Y})");
+        }
+    }
+
+    private void WalkLeg(int playerId, double targetX, double targetY, double arriveMeters, int maxSteps)
     {
         for (var step = 0; step < maxSteps; step++)
         {
@@ -160,13 +179,67 @@ internal sealed class SessionDriver
                 continue;
             }
 
-            var best = BestKeys(dx, dy);
-            Assert.True(Session.TryMove(playerId, best.W, best.A, best.S, best.D, out var error), error);
-            Tick();
+            var moved = TryStep(playerId, dx, dy, x, y);
+            if (!moved)
+            {
+                var slid = TrySlide(playerId, dx, dy, x, y);
+                Assert.True(slid, $"player {playerId} stuck at ({x}, {y}) walking to ({targetX}, {targetY})");
+            }
         }
 
         var last = Body(playerId);
         Assert.Fail($"player {playerId} did not reach ({targetX}, {targetY}) from ({last.X}, {last.Y})");
+    }
+
+    private bool TryStep(int playerId, double dx, double dy, double x, double y)
+    {
+        var best = BestKeys(dx, dy);
+        Assert.True(Session.TryMove(playerId, best.W, best.A, best.S, best.D, out var error), error);
+        Tick();
+        var after = Body(playerId);
+        return Math.Abs((after.X ?? 0) - x) > 1e-4 || Math.Abs((after.Y ?? 0) - y) > 1e-4;
+    }
+
+    private bool TrySlide(int playerId, double dx, double dy, double x, double y)
+    {
+        foreach (var keys in CandidateKeys(dx, dy))
+        {
+            Assert.True(Session.TryMove(playerId, keys.W, keys.A, keys.S, keys.D, out var error), error);
+            Tick();
+            var after = Body(playerId);
+            if (Math.Abs((after.X ?? 0) - x) > 1e-4 || Math.Abs((after.Y ?? 0) - y) > 1e-4)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static IEnumerable<(bool W, bool A, bool S, bool D)> CandidateKeys(double dx, double dy)
+    {
+        var options = new List<(bool W, bool A, bool S, bool D, double Dot)>();
+        foreach (var w in new[] { false, true })
+        {
+            foreach (var a in new[] { false, true })
+            {
+                foreach (var s in new[] { false, true })
+                {
+                    foreach (var d in new[] { false, true })
+                    {
+                        if (w == s && a == d)
+                        {
+                            continue;
+                        }
+
+                        var (mx, my) = ArenaMap.ScreenRelativeMove(w, a, s, d);
+                        options.Add((w, a, s, d, (mx * dx) + (my * dy)));
+                    }
+                }
+            }
+        }
+
+        return options.OrderByDescending(option => option.Dot).Select(option => (option.W, option.A, option.S, option.D));
     }
 
     private static (bool W, bool A, bool S, bool D) BestKeys(double dx, double dy)

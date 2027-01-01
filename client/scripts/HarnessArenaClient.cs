@@ -491,32 +491,42 @@ internal static class HarnessArenaClient
 
     private static async Task AssertCoverBlocksAsync(IGameClient channel, int playerId, CancellationToken cancellationToken)
     {
-        var self = await ReadSelfAsync(channel, playerId, cancellationToken);
-        var cover = ArenaMap.CoverCenters
-            .OrderBy(c => Math.Abs(c.X - self.X!.Value) + Math.Abs(c.Y - self.Y!.Value))
+        var wall = ArenaMap.InteriorWalls
+            .Where(box => box.Width >= 4 && box.Depth <= 2)
+            .OrderBy(box => Math.Abs(box.CenterX) + Math.Abs(box.CenterY))
             .First();
-        self = await WalkAxisAsync(channel, playerId, alongX: true, cover.X, cancellationToken);
-        if (Math.Abs(self.X!.Value - cover.X) > ArenaMap.CoverHalfLengthMeters - 0.2)
-        {
-            throw new InvalidOperationException($"Could not line up with cover at x={self.X}");
-        }
-
-        var towardCover = Math.Sign(cover.Y - self.Y!.Value);
-        var face = cover.Y - (towardCover * ArenaMap.CoverHalfThicknessMeters);
-        var keys = KeysToward(0, towardCover);
+        var standY = wall.MinY - ArenaMap.CollisionRadiusMeters - 0.8;
+        await WalkTowardAsync(channel, playerId, wall.CenterX, standY, cancellationToken);
+        var self = await ReadSelfAsync(channel, playerId, cancellationToken);
+        var keys = KeysToward(0, 1);
         var stopped = await PushUntilStoppedAsync(channel, playerId, keys, cancellationToken);
-        var gap = (face - stopped.Y!.Value) * towardCover;
-        if (gap < 0 || gap > MaxStopGap(stopped))
+        var gap = wall.MinY - (stopped.Y ?? 0);
+        if (gap < ArenaMap.CollisionRadiusMeters - 0.05 || gap > ArenaMap.CollisionRadiusMeters + MaxStopGap(stopped))
         {
-            throw new InvalidOperationException($"Cover at x={cover.X} y={cover.Y} did not block the player at x={stopped.X} y={stopped.Y}");
+            throw new InvalidOperationException($"Kiln wall at y={wall.MinY} did not block the player at x={stopped.X} y={stopped.Y}");
         }
 
-        if (Math.Abs(stopped.X!.Value - self.X.Value) > 0.01)
+        if (Math.Abs((stopped.X ?? 0) - (self.X ?? 0)) > 0.2)
         {
-            throw new InvalidOperationException($"Player slid around cover from x={self.X} to x={stopped.X}");
+            throw new InvalidOperationException($"Player slid around a Kiln wall from x={self.X} to x={stopped.X}");
         }
 
-        GD.Print($"CLIENT_COVER_BLOCK playerId={playerId} coverX={cover.X} coverY={cover.Y} x={stopped.X} y={stopped.Y}");
+        GD.Print($"CLIENT_COVER_BLOCK playerId={playerId} wallX={wall.CenterX} wallY={wall.CenterY} x={stopped.X} y={stopped.Y}");
+    }
+
+    private static async Task WalkTowardAsync(
+        IGameClient channel,
+        int playerId,
+        double targetX,
+        double targetY,
+        CancellationToken cancellationToken)
+    {
+        var self = await ReadSelfAsync(channel, playerId, cancellationToken);
+        foreach (var (wayX, wayY) in ArenaRoute.Waypoints(self.X!.Value, self.Y!.Value, targetX, targetY))
+        {
+            self = await WalkAxisAsync(channel, playerId, alongX: true, wayX, cancellationToken);
+            self = await WalkAxisAsync(channel, playerId, alongX: false, wayY, cancellationToken);
+        }
     }
 
     private static async Task HoldMoveUntilBlockedAsync(IGameClient channel, int playerId, CancellationToken cancellationToken)
@@ -529,9 +539,10 @@ internal static class HarnessArenaClient
             throw new InvalidOperationException($"Player crossed the outer wall at x={self.X}");
         }
 
-        if (Math.Abs(self.X ?? 0) < ArenaMap.HalfWidthMeters - MaxStopGap(self))
+        var nextX = (self.X ?? 0) + (towardWall * 0.25);
+        if (!ArenaMap.IsBodyBlocked(nextX, self.Y ?? 0))
         {
-            throw new InvalidOperationException($"Player did not reach the outer wall, x={self.X}");
+            throw new InvalidOperationException($"Player did not reach a blocking wall, x={self.X}");
         }
 
         GD.Print($"CLIENT_WALL_BLOCK playerId={playerId} x={self.X} y={self.Y}");

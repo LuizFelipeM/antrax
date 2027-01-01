@@ -49,12 +49,8 @@ public sealed class CombatBombMatchTests
         Assert.True(driver.Session.TryPickCharacter(protect, "oryn", out pickError), pickError);
         driver.EnterLiveRound();
 
-        driver.WalkToward(conquer, driver.Body(conquer).X ?? 0, 0, 0.4);
-        driver.WalkToward(conquer, -8.0, 0, 0.4);
-        driver.WalkToward(conquer, -8.0, 9, 0.4);
-        driver.WalkToward(protect, driver.Body(protect).X ?? 0, 0, 0.4);
-        driver.WalkToward(protect, -16.5, 0, 0.4);
-        driver.WalkToward(protect, -16.5, 9, 0.4);
+        driver.WalkToward(conquer, -3.8, -1, 0.4);
+        driver.WalkToward(protect, -1.2, -1, 0.4);
         var blocked = driver.Body(protect).Health;
         Assert.True(driver.Session.TryAttack(conquer, driver.Body(protect).X, driver.Body(protect).Y, out var attackError), attackError);
         driver.Tick(30);
@@ -74,7 +70,7 @@ public sealed class CombatBombMatchTests
     {
         var driver = StartVexaDuel();
         var conquer = driver.IdOnSide(LobbySides.Conquer);
-        driver.WalkToward(conquer, 0, 0, 0.4);
+        driver.WalkToward(conquer, -28, 3, 0.4);
         driver.Stop(conquer);
         driver.Tick();
 
@@ -97,7 +93,7 @@ public sealed class CombatBombMatchTests
     {
         var driver = StartVexaDuel();
         var conquer = driver.IdOnSide(LobbySides.Conquer);
-        driver.WalkToward(conquer, 0, 0, 0.4);
+        driver.WalkToward(conquer, -28, 3, 0.4);
         driver.Stop(conquer);
         driver.Tick();
 
@@ -144,6 +140,9 @@ public sealed class CombatBombMatchTests
     {
         var driver = StartVexaDuel();
         var conquer = driver.IdOnSide(LobbySides.Conquer);
+        driver.WalkToward(conquer, -28, 0, 0.4);
+        driver.Stop(conquer);
+        driver.Tick();
         var launch = driver.Body(conquer);
         var poses = CollectShotPoses(driver, conquer, (launch.X ?? 0) + 20, launch.Y ?? 0);
 
@@ -183,22 +182,16 @@ public sealed class CombatBombMatchTests
         var driver = StartVexaDuel();
         var conquer = driver.IdOnSide(LobbySides.Conquer);
         var protect = driver.IdOnSide(LobbySides.Protect);
-        driver.WalkToward(conquer, driver.Body(conquer).X ?? 0, 0, 0.4);
-        driver.WalkToward(conquer, -16.5, 0, 0.4);
-        driver.WalkToward(conquer, -16.5, 7.2, 0.4);
-        driver.WalkToward(conquer, -12, 7.2, 0.4);
-        driver.WalkToward(protect, driver.Body(protect).X ?? 0, 0, 0.4);
-        driver.WalkToward(protect, -16.5, 0, 0.4);
-        driver.WalkToward(protect, -16.5, 10.8, 0.4);
-        driver.WalkToward(protect, -12, 10.8, 0.4);
+        driver.WalkToward(conquer, -3.8, -1, 0.4);
+        driver.WalkToward(protect, -1.2, -1, 0.4);
         var blocked = driver.Body(protect).Health;
         var poses = CollectShotPoses(driver, conquer, driver.Body(protect).X ?? 0, driver.Body(protect).Y ?? 0);
 
         Assert.NotEmpty(poses);
         var end = poses[^1];
-        var coverFace = 9 - ArenaMap.CoverHalfThicknessMeters - Characters.Vexa.ProjectileRadiusMeters;
-        Assert.Equal(coverFace, end.Y, 4);
-        Assert.InRange(end.X, -12.45, -11.55);
+        var coverFace = -3 - Characters.Vexa.ProjectileRadiusMeters;
+        Assert.Equal(coverFace, end.X, 4);
+        Assert.InRange(end.Y, -1.45, -0.55);
         Assert.Equal(blocked, driver.Body(protect).Health);
         Assert.Empty(driver.Session.ArenaSnapshot().Projectiles);
     }
@@ -266,8 +259,6 @@ public sealed class CombatBombMatchTests
         var conquer = driver.IdOnSide(LobbySides.Conquer);
         driver.WalkToward(conquer, BombRules.SpawnX, BombRules.SpawnY, 1.2);
         driver.Tick(2);
-        driver.WalkToward(conquer, 0, 0, 1.2);
-        driver.WalkToward(conquer, 0, BombRules.SiteA.Y, 1.2);
         driver.WalkToward(conquer, BombRules.SiteA.X, BombRules.SiteA.Y, 1.2);
         driver.Stop(conquer);
         Assert.True(driver.Session.TryHoldBomb(conquer, BombActions.Plant, true, out var error), error);
@@ -298,16 +289,12 @@ public sealed class CombatBombMatchTests
         var protect = driver.IdOnSide(LobbySides.Protect);
         driver.WalkToward(conquer, BombRules.SpawnX, BombRules.SpawnY, 1.2);
         driver.Tick(2);
-        driver.WalkToward(conquer, 0, 0, 1.2);
-        driver.WalkToward(conquer, 0, BombRules.SiteB.Y, 1.2);
         driver.WalkToward(conquer, BombRules.SiteB.X, BombRules.SiteB.Y, 1.2);
         driver.Stop(conquer);
         Assert.True(driver.Session.TryHoldBomb(conquer, BombActions.Plant, true, out var error), error);
         driver.WaitPhase((BombRules.PlantMilliseconds / 1000.0) + 0.4);
         Assert.Equal(BombStates.Planted, driver.Session.BombSnapshot().BombState);
 
-        driver.WalkToward(protect, 0, 0, 1.2);
-        driver.WalkToward(protect, 0, BombRules.SiteB.Y, 1.2);
         driver.WalkToward(protect, BombRules.SiteB.X, BombRules.SiteB.Y, 1.2);
         driver.Stop(protect);
         Assert.True(driver.Session.TryHoldBomb(protect, BombActions.Defuse, true, out error), error);
@@ -358,8 +345,6 @@ public sealed class CombatBombMatchTests
         driver.WaitUntilPhase(MatchPhases.RoundLive, TimeSpan.FromSeconds(40));
         PlantAtSiteA(driver, conquer);
 
-        driver.WalkToward(protect, 0, 0, 1.2);
-        driver.WalkToward(protect, 0, BombRules.SiteA.Y, 1.2);
         driver.WalkToward(protect, BombRules.SiteA.X + 1.2, BombRules.SiteA.Y, 0.8);
         Kill(driver, conquer, protect);
 
@@ -384,16 +369,12 @@ public sealed class CombatBombMatchTests
         driver.WaitUntilPhase(MatchPhases.RoundLive, TimeSpan.FromSeconds(40));
         PlantAtSiteA(driver, conquer[0]);
 
-        driver.WalkToward(protect[0], 0, 0, 1.2);
-        driver.WalkToward(protect[0], 0, BombRules.SiteA.Y, 1.2);
         driver.WalkToward(protect[0], BombRules.SiteA.X + 1.2, BombRules.SiteA.Y, 0.8);
         Kill(driver, conquer[0], protect[0]);
         Assert.False(driver.Body(protect[0]).Alive);
         Assert.True(driver.Body(protect[1]).Alive);
         Assert.Equal(MatchPhases.RoundLive, driver.Session.PhaseSnapshot().Phase);
 
-        driver.WalkToward(protect[1], 0, 0, 1.2);
-        driver.WalkToward(protect[1], 0, BombRules.SiteA.Y, 1.2);
         driver.WalkToward(protect[1], BombRules.SiteA.X, BombRules.SiteA.Y, 1.2);
         driver.Stop(protect[1]);
         Assert.True(driver.Session.TryHoldBomb(protect[1], BombActions.Defuse, true, out error), error);
@@ -435,8 +416,6 @@ public sealed class CombatBombMatchTests
         driver.WaitUntilPhase(MatchPhases.RoundLive, TimeSpan.FromSeconds(40));
         PlantAtSiteA(driver, conquer);
 
-        driver.WalkToward(protect, 0, 0, 1.2);
-        driver.WalkToward(protect, 0, BombRules.SiteA.Y, 1.2);
         driver.WalkToward(protect, BombRules.SiteA.X + 1.2, BombRules.SiteA.Y, 0.8);
         Kill(driver, protect, conquer);
 
@@ -474,8 +453,6 @@ public sealed class CombatBombMatchTests
     {
         driver.WalkToward(conquer, BombRules.SpawnX, BombRules.SpawnY, 1.2);
         driver.Tick(2);
-        driver.WalkToward(conquer, 0, 0, 1.2);
-        driver.WalkToward(conquer, 0, BombRules.SiteA.Y, 1.2);
         driver.WalkToward(conquer, BombRules.SiteA.X, BombRules.SiteA.Y, 1.2);
         driver.Stop(conquer);
         Assert.True(driver.Session.TryHoldBomb(conquer, BombActions.Plant, true, out var error), error);

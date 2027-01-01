@@ -88,7 +88,7 @@ internal sealed class HarnessBombClient : IDisposable
             Require(_view.SiteCount == 2 && _view.BombShown, "Bomb view did not draw the sites and the bomb");
         }
 
-        GD.Print("CLIENT_BOMB_SPAWN x=-19.5 y=0 seenBy=both");
+        GD.Print($"CLIENT_BOMB_SPAWN x={BombRules.SpawnX} y={BombRules.SpawnY} seenBy=both");
 
         var late = await JoinAsync("harness-bomb-late");
         await ExpectErrorAsync(late, Hold(MessageTypes.BombDefuse, true), "cannot play until the next round");
@@ -99,10 +99,10 @@ internal sealed class HarnessBombClient : IDisposable
         await ExpectErrorAsync(guard, Hold(MessageTypes.BombDefuse, true), "bomb is not planted");
 
         var siteA = BombRules.SiteA;
-        await WalkAllAsync((mate, -24, 3), (guard, 7.5, 11.25), (backup, 9, 14.25), (carrier, -19.5, -3.3));
+        await WalkAllAsync((mate, BombRules.SpawnX - 1, 3), (guard, BombRules.SiteA.X - 1.5, BombRules.SiteA.Y + 0.25), (backup, BombRules.SiteA.X, 16), (carrier, BombRules.SpawnX, BombRules.SpawnY - 3.3));
         await Task.Delay(100, _token);
         Require((await BombAsync(carrier)).BombState == BombStates.Floor, "Pickup reached beyond 2.25 m");
-        await WalkAsync(carrier, -19.5, -1.8);
+        await WalkAsync(carrier, BombRules.SpawnX, BombRules.SpawnY - 1.8);
         var carried = await WaitBombAsync(mate, b => b.BombState == BombStates.Carried);
         Require(carried.CarrierId == carrier.Id, "The conquer player in range did not pick up the bomb");
         Require((await BombAsync(guard)).CarrierId == carrier.Id, "Protect did not see the carrier");
@@ -140,20 +140,20 @@ internal sealed class HarnessBombClient : IDisposable
         await WaitBombAsync(carrier, b => b.CarrierId == carrier.Id);
 
         // Cover stops a throw.
-        await WalkAsync(carrier, -12, 6);
-        await AimAsync(carrier, -12, 12);
+        await WalkAsync(carrier, -3.8, -1);
+        await AimAsync(carrier, -0.4, -1);
         await ThrowAsync(carrier);
         var stopped = await WaitBombAsync(carrier, b => b.BombState != BombStates.Thrown);
-        Require(stopped.Y > 8.55 && stopped.Y < 8.7 && !ArenaMap.IsBlocked(stopped.X!.Value, stopped.Y!.Value), $"Throw into cover landed at ({stopped.X}, {stopped.Y})");
-        await WalkAsync(carrier, stopped.X!.Value, stopped.Y!.Value - 0.75);
+        Require(stopped.X > -3.2 && stopped.X < -3.0 && !ArenaMap.IsBlocked(stopped.X!.Value, stopped.Y!.Value), $"Throw into cover landed at ({stopped.X}, {stopped.Y})");
+        await WalkAsync(carrier, stopped.X!.Value, stopped.Y!.Value);
         await WaitBombAsync(carrier, b => b.CarrierId == carrier.Id);
-        Require(!BombRules.InReach(-15.3, 8.4, -14.7, 9.6, BombRules.PickupRadiusMeters), "Pickup reached through a cover corner");
-        Require(!BombRules.InReach(-15.6, 8.1, -14.4, 9.9, BombRules.DefuseRangeMeters), "Defuse reached through a cover corner");
-        Require(BombRules.InReach(-12, 8.0, -12, 7.2, BombRules.PickupRadiusMeters), "Pickup beside cover was refused");
+        Require(!BombRules.InReach(-3.8, -1, -1.2, -1, BombRules.PickupRadiusMeters), "Pickup reached through a Kiln wall");
+        Require(!BombRules.InReach(-3.8, -1, -1.2, -1, BombRules.DefuseRangeMeters), "Defuse reached through a Kiln wall");
+        Require(BombRules.InReach(-3.8, -1, -3.8, -0.2, BombRules.PickupRadiusMeters), "Pickup beside cover was refused");
         GD.Print("CLIENT_BOMB_THROW range=9 handoff=mate repickup=locked cover=stops");
 
         // Protect standing on the bomb does not pick it up.
-        await WalkAllAsync((carrier, 0, 11.25), (mate, -3, 6));
+        await WalkAllAsync((carrier, BombRules.SiteA.X, BombRules.SiteA.Y + 0.25), (mate, 5, BombRules.SiteA.Y));
         var onGuard = Of(await CombatAsync(guard), guard);
         await AimAsync(carrier, onGuard.X!.Value, onGuard.Y!.Value);
         await ThrowAsync(carrier);
@@ -190,9 +190,9 @@ internal sealed class HarnessBombClient : IDisposable
         GD.Print("CLIENT_BOMB_PLANT site=A timer=0");
 
         await ExpectErrorAsync(carrier, Hold(MessageTypes.BombDefuse, true), "only protect can defuse");
-        await WalkAsync(backup, 6, 6.75);
+        await WalkAsync(backup, 5, BombRules.SiteA.Y);
         await ExpectErrorAsync(backup, Hold(MessageTypes.BombDefuse, true), "too far from the bomb");
-        await WalkAsync(backup, 4.5, 13.5);
+        await WalkAsync(backup, BombRules.SiteA.X - 1.5, BombRules.SiteA.Y + 1.5);
         await AssertInterruptsAsync(guard, MessageTypes.BombDefuse, BombActions.Defuse, carrier);
         GD.Print("CLIENT_BOMB_DEFUSE_INTERRUPT release=reset move=reset attack=reset");
 
@@ -214,9 +214,9 @@ internal sealed class HarnessBombClient : IDisposable
 
         // Round 2: the carrier dies, a teammate takes the bomb, and protect is wiped after a plant.
         await WaitPhaseAsync(first, MatchPhases.RoundLive);
-        await WalkAsync(mate, -19.5, 0.75);
+        await WalkAsync(mate, BombRules.SpawnX, BombRules.SpawnY + 0.75);
         await WaitBombAsync(mate, b => b.CarrierId == mate.Id);
-        await WalkAllAsync((carrier, -15, 3), (guard, -17.7, 0.75), (backup, -12, 0));
+        await WalkAllAsync((carrier, BombRules.SpawnX + 4, 3), (guard, BombRules.SpawnX + 1.8, BombRules.SpawnY + 0.75), (backup, BombRules.SpawnX + 6, 0));
         var dying = Of(await CombatAsync(mate), mate);
         await KillAsync(mate, guard, backup);
         var fallen = await BombAsync(carrier);
@@ -227,7 +227,7 @@ internal sealed class HarnessBombClient : IDisposable
         GD.Print("CLIENT_BOMB_DEATH_DROP repicked=mate");
 
         var siteB = BombRules.SiteB;
-        await WalkAllAsync((carrier, siteB.X, siteB.Y), (guard, 7.5, -12), (backup, 9, -14.25));
+        await WalkAllAsync((carrier, siteB.X, siteB.Y), (guard, siteB.X + 2, siteB.Y), (backup, siteB.X - 1, siteB.Y - 2.25));
         await PlantAsync(carrier, siteB);
         GD.Print("CLIENT_BOMB_PLANT site=B");
         await KillAsync(guard, carrier);
@@ -243,9 +243,9 @@ internal sealed class HarnessBombClient : IDisposable
         var newcomer = await JoinAsync("harness-bomb-newcomer");
         var third = await WaitPhaseAsync(first, MatchPhases.RoundLive);
         Require(Of(third, guard).Side == LobbySides.Conquer, "Sides did not swap");
-        await WalkAsync(guard, -19.5, 0);
+        await WalkAsync(guard, BombRules.SpawnX, BombRules.SpawnY);
         await WaitBombAsync(guard, b => b.CarrierId == guard.Id);
-        await WalkAsync(newcomer, -15, 0);
+        await WalkAsync(newcomer, BombRules.SpawnX + 4, BombRules.SpawnY);
         var leaving = Of(await CombatAsync(guard), guard);
         await LeaveAsync(guard, newcomer);
         guard = newcomer;
@@ -255,8 +255,8 @@ internal sealed class HarnessBombClient : IDisposable
         await WaitBombAsync(guard, b => b.CarrierId == guard.Id);
         GD.Print("CLIENT_BOMB_DISCONNECT_DROP repicked=mate");
 
-        await WalkAllAsync((guard, siteA.X, siteA.Y), (mate, 7.5, 4.5));
-        await WalkAsync(mate, 7.5, 12);
+        await WalkAllAsync((guard, siteA.X, siteA.Y), (mate, 5, siteA.Y));
+        await WalkAsync(mate, siteA.X - 1.5, siteA.Y);
         await PlantAsync(guard, siteA);
         await StartHoldAsync(mate, MessageTypes.BombDefuse);
         await LeaveAsync(mate, guard);
@@ -276,7 +276,7 @@ internal sealed class HarnessBombClient : IDisposable
         var carrier = conquer[0];
         await PickAsync(carrier, Characters.Brakk);
         await WaitPhaseAsync(carrier, MatchPhases.RoundLive);
-        await WalkAsync(carrier, -19.5, -1.5);
+        await WalkAsync(carrier, BombRules.SpawnX, BombRules.SpawnY - 1.5);
         await WaitBombAsync(carrier, b => b.CarrierId == carrier.Id);
         await WalkAsync(carrier, BombRules.SiteB.X, BombRules.SiteB.Y);
 
@@ -298,7 +298,7 @@ internal sealed class HarnessBombClient : IDisposable
 
         // A plant that cannot finish before expiry loses to the timer.
         await WaitPhaseAsync(carrier, MatchPhases.RoundLive);
-        await WalkAsync(carrier, -19.5, -1.5);
+        await WalkAsync(carrier, BombRules.SpawnX, BombRules.SpawnY - 1.5);
         await WaitBombAsync(carrier, b => b.CarrierId == carrier.Id);
         await WalkAsync(carrier, BombRules.SiteB.X, BombRules.SiteB.Y);
         while ((await SendAsync(carrier, new ProtocolMessage { Type = MessageTypes.Timer }, MessageTypes.Timer)).Timer > 2)
@@ -449,8 +449,17 @@ internal sealed class HarnessBombClient : IDisposable
     private async Task WalkAsync(Peer peer, double x, double y)
     {
         var self = Of(await CombatAsync(peer), peer);
+        foreach (var (wayX, wayY) in ArenaRoute.Waypoints(self.X!.Value, self.Y!.Value, x, y))
+        {
+            self = await WalkLegAsync(peer, wayX, wayY);
+        }
+    }
+
+    private async Task<SessionPlayer> WalkLegAsync(Peer peer, double x, double y)
+    {
+        var self = Of(await CombatAsync(peer), peer);
         var speed = Characters.SpeedFor(self.Character);
-        var deadline = DateTime.UtcNow.AddSeconds(15);
+        var deadline = DateTime.UtcNow.AddSeconds(25);
         while (true)
         {
             var dx = x - self.X!.Value;
@@ -458,7 +467,7 @@ internal sealed class HarnessBombClient : IDisposable
             var remaining = Math.Sqrt((dx * dx) + (dy * dy));
             if (remaining < 0.12)
             {
-                return;
+                return self;
             }
 
             Require(DateTime.UtcNow < deadline, $"Player {peer.Id} could not walk to ({x}, {y}) from ({self.X}, {self.Y})");

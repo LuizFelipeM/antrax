@@ -377,26 +377,43 @@ internal sealed class HarnessMatchHudClient : IDisposable
 
     private async Task WalkAsync(Peer peer, double x, double y)
     {
-        var deadline = DateTime.UtcNow.AddSeconds(20);
-        while (DateTime.UtcNow < deadline)
+        var start = Of(await ArenaAsync(peer), peer);
+        if (start.X is null || start.Y is null)
         {
-            var self = Of(await ArenaAsync(peer), peer);
-            if (self.X is null || self.Y is null)
-            {
-                throw new InvalidOperationException($"Player {peer.Id} is off the map");
-            }
-
-            if (BombRules.Distance(self.X.Value, self.Y.Value, x, y) <= 0.6)
-            {
-                await MoveAsync(peer, default);
-                return;
-            }
-
-            await MoveAsync(peer, KeysToward(x - self.X.Value, y - self.Y.Value));
-            await Task.Delay(30, _token);
+            throw new InvalidOperationException($"Player {peer.Id} is off the map");
         }
 
-        throw new InvalidOperationException($"Player {peer.Id} did not reach {x},{y}");
+        foreach (var (wayX, wayY) in ArenaRoute.Waypoints(start.X.Value, start.Y.Value, x, y))
+        {
+            var deadline = DateTime.UtcNow.AddSeconds(25);
+            while (DateTime.UtcNow < deadline)
+            {
+                var self = Of(await ArenaAsync(peer), peer);
+                if (self.X is null || self.Y is null)
+                {
+                    throw new InvalidOperationException($"Player {peer.Id} is off the map");
+                }
+
+                if (BombRules.Distance(self.X.Value, self.Y.Value, wayX, wayY) <= 0.6)
+                {
+                    await MoveAsync(peer, default);
+                    break;
+                }
+
+                await MoveAsync(peer, KeysToward(wayX - self.X.Value, wayY - self.Y.Value));
+                await Task.Delay(30, _token);
+                if (DateTime.UtcNow >= deadline)
+                {
+                    throw new InvalidOperationException($"Player {peer.Id} did not reach {wayX},{wayY}");
+                }
+            }
+        }
+
+        var last = Of(await ArenaAsync(peer), peer);
+        if (BombRules.Distance(last.X ?? 0, last.Y ?? 0, x, y) > 0.8)
+        {
+            throw new InvalidOperationException($"Player {peer.Id} did not reach {x},{y}");
+        }
     }
 
     private async Task HoldUntilAsync(Peer peer, string type, Func<ProtocolMessage, bool> done)

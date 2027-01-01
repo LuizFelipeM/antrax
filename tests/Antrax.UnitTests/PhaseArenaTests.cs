@@ -102,14 +102,14 @@ public sealed class PhaseArenaTests
             driver.Tick();
             var body = driver.Body(conquer);
             Assert.False(ArenaMap.IsBodyBlocked(body.X ?? 0, body.Y ?? 0));
-            Assert.True((body.X ?? 0) >= -29.1 - 1e-9);
+            Assert.True((body.X ?? 0) >= -29.4 - 1e-9);
         }
 
         var atWall = driver.Body(conquer);
-        Assert.True((atWall.X ?? 0) >= -29.1 - 1e-9);
-        Assert.True((atWall.X ?? 0) <= -28.575);
+        Assert.True((atWall.X ?? 0) >= -29.4 - 1e-9);
+        Assert.True((atWall.X ?? 0) <= -28.8);
 
-        driver.WalkToward(conquer, -12, 6.3, 0.8);
+        driver.WalkToward(conquer, -16, 14.2, 0.8);
         Assert.True(driver.Session.TryMove(conquer, false, false, true, false, out error), error);
         for (var i = 0; i < 40; i++)
         {
@@ -119,9 +119,9 @@ public sealed class PhaseArenaTests
         }
 
         var atCover = driver.Body(conquer);
-        var cover = ArenaMap.CoverCenters[0];
-        var nearestX = Math.Clamp(atCover.X ?? 0, cover.X - ArenaMap.CoverHalfLengthMeters, cover.X + ArenaMap.CoverHalfLengthMeters);
-        var nearestY = Math.Clamp(atCover.Y ?? 0, cover.Y - ArenaMap.CoverHalfThicknessMeters, cover.Y + ArenaMap.CoverHalfThicknessMeters);
+        var cover = ArenaMap.InteriorWalls.First(wall => wall.MinX <= -16 && wall.MaxX >= -16 && wall.MinY >= 15 && wall.MaxY <= 16);
+        var nearestX = Math.Clamp(atCover.X ?? 0, cover.MinX, cover.MaxX);
+        var nearestY = Math.Clamp(atCover.Y ?? 0, cover.MinY, cover.MaxY);
         var coverDx = (atCover.X ?? 0) - nearestX;
         var coverDy = (atCover.Y ?? 0) - nearestY;
         Assert.True((coverDx * coverDx) + (coverDy * coverDy) >= (ArenaMap.CollisionRadiusMeters * ArenaMap.CollisionRadiusMeters) - 1e-9);

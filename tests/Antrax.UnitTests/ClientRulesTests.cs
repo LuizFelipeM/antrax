@@ -178,8 +178,8 @@ public sealed class ClientRulesTests
     [Fact]
     public void WorldScaleKeepsTheCameraViewAndGrowsTheBodies()
     {
-        Assert.Equal(60, ArenaMap.WidthMeters);
-        Assert.Equal(36, ArenaMap.DepthMeters);
+        Assert.Equal(64, ArenaMap.WidthMeters);
+        Assert.Equal(42, ArenaMap.DepthMeters);
         Assert.Equal(45, ArenaMap.CameraYawDegrees);
         Assert.Equal(36, ArenaMap.CameraPitchDownDegrees);
         Assert.Equal(21.5, ArenaMap.CameraHeightMeters);
@@ -212,8 +212,8 @@ public sealed class ClientRulesTests
         Assert.True(ArenaMap.CameraHeightMeters < earlierHeightMeters);
         Assert.True(ArenaMap.CameraViewHeightMeters > closerViewHeightMeters);
         Assert.True(ArenaMap.CameraViewHeightMeters < earlierViewHeightMeters);
-        Assert.Equal(60, ArenaMap.WidthMeters);
-        Assert.Equal(36, ArenaMap.DepthMeters);
+        Assert.Equal(64, ArenaMap.WidthMeters);
+        Assert.Equal(42, ArenaMap.DepthMeters);
         Assert.Equal(1.8f, ArenaCamera.BodyHeight);
         Assert.Equal(0.525f, ArenaCamera.BodyRadius);
         Assert.Equal(0.6, Characters.HitboxRadiusMeters);
@@ -221,8 +221,8 @@ public sealed class ClientRulesTests
         Assert.Equal(3.0, Characters.Brakk.RangeMeters);
         Assert.Equal(12, Characters.Vexa.RangeMeters);
         Assert.Equal(13.5, Characters.Oryn.RangeMeters);
-        Assert.Equal(6.0, ArenaMap.CoverLengthMeters);
-        Assert.Equal(0.6, ArenaMap.CoverThicknessMeters);
+        Assert.Equal(0.6, ArenaMap.WallThicknessMeters);
+        Assert.Equal(1.8, ArenaMap.WallHeightMeters);
         Assert.Equal(3.6, ArenaMap.CoverHeightMeters);
     }
 

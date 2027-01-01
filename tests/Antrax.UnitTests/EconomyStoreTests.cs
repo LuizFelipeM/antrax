@@ -174,7 +174,7 @@ public sealed class EconomyStoreTests
         Assert.Equal(2, attackers.Length);
         Assert.Equal(2, protect.Length);
         var victim = protect[0];
-        driver.WalkToward(protect[1], 24, 12, 0.8);
+        driver.WalkToward(protect[1], ArenaMap.ProtectSpawnX, 3, 0.8);
         driver.WalkToward(victim, 2.25, 0, 0.4);
         var victimBody = driver.Body(victim);
         driver.WalkToward(attackers[1], (victimBody.X ?? 2.25) - 1.5, victimBody.Y ?? 0, 0.3);

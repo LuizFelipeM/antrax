@@ -138,18 +138,24 @@ public static class CombatGeometry
         double launchY)
     {
         double? nearest = null;
-        foreach (var (cx, cy) in ArenaMap.CoverCenters)
+        foreach (var wall in ArenaMap.CollisionWalls)
         {
-            var halfX = ArenaMap.CoverHalfLengthMeters + radius;
-            var halfY = ArenaMap.CoverHalfThicknessMeters + radius;
-            if (radius > 0 && Math.Abs(launchX - cx) < halfX && Math.Abs(launchY - cy) < halfY)
+            var minX = wall.MinX - radius;
+            var maxX = wall.MaxX + radius;
+            var minY = wall.MinY - radius;
+            var maxY = wall.MaxY + radius;
+            if (radius > 0
+                && launchX > minX && launchX < maxX
+                && launchY > minY && launchY < maxY)
             {
                 // A shot fired from beside a wall may travel away from it.
-                halfX = ArenaMap.CoverHalfLengthMeters;
-                halfY = ArenaMap.CoverHalfThicknessMeters;
+                minX = wall.MinX;
+                maxX = wall.MaxX;
+                minY = wall.MinY;
+                maxY = wall.MaxY;
             }
 
-            var entry = BoxEntry(x, y, dirX, dirY, cx - halfX, cx + halfX, cy - halfY, cy + halfY);
+            var entry = BoxEntry(x, y, dirX, dirY, minX, maxX, minY, maxY);
             if (entry is not null && entry <= length && (nearest is null || entry < nearest))
             {
                 nearest = entry;
