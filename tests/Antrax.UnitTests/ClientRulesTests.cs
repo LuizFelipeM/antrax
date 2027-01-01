@@ -180,8 +180,8 @@ public sealed class ClientRulesTests
         Assert.Equal(36, ArenaMap.DepthMeters);
         Assert.Equal(45, ArenaMap.CameraYawDegrees);
         Assert.Equal(36, ArenaMap.CameraPitchDownDegrees);
-        Assert.Equal(16, ArenaMap.CameraHeightMeters);
-        Assert.Equal(8.5, ArenaMap.CameraViewHeightMeters);
+        Assert.Equal(21.5, ArenaMap.CameraHeightMeters);
+        Assert.Equal(13.25, ArenaMap.CameraViewHeightMeters);
         Assert.Equal(1.8f, ArenaCamera.BodyHeight);
         Assert.Equal(0.525f, ArenaCamera.BodyRadius);
         Assert.Equal(0.6, Characters.HitboxRadiusMeters);
@@ -192,6 +192,36 @@ public sealed class ClientRulesTests
         Assert.Equal("Blood Sword", Skills.For("brakk", "rmb").Name);
         Assert.DoesNotContain("axe", Skills.For("brakk", "rmb").Hover, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("axe", Skills.PassiveHover("brakk"), StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void MatchCameraSitsHalfwayBetweenTheEarlierAndCloserViews()
+    {
+        const double earlierHeightMeters = 27;
+        const double closerHeightMeters = 16;
+        const double earlierViewHeightMeters = 18;
+        const double closerViewHeightMeters = 8.5;
+
+        Assert.Equal(45, ArenaMap.CameraYawDegrees);
+        Assert.Equal(36, ArenaMap.CameraPitchDownDegrees);
+        Assert.Equal((earlierHeightMeters + closerHeightMeters) / 2, ArenaMap.CameraHeightMeters);
+        Assert.Equal((earlierViewHeightMeters + closerViewHeightMeters) / 2, ArenaMap.CameraViewHeightMeters);
+        Assert.True(ArenaMap.CameraHeightMeters > closerHeightMeters);
+        Assert.True(ArenaMap.CameraHeightMeters < earlierHeightMeters);
+        Assert.True(ArenaMap.CameraViewHeightMeters > closerViewHeightMeters);
+        Assert.True(ArenaMap.CameraViewHeightMeters < earlierViewHeightMeters);
+        Assert.Equal(60, ArenaMap.WidthMeters);
+        Assert.Equal(36, ArenaMap.DepthMeters);
+        Assert.Equal(1.8f, ArenaCamera.BodyHeight);
+        Assert.Equal(0.525f, ArenaCamera.BodyRadius);
+        Assert.Equal(0.6, Characters.HitboxRadiusMeters);
+        Assert.Equal(10.2, Characters.Brakk.SpeedMetersPerSecond);
+        Assert.Equal(3.0, Characters.Brakk.RangeMeters);
+        Assert.Equal(12, Characters.Vexa.RangeMeters);
+        Assert.Equal(13.5, Characters.Oryn.RangeMeters);
+        Assert.Equal(6.0, ArenaMap.CoverLengthMeters);
+        Assert.Equal(0.6, ArenaMap.CoverThicknessMeters);
+        Assert.Equal(3.6, ArenaMap.CoverHeightMeters);
     }
 
     [Fact]

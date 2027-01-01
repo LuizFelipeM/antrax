@@ -90,6 +90,53 @@ public sealed class ProtocolPathTests
     }
 
     [Fact]
+    public async Task LiveMatchKeepsWorldMetersWhileTheCameraSitsAtTheMidpoint()
+    {
+        Assert.Equal(45, ArenaMap.CameraYawDegrees);
+        Assert.Equal(36, ArenaMap.CameraPitchDownDegrees);
+        Assert.Equal((27 + 16) / 2.0, ArenaMap.CameraHeightMeters);
+        Assert.Equal((18 + 8.5) / 2.0, ArenaMap.CameraViewHeightMeters);
+        Assert.Equal(60, ArenaMap.WidthMeters);
+        Assert.Equal(36, ArenaMap.DepthMeters);
+        Assert.Equal(-24, ArenaMap.ConquerSpawnX);
+        Assert.Equal(24, ArenaMap.ProtectSpawnX);
+        Assert.Equal(0.6, Characters.HitboxRadiusMeters);
+        Assert.Equal(10.2, Characters.Brakk.SpeedMetersPerSecond);
+        Assert.Equal(3.0, Characters.Brakk.RangeMeters);
+
+        await using var server = await TestServer.StartAsync();
+        await using var ada = await ProtocolClient.JoinAsync(server.Port, server.Fingerprint, "ada");
+        await using var beau = await ProtocolClient.JoinAsync(server.Port, server.Fingerprint, "beau");
+        await ada.RequestAsync(new ProtocolMessage { Type = MessageTypes.Ready });
+        await beau.RequestAsync(new ProtocolMessage { Type = MessageTypes.Ready });
+
+        var limit = DateTime.UtcNow + TimeSpan.FromSeconds(8);
+        ProtocolMessage? arena = null;
+        while (DateTime.UtcNow < limit)
+        {
+            arena = ada.Snapshots.LatestArena;
+            if (arena is { Push: true, Phase: MatchPhases.RoundLive })
+            {
+                break;
+            }
+
+            await Task.Delay(20);
+        }
+
+        Assert.NotNull(arena);
+        Assert.Equal(MatchPhases.RoundLive, arena!.Phase);
+        Assert.All(arena.Players!, player => Assert.True(player.OnMap));
+        Assert.Contains(arena.Players!, player => player.X == ArenaMap.ConquerSpawnX);
+        Assert.Contains(arena.Players!, player => player.X == ArenaMap.ProtectSpawnX);
+
+        await ada.SendIntentAsync(new ProtocolMessage { Type = MessageTypes.Move, W = true });
+        var moved = await ada.RequestAsync(new ProtocolMessage { Type = MessageTypes.Arena });
+        Assert.Equal(MessageTypes.Arena, moved.Type);
+        Assert.Equal(MatchPhases.RoundLive, moved.Phase);
+        Assert.All(moved.Players!, player => Assert.True(player.OnMap));
+    }
+
+    [Fact]
     public async Task ServerPushesArenaAndBombSnapshotsWithoutAPoll()
     {
         await using var server = await TestServer.StartAsync();

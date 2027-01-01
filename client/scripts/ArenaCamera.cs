@@ -4,8 +4,9 @@ using Godot;
 namespace Antrax.Client;
 
 /// <summary>
-/// Match camera: 45 degrees yaw, 36 degrees down, height 16 meters.
-/// The view stays 8.5 meters tall so bodies and weapons read at the Battlerite scale.
+/// Match camera: 45 degrees yaw, 36 degrees down, height 21.5 meters.
+/// The view stays 13.25 meters tall, halfway between the earlier 18 m view
+/// and the closer 8.5 m view. Follow, mouse lean, and edge visibility stay.
 /// Semi-fixed follow offsets the view from the cursor's screen position in the
 /// character-centered view, up to where the whole character body stays on one edge.
 /// </summary>

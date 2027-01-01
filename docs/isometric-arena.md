@@ -91,7 +91,7 @@ The isometric camera is required before the first playable match.
 
 The first playable match uses that isometric camera. A placeholder camera is not allowed for that match.
 
-The camera is isometric: 45 degrees yaw, 36 degrees down, height 16 meters. The view stays 8.5 meters tall, so a standing body and its weapon read at the Battlerite on-screen scale, and ground circles stay ellipses wider than they are tall. World meters, speeds, ranges, and hitboxes stay unchanged.
+The camera is isometric: 45 degrees yaw, 36 degrees down, height 21.5 meters. The view stays 13.25 meters tall. Those height and view values sit halfway between the camera from before the closer match camera and the closer camera that followed it. Yaw stays 45 degrees, pitch stays 36 degrees down, and ground circles stay ellipses wider than they are tall. World meters, speeds, ranges, hitboxes, and map geometry stay unchanged.
 
 Each player's camera is semi-fixed. It follows that player's character, and it also moves toward the mouse direction, up to a maximum distance where the player's character is still visible on one edge of the camera. This is exactly how Battlerite does it.
 
