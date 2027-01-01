@@ -8,7 +8,7 @@ Before any harness run, install a .NET 10 SDK. A `dotnet` runtime alone is not e
 
 ## Purpose
 
-Combat and the arena stay on [Combat, input, and death](combat-input-death.md) and [Isometric arena](isometric-arena.md). This cut keeps the 1.5 world scale so a standing body reads at 1.8 m. The camera view is 8.5 m tall, so those bodies and their weapons read at the Battlerite on-screen scale.
+Combat and the arena stay on [Combat, input, and death](combat-input-death.md) and [Isometric arena](isometric-arena.md). This cut keeps the 1.5 world scale so a standing body reads at 1.8 m. The camera view is 13.25 m tall, halfway between the earlier 18 m view and the closer 8.5 m view.
 
 ## Bodies
 
@@ -58,9 +58,9 @@ Missing-body and missing-clip stand-ins live in `client/scripts/CharacterClipFal
 | Body height | 1.8 m |
 | Drawn body radius | 0.525 m |
 | Hitbox and move circle | 0.6 m |
-| Camera height | 16 m |
+| Camera height | 21.5 m |
 | Camera pitch down | 36 degrees |
-| Camera view height | 8.5 m |
+| Camera view height | 13.25 m |
 | Arena, speeds, ranges, hitboxes, bomb reaches, and overlays | Grown by 1.5 from the previous playtest values |
 | Cover walls | 6.0 m long, 0.6 m thick, and 3.6 m tall, at the same centers as the earlier cover |
 

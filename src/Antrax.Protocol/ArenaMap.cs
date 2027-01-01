@@ -23,8 +23,8 @@ public static class ArenaMap
     public static double CollisionRadiusMeters => Characters.HitboxRadiusMeters;
     public const double CameraYawDegrees = 45;
     public const double CameraPitchDownDegrees = 36;
-    public const double CameraHeightMeters = 16;
-    public const double CameraViewHeightMeters = 8.5;
+    public const double CameraHeightMeters = 21.5;
+    public const double CameraViewHeightMeters = 13.25;
 
     public static readonly double[] SlotY = [-6, 0, 6];
 
