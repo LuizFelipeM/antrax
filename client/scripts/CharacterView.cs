@@ -274,15 +274,38 @@ internal sealed partial class CharacterView : Node3D
 
     private void FaceAim(double x, double y, double aimX, double aimY)
     {
-        var dx = (float)(aimX - x);
-        var dz = (float)(aimY - y);
-        if ((dx * dx) + (dz * dz) < 0.0001f)
+        var yaw = AimYawRadians(x, y, aimX, aimY);
+        if (yaw is null)
         {
             return;
         }
 
-        Rotation = new Vector3(0, Mathf.Atan2(dx, dz), 0);
+        // Turn the whole body. Legs and torso share this yaw, so a standing
+        // pose cannot twist apart at the waist while the aim point moves.
+        Rotation = new Vector3(0, yaw.Value, 0);
     }
+
+    /// <summary>
+    /// Map-space yaw that faces the aim point. A standing body uses this yaw
+    /// on the whole node. The waist stays at rest relative to the legs.
+    /// </summary>
+    internal static float? AimYawRadians(double x, double y, double aimX, double aimY)
+    {
+        var dx = (float)(aimX - x);
+        var dz = (float)(aimY - y);
+        if ((dx * dx) + (dz * dz) < 0.0001f)
+        {
+            return null;
+        }
+
+        return Mathf.Atan2(dx, dz);
+    }
+
+    /// <summary>
+    /// Extra yaw applied at the waist while standing. Aim turns the body node,
+    /// so this stays zero and the mesh does not shear between hips and legs.
+    /// </summary>
+    internal const float StandingWaistYawRadians = 0f;
 
     private void StartAttack()
     {
@@ -476,7 +499,62 @@ internal sealed partial class CharacterView : Node3D
             Mathf.DegToRad(degrees.X),
             Mathf.DegToRad(degrees.Y),
             Mathf.DegToRad(degrees.Z)));
-        _skeleton.SetBonePoseRotation(index, _skeleton.GetBonePoseRotation(index) * extra);
+        var rest = _skeleton.GetBoneRest(index).Basis.GetRotationQuaternion();
+        var clipWritesRotation = ClipWritesBoneRotation(boneName);
+        _skeleton.SetBonePoseRotation(
+            index,
+            ShieldGuardRotation(
+                _skeleton.GetBonePoseRotation(index),
+                rest,
+                extra,
+                clipWritesRotation));
+    }
+
+    /// <summary>
+    /// Builds one shield-guard bone rotation. Idle, walk, and Brakk's attack
+    /// leave Shoulder.L without a rotation track, so the offset starts from
+    /// rest on those clips. Starting from the previous pose would spin the
+    /// shoulder every frame and tear the chest away from the legs.
+    /// </summary>
+    internal static Quaternion ShieldGuardRotation(
+        Quaternion currentPose,
+        Quaternion restPose,
+        Quaternion extra,
+        bool clipWritesRotation)
+    {
+        var basis = clipWritesRotation ? currentPose : restPose;
+        return (basis * extra).Normalized();
+    }
+
+    private bool ClipWritesBoneRotation(string boneName)
+    {
+        if (_player is null)
+        {
+            return false;
+        }
+
+        var clip = _player.CurrentAnimation;
+        if (string.IsNullOrEmpty(clip))
+        {
+            return false;
+        }
+
+        var animation = _player.GetAnimation(clip);
+        var suffix = ":" + boneName;
+        for (var track = 0; track < animation.GetTrackCount(); track++)
+        {
+            if (animation.TrackGetType(track) != Animation.TrackType.Rotation3D)
+            {
+                continue;
+            }
+
+            if (animation.TrackGetPath(track).ToString().EndsWith(suffix, StringComparison.Ordinal))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /// <summary>

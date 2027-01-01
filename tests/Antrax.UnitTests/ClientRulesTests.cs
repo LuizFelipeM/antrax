@@ -281,6 +281,57 @@ public sealed class ClientRulesTests
     }
 
     [Fact]
+    public void StandingAimTurnsTheWholeBodyAndKeepsTheWaistIntact()
+    {
+        var yaw = CharacterView.AimYawRadians(0, 0, 1, 0);
+        Assert.NotNull(yaw);
+        Assert.Equal(MathF.Atan2(1f, 0f), yaw.Value, 5);
+        var left = CharacterView.AimYawRadians(2, 3, 2, 1);
+        Assert.NotNull(left);
+        Assert.Equal(MathF.Atan2(0f, -2f), left.Value, 5);
+        Assert.Null(CharacterView.AimYawRadians(4, 4, 4, 4));
+        Assert.Equal(0f, CharacterView.StandingWaistYawRadians);
+
+        var source = File.ReadAllText(Path.Combine(FindRepoRoot(), "client", "scripts", "CharacterView.cs"));
+        Assert.Contains("Rotation = new Vector3(0, yaw.Value, 0);", source, StringComparison.Ordinal);
+        Assert.Contains("StandingWaistYawRadians = 0f", source, StringComparison.Ordinal);
+        Assert.DoesNotContain("SetBonePoseRotation(hips", source, StringComparison.Ordinal);
+        Assert.DoesNotContain("FindBone(\"Hips\")", source, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ShieldGuardOffsetDoesNotAccumulateWhenTheClipLeavesTheShoulderUnkeyed()
+    {
+        var rest = Godot.Quaternion.Identity;
+        var extra = Godot.Quaternion.FromEuler(new Godot.Vector3(
+            0f,
+            MathF.PI / 9f,
+            2f * MathF.PI / 9f));
+        var first = CharacterView.ShieldGuardRotation(rest, rest, extra, clipWritesRotation: false);
+        var spun = CharacterView.ShieldGuardRotation(first, rest, extra, clipWritesRotation: false);
+        Assert.Equal(first.X, spun.X, 5);
+        Assert.Equal(first.Y, spun.Y, 5);
+        Assert.Equal(first.Z, spun.Z, 5);
+        Assert.Equal(first.W, spun.W, 5);
+
+        var clipPose = Godot.Quaternion.FromEuler(new Godot.Vector3(0.2f, 0.1f, 0f));
+        var keyed = CharacterView.ShieldGuardRotation(clipPose, rest, extra, clipWritesRotation: true);
+        var expected = (clipPose * extra).Normalized();
+        Assert.Equal(expected.X, keyed.X, 5);
+        Assert.Equal(expected.Y, keyed.Y, 5);
+        Assert.Equal(expected.Z, keyed.Z, 5);
+        Assert.Equal(expected.W, keyed.W, 5);
+
+        var source = File.ReadAllText(Path.Combine(FindRepoRoot(), "client", "scripts", "CharacterView.cs"));
+        Assert.Contains("clipWritesRotation ? currentPose : restPose", source, StringComparison.Ordinal);
+        Assert.Contains("ClipWritesBoneRotation(boneName)", source, StringComparison.Ordinal);
+        Assert.DoesNotContain(
+            "SetBonePoseRotation(index, _skeleton.GetBonePoseRotation(index) * extra)",
+            source,
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void TeamTintKeepsCostumeReadableAndTeamHue()
     {
         var robe = new Godot.Color(0.14f, 0.20f, 0.43f);
