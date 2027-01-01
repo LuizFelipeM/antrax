@@ -101,14 +101,9 @@ public partial class CombatView : Node3D
     /// <summary>
     /// Unshaded floor-ring material. Depth testing lets the body hide the far arc.
     /// </summary>
-    internal static StandardMaterial3D FloorRingMaterial(Color color)
+    internal static ShaderMaterial FloorRingMaterial(Color color)
     {
-        return new StandardMaterial3D
-        {
-            AlbedoColor = color,
-            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
-            NoDepthTest = AimRingNoDepthTest,
-        };
+        return WallSightDraw.ClipMaterial(color, AimRingNoDepthTest, transparent: false);
     }
 
     public override void _Ready()
@@ -253,7 +248,7 @@ public partial class CombatView : Node3D
             }
 
             marker.Root.Position = ArenaCamera.WorldFromMap(player.X.Value, player.Y.Value, ArenaCamera.OverlayHeight + 0.6);
-            marker.FillMaterial.AlbedoColor = TeamBarColor(state, player, playerId);
+            marker.FillMaterial.SetShaderParameter("albedo_color", TeamBarColor(state, player, playerId));
             marker.NameLabel.Visible = false;
             var max = Math.Max(1, player.MaxHealth ?? character.Health);
             var fraction = Math.Clamp((float)(player.Health ?? 0) / max, 0.001f, 1f);
@@ -337,6 +332,55 @@ public partial class CombatView : Node3D
 
     }
 
+    public void ApplySight(SightOrigin origin, ProtocolMessage state)
+    {
+        foreach (var player in state.Players ?? [])
+        {
+            if (player.OnMap != true || player.X is null || player.Y is null)
+            {
+                continue;
+            }
+
+            var shown = WallSight.ShowsAny(origin, player.X.Value, player.Y.Value);
+            if (_names.TryGetValue(player.PlayerId, out var name))
+            {
+                name.Visible = shown;
+            }
+
+            if (_characters.TryGetValue(player.PlayerId, out var character))
+            {
+                character.Visible = shown;
+            }
+
+            if (_markers.TryGetValue(player.PlayerId, out var marker))
+            {
+                marker.Root.Visible = shown;
+                WallSightDraw.ApplyNodeSight(marker.Root, origin, clip: true);
+            }
+
+            if (_aimRings.TryGetValue(player.PlayerId, out var ring))
+            {
+                ring.Visible = shown;
+                WallSightDraw.ApplyMeshSight(ring, origin, clip: true);
+            }
+        }
+
+        foreach (var projectile in _projectiles.Values)
+        {
+            WallSightDraw.ApplyMeshSight(projectile, origin, clip: true);
+        }
+
+        if (_rangeMark is not null)
+        {
+            WallSightDraw.ApplyMeshSight(_rangeMark, origin, clip: true);
+        }
+
+        if (_rangeMarkTarget is not null)
+        {
+            WallSightDraw.ApplyMeshSight(_rangeMarkTarget, origin, clip: true);
+        }
+    }
+
     internal void BindHud(MatchHudModel hud)
     {
         _hud = hud;
@@ -352,15 +396,15 @@ public partial class CombatView : Node3D
                 mesh = new MeshInstance3D
                 {
                     Mesh = new SphereMesh { Radius = radius, Height = radius * 2 },
-                    MaterialOverride = Flat(ProjectileColor(state, projectile.OwnerId, playerId)),
+                    MaterialOverride = WallSightDraw.ClipMaterial(ProjectileColor(state, projectile.OwnerId, playerId), noDepthTest: false, transparent: false),
                 };
                 AddChild(mesh);
                 _projectiles[projectile.ProjectileId] = mesh;
             }
 
-            if (mesh.MaterialOverride is StandardMaterial3D material)
+            if (mesh.MaterialOverride is ShaderMaterial material)
             {
-                material.AlbedoColor = ProjectileColor(state, projectile.OwnerId, playerId);
+                material.SetShaderParameter("albedo_color", ProjectileColor(state, projectile.OwnerId, playerId));
             }
 
             mesh.Position = ArenaCamera.WorldFromMap(projectile.X, projectile.Y, 1.05);
@@ -512,12 +556,9 @@ public partial class CombatView : Node3D
         return instance;
     }
 
-    private static StandardMaterial3D RangeMarkMaterial()
+    private static ShaderMaterial RangeMarkMaterial()
     {
-        var material = Flat(RangeMarkBlue);
-        material.Transparency = BaseMaterial3D.TransparencyEnum.Alpha;
-        material.CullMode = BaseMaterial3D.CullModeEnum.Disabled;
-        return material;
+        return WallSightDraw.ClipMaterial(RangeMarkBlue, OverlayNoDepthTest, transparent: true);
     }
 
     private static (double X, double Y) ClampAim(double x, double y, double aimX, double aimY, double range)
@@ -562,9 +603,9 @@ public partial class CombatView : Node3D
         facing.AddChild(new MeshInstance3D
         {
             Mesh = new QuadMesh { Size = new Vector2(BarWidth, 0.24f) },
-            MaterialOverride = Flat(new Color(0.1f, 0.1f, 0.1f)),
+            MaterialOverride = WallSightDraw.ClipMaterial(new Color(0.1f, 0.1f, 0.1f), OverlayNoDepthTest, transparent: false),
         });
-        var fillMaterial = Flat(TeamBarColor(state, player, localId));
+        var fillMaterial = WallSightDraw.ClipMaterial(TeamBarColor(state, player, localId), OverlayNoDepthTest, transparent: false);
         var fill = new MeshInstance3D
         {
             Mesh = new QuadMesh { Size = new Vector2(BarWidth, 0.24f) },
@@ -656,9 +697,9 @@ public partial class CombatView : Node3D
         }
 
         ring.Position = ArenaCamera.WorldFromMap(player.X.Value, player.Y.Value, AimRingHeight);
-        if (ring.MaterialOverride is StandardMaterial3D material)
+        if (ring.MaterialOverride is ShaderMaterial material)
         {
-            material.AlbedoColor = ringColor;
+            material.SetShaderParameter("albedo_color", ringColor);
         }
     }
 
@@ -690,13 +731,13 @@ public partial class CombatView : Node3D
         };
     }
 
-    private sealed class Marker(Node3D root, MeshInstance3D fill, StandardMaterial3D fillMaterial, Label3D nameLabel)
+    private sealed class Marker(Node3D root, MeshInstance3D fill, ShaderMaterial fillMaterial, Label3D nameLabel)
     {
         public Node3D Root { get; } = root;
 
         public MeshInstance3D Fill { get; } = fill;
 
-        public StandardMaterial3D FillMaterial { get; } = fillMaterial;
+        public ShaderMaterial FillMaterial { get; } = fillMaterial;
 
         public Label3D NameLabel { get; } = nameLabel;
 

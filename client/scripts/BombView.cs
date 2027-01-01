@@ -10,7 +10,7 @@ public partial class BombView : Node3D
 {
     private readonly List<MeshInstance3D> _sites = [];
     private MeshInstance3D? _bomb;
-    private StandardMaterial3D? _bombMaterial;
+    private ShaderMaterial? _bombMaterial;
     private ProgressBar? _progress;
     private Label? _label;
 
@@ -50,7 +50,7 @@ public partial class BombView : Node3D
             _sites.Add(disc);
         }
 
-        _bombMaterial = new StandardMaterial3D { AlbedoColor = new Color(0.9f, 0.2f, 0.9f) };
+        _bombMaterial = WallSightDraw.ClipMaterial(new Color(0.9f, 0.2f, 0.9f), noDepthTest: false, transparent: false);
         _bomb = new MeshInstance3D
         {
             Name = "bomb",
@@ -93,9 +93,11 @@ public partial class BombView : Node3D
                 _ => 0.375,
             };
             _bomb.Position = ArenaCamera.WorldFromMap(bomb.X!.Value, bomb.Y!.Value, height);
-            _bombMaterial.AlbedoColor = bomb.BombState == BombStates.Planted
-                ? new Color(1f, 0.15f, 0.1f)
-                : new Color(0.9f, 0.2f, 0.9f);
+            _bombMaterial.SetShaderParameter(
+                "albedo_color",
+                bomb.BombState == BombStates.Planted
+                    ? new Color(1f, 0.15f, 0.1f)
+                    : new Color(0.9f, 0.2f, 0.9f));
         }
 
         var duration = bomb.BombAction switch
@@ -124,6 +126,18 @@ public partial class BombView : Node3D
             _ => 0.375,
         };
         _bomb.Position = ArenaCamera.WorldFromMap(x.Value, y.Value, height);
+    }
+
+    public void ApplySight(SightOrigin origin, ProtocolMessage bomb, string? viewerSide)
+    {
+        if (_bomb is null || _bombMaterial is null)
+        {
+            return;
+        }
+
+        _bomb.Visible = WallSight.SeesBomb(viewerSide, bomb, origin);
+        var clip = bomb.BombState is BombStates.Floor or BombStates.Thrown;
+        WallSightDraw.ApplySight(_bombMaterial, origin, clip);
     }
 
     public static string StatusFor(ProtocolMessage bomb, int playerId)

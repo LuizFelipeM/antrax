@@ -21,6 +21,7 @@ This page records the current concept only. Lobby start, match phases, the isome
 - Combat, input, and death are recorded in [Combat, input, and death](combat-input-death.md).
 - Character skills are recorded in [Character skills](character-skills.md).
 - Character models are recorded in [Character models](character-models.md).
+- Wall line of sight is recorded in [Wall line of sight](wall-line-of-sight.md).
 - The economy and item store are recorded in [Economy and item store](economy-and-item-store.md).
 - Shared names and closed match pipelines are recorded in [Contract and seams](contract-and-seams.md).
 

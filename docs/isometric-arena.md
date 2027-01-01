@@ -123,6 +123,8 @@ Movement collides a 0.6 m circle, the same radius as the combat hitbox. The draw
 
 Point checks such as whether a map point sits in a wall stay on the Kiln wall geometry. Shot range is unchanged. Interior walls still block movement and every attack that cover blocked before. Shared pathing in `ArenaRoute` walks around those walls for tests and harness clients.
 
+The windowed client hides what those walls block from sight. See [Wall line of sight](wall-line-of-sight.md). Collision stays on this page.
+
 ## Spawns
 
 Spawns are fixed per role. Conquer spawns at x = -28. Protect spawns at x = 26. Each side has three slots at y = -3, 0, and 3.

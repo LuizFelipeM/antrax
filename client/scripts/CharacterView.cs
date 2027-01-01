@@ -153,6 +153,18 @@ internal sealed partial class CharacterView : Node3D
         }
     }
 
+    public void ApplySight(SightOrigin origin, bool clip)
+    {
+        if (_model is null)
+        {
+            Visible = origin.Full || !clip;
+            return;
+        }
+
+        Visible = true;
+        WallSightDraw.ApplyNodeSight(_model, origin, clip);
+    }
+
     private bool TryAttach(string path)
     {
         if (!ResourceLoader.Exists(path))
@@ -649,6 +661,7 @@ internal sealed partial class CharacterView : Node3D
         material.SetShaderParameter("team_mix", weapon ? WeaponTeamMix : BodyTeamMix);
         material.SetShaderParameter("lift_gamma", weapon ? WeaponLiftGamma : LiftGamma);
         material.SetShaderParameter("body_gain", weapon ? WeaponGain : BodyGain);
+        material.SetShaderParameter("clip_sight", false);
         return material;
     }
 

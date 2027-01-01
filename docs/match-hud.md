@@ -110,6 +110,7 @@ For the first 2 seconds of each live round, the screen shows **Round N** and the
 - Before a player picks, the body shows only the player name.
 - A circular ring on the floor sits under each living player. The local ring is white. Teammate and enemy rings use the team color. The ring stays under the body as that player moves. The body hides the far arc of the ring. The near arc stays visible in front of the body. Facing still comes from the aim point.
 - Outside a live round, every player on the map is drawn standing in team colors and health bars are hidden, because the server keeps the previous round's health until the next round starts.
+- Wall line of sight still applies whenever the arena is shown. See [Wall line of sight](wall-line-of-sight.md).
 
 ## Dead players and late joiners
 
