@@ -76,14 +76,14 @@ public partial class BombView : Node3D
         AddChild(layer);
     }
 
-    public void Apply(ProtocolMessage bomb, int playerId)
+    public void Apply(ProtocolMessage bomb, int playerId, string? viewerSide = null)
     {
         if (bomb.Type != MessageTypes.Bomb || _bomb is null || _bombMaterial is null || _progress is null || _label is null)
         {
             return;
         }
 
-        _bomb.Visible = bomb.BombState is not (null or BombStates.None) && bomb.X is not null && bomb.Y is not null;
+        _bomb.Visible = BombVisibility.SeesBomb(viewerSide, bomb);
         if (_bomb.Visible)
         {
             var height = bomb.BombState switch

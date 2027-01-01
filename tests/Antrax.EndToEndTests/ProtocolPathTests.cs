@@ -13,7 +13,7 @@ public sealed class ProtocolPathTests
     [Fact]
     public async Task ShortClientAndServerPathOverTheProtocol()
     {
-        await using var server = await TestServer.StartAsync();
+        await using var server = await TestServer.StartAsync(clockScale: 10);
         await using var ada = await ProtocolClient.JoinAsync(server.Port, server.Fingerprint, "ada");
         await using var beau = await ProtocolClient.JoinAsync(server.Port, server.Fingerprint, "beau");
 
@@ -67,7 +67,7 @@ public sealed class ProtocolPathTests
         var items = await ada.RequestAsync(new ProtocolMessage { Type = MessageTypes.Items });
         Assert.Contains(items.StorePlayers!.Single(player => player.PlayerId == ada.PlayerId).Items!, item => item == "crystal-chip");
 
-        await WaitForPhaseAsync(ada, MatchPhases.RoundLive, TimeSpan.FromSeconds(8));
+        await WaitForPhaseAsync(ada, MatchPhases.RoundLive, TimeSpan.FromSeconds(12));
         var arena = await ada.RequestAsync(new ProtocolMessage { Type = MessageTypes.Arena });
         Assert.Equal(MatchPhases.RoundLive, arena.Phase);
         Assert.All(arena.Players!, player => Assert.True(player.OnMap));
@@ -87,6 +87,8 @@ public sealed class ProtocolPathTests
         var score = await ada.RequestAsync(new ProtocolMessage { Type = MessageTypes.Score });
         Assert.Equal(0, score.ConquerScore);
         Assert.Equal(0, score.ProtectScore);
+
+        await AssertBombVisibilityAsync(ada, beau, sides);
     }
 
     [Fact]
@@ -292,6 +294,163 @@ public sealed class ProtocolPathTests
         }
 
         Assert.Fail($"phase stayed {last.Phase} instead of {phase}");
+        return last;
+    }
+
+    private static async Task AssertBombVisibilityAsync(ProtocolClient ada, ProtocolClient beau, ProtocolMessage sides)
+    {
+        var conquerId = sides.Players!.Single(player => player.Side == LobbySides.Conquer).PlayerId;
+        var conquer = ada.PlayerId == conquerId ? ada : beau;
+        var protect = ada.PlayerId == conquerId ? beau : ada;
+
+        var floor = await WaitBombAsync(protect, bomb => bomb.BombState == BombStates.Floor);
+        Assert.True(BombVisibility.SeesBomb(LobbySides.Protect, floor));
+        Assert.True(BombVisibility.SeesBomb(LobbySides.Conquer, floor));
+        Assert.False(BombVisibility.DrawsBombArrow(LobbySides.Protect));
+        Assert.False(BombVisibility.DrawsBombArrow(LobbySides.Conquer));
+
+        await WalkToAsync(conquer, BombRules.SpawnX, BombRules.SpawnY, 1.2);
+        var carried = await WaitBombAsync(protect, bomb => bomb.BombState == BombStates.Carried);
+        Assert.Equal(conquer.PlayerId, carried.CarrierId);
+        Assert.NotNull(carried.X);
+        Assert.NotNull(carried.Y);
+        Assert.Equal(BombStates.Carried, (await conquer.RequestAsync(new ProtocolMessage { Type = MessageTypes.Bomb })).BombState);
+        Assert.False(BombVisibility.SeesBomb(LobbySides.Protect, carried));
+        Assert.True(BombVisibility.SeesBomb(LobbySides.Conquer, carried));
+
+        var carrier = (await conquer.RequestAsync(new ProtocolMessage { Type = MessageTypes.Arena }))
+            .Players!.Single(player => player.PlayerId == conquer.PlayerId);
+        await conquer.SendIntentAsync(new ProtocolMessage
+        {
+            Type = MessageTypes.Aim,
+            AimX = (carrier.X ?? 0) + 4,
+            AimY = carrier.Y ?? 0,
+        });
+        await Task.Delay(50);
+        var thrown = await conquer.RequestAsync(new ProtocolMessage { Type = MessageTypes.BombThrow });
+        Assert.Equal(MessageTypes.Bomb, thrown.Type);
+        var dropped = await WaitBombAsync(protect, bomb => bomb.BombState is BombStates.Thrown or BombStates.Floor);
+        Assert.True(BombVisibility.SeesBomb(LobbySides.Protect, dropped));
+        Assert.True(BombVisibility.SeesBomb(LobbySides.Conquer, dropped));
+        var landed = await WaitBombAsync(protect, bomb => bomb.BombState == BombStates.Floor);
+        Assert.True(BombVisibility.SeesBomb(LobbySides.Protect, landed));
+
+        await Task.Delay(1100);
+        await WalkToAsync(conquer, landed.X ?? BombRules.SpawnX, landed.Y ?? BombRules.SpawnY, 1.2);
+        carried = await WaitBombAsync(protect, bomb => bomb.BombState == BombStates.Carried);
+        Assert.False(BombVisibility.SeesBomb(LobbySides.Protect, carried));
+
+        await WalkToAsync(conquer, BombRules.SiteA.X, BombRules.SiteA.Y, 1.2);
+        await StopAsync(conquer);
+        var plant = await conquer.RequestAsync(new ProtocolMessage { Type = MessageTypes.BombPlant, Held = true });
+        Assert.Equal(MessageTypes.Bomb, plant.Type);
+        var planted = await WaitBombAsync(protect, bomb => bomb.BombState == BombStates.Planted, TimeSpan.FromSeconds(6));
+        Assert.Equal("A", planted.SiteId);
+        Assert.True(BombVisibility.SeesBomb(LobbySides.Protect, planted));
+        Assert.True(BombVisibility.SeesBomb(LobbySides.Conquer, planted));
+        await conquer.RequestAsync(new ProtocolMessage { Type = MessageTypes.BombPlant, Held = false });
+    }
+
+    private static async Task WalkToAsync(ProtocolClient client, double targetX, double targetY, double arriveMeters)
+    {
+        var limit = DateTime.UtcNow + TimeSpan.FromSeconds(12);
+        while (DateTime.UtcNow < limit)
+        {
+            var arena = await client.RequestAsync(new ProtocolMessage { Type = MessageTypes.Arena });
+            if (arena.Phase != MatchPhases.RoundLive)
+            {
+                Assert.Fail($"walk stopped because phase was {arena.Phase}");
+            }
+
+            var self = arena.Players!.Single(player => player.PlayerId == client.PlayerId);
+            var fromX = self.X ?? 0;
+            var fromY = self.Y ?? 0;
+            if (BombRules.Distance(fromX, fromY, targetX, targetY) <= arriveMeters)
+            {
+                await StopAsync(client);
+                return;
+            }
+
+            var route = ArenaRoute.Waypoints(fromX, fromY, targetX, targetY);
+            var (wayX, wayY) = route[0];
+            if (route.Count > 1 && BombRules.Distance(fromX, fromY, wayX, wayY) <= 0.45)
+            {
+                (wayX, wayY) = route[1];
+            }
+
+            await StepTowardAsync(client, wayX - fromX, wayY - fromY);
+            await Task.Delay(40);
+        }
+
+        var last = (await client.RequestAsync(new ProtocolMessage { Type = MessageTypes.Arena }))
+            .Players!.Single(player => player.PlayerId == client.PlayerId);
+        Assert.Fail($"player {client.PlayerId} did not reach ({targetX}, {targetY}) from ({last.X}, {last.Y})");
+    }
+
+    private static async Task StepTowardAsync(ProtocolClient client, double dx, double dy)
+    {
+        var bestDot = double.NegativeInfinity;
+        var best = (W: false, A: false, S: false, D: false);
+        foreach (var w in new[] { false, true })
+        {
+            foreach (var a in new[] { false, true })
+            {
+                foreach (var s in new[] { false, true })
+                {
+                    foreach (var d in new[] { false, true })
+                    {
+                        if (w == s && a == d)
+                        {
+                            continue;
+                        }
+
+                        var (mx, my) = ArenaMap.ScreenRelativeMove(w, a, s, d);
+                        var dot = (mx * dx) + (my * dy);
+                        if (dot > bestDot)
+                        {
+                            bestDot = dot;
+                            best = (w, a, s, d);
+                        }
+                    }
+                }
+            }
+        }
+
+        await client.SendIntentAsync(new ProtocolMessage
+        {
+            Type = MessageTypes.Move,
+            W = best.W,
+            A = best.A,
+            S = best.S,
+            D = best.D,
+        });
+    }
+
+    private static async Task StopAsync(ProtocolClient client)
+    {
+        await client.SendIntentAsync(new ProtocolMessage { Type = MessageTypes.Move });
+        await Task.Delay(80);
+    }
+
+    private static async Task<ProtocolMessage> WaitBombAsync(
+        ProtocolClient client,
+        Func<ProtocolMessage, bool> done,
+        TimeSpan? timeout = null)
+    {
+        var limit = DateTime.UtcNow + (timeout ?? TimeSpan.FromSeconds(8));
+        ProtocolMessage last = new();
+        while (DateTime.UtcNow < limit)
+        {
+            last = await client.RequestAsync(new ProtocolMessage { Type = MessageTypes.Bomb });
+            if (done(last))
+            {
+                return last;
+            }
+
+            await Task.Delay(40);
+        }
+
+        Assert.Fail($"bomb stayed {last.BombState} at ({last.X}, {last.Y})");
         return last;
     }
 }

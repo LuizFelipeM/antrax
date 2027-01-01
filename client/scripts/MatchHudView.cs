@@ -28,7 +28,6 @@ internal sealed partial class MatchHudView : CanvasLayer
     private Label? _spectate;
     private Label? _yourMarkers;
     private Label? _enemyMarkers;
-    private Label? _bombArrow;
     private SkillBarView? _skillBar;
     private ItemRowView? _itemRow;
     private Control? _root;
@@ -69,7 +68,6 @@ internal sealed partial class MatchHudView : CanvasLayer
         _health = AddLabel(new Vector2(440, 622), new Vector2(400, 18), 14, HorizontalAlignment.Center);
         _healthBar = AddBar(new Vector2(440, 642), new Vector2(400, 14));
         _cooldown = AddBar(new Vector2(440, 660), new Vector2(400, 10));
-        _bombArrow = AddRootLabel(Vector2.Zero, new Vector2(24, 24), 20, HorizontalAlignment.Center);
         _itemRow = new ItemRowView();
         _layout.AddChild(_itemRow);
         _skillBar = new SkillBarView();
@@ -77,7 +75,7 @@ internal sealed partial class MatchHudView : CanvasLayer
         Visible = false;
     }
 
-    public void Apply(MatchHudModel hud, Camera3D? camera, Vector3? bombWorld, Vector2 viewport)
+    public void Apply(MatchHudModel hud, Vector2 viewport)
     {
         if (_score is null || _timer is null)
         {
@@ -117,7 +115,6 @@ internal sealed partial class MatchHudView : CanvasLayer
         _health.Visible = hud.LocalBarsVisible;
         _healthBar.Visible = hud.LocalBarsVisible;
         _cooldown.Visible = hud.LocalBarsVisible;
-        PlaceBombArrow(camera, bombWorld, viewport);
     }
 
     public void ApplyItems(ProtocolMessage? store, int playerId, string? phase)
@@ -128,43 +125,6 @@ internal sealed partial class MatchHudView : CanvasLayer
     public void SetShown(bool shown)
     {
         Visible = shown;
-    }
-
-    private void PlaceBombArrow(Camera3D? camera, Vector3? bombWorld, Vector2 viewport)
-    {
-        if (_bombArrow is null)
-        {
-            return;
-        }
-
-        if (camera is null || bombWorld is null || viewport.X < 2 || viewport.Y < 2)
-        {
-            _bombArrow.Visible = false;
-            return;
-        }
-
-        var screen = camera.UnprojectPosition(bombWorld.Value);
-        var onScreen = screen.X >= 0 && screen.Y >= 0 && screen.X <= viewport.X && screen.Y <= viewport.Y
-            && !camera.IsPositionBehind(bombWorld.Value);
-        if (onScreen)
-        {
-            _bombArrow.Visible = false;
-            return;
-        }
-
-        var center = viewport * 0.5f;
-        var dir = screen - center;
-        if (dir.LengthSquared() < 0.001f)
-        {
-            dir = Vector2.Right;
-        }
-
-        dir = dir.Normalized();
-        var edge = center + (dir * (Mathf.Min(center.X, center.Y) - 18));
-        _bombArrow.Visible = true;
-        _bombArrow.Position = edge;
-        _bombArrow.Text = "➤";
-        _bombArrow.Rotation = dir.Angle();
     }
 
     private void ScaleLayout(Vector2 viewport)
@@ -183,13 +143,6 @@ internal sealed partial class MatchHudView : CanvasLayer
     {
         var label = CreateLabel(position, size, fontSize, align);
         _layout!.AddChild(label);
-        return label;
-    }
-
-    private Label AddRootLabel(Vector2 position, Vector2 size, int fontSize, HorizontalAlignment align)
-    {
-        var label = CreateLabel(position, size, fontSize, align);
-        _root!.AddChild(label);
         return label;
     }
 

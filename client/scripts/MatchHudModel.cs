@@ -654,7 +654,7 @@ internal sealed class MatchHudModel
         if (living.Count == 0)
         {
             _watchedId = null;
-            CameraFocus = BombOrCenter(bomb);
+            CameraFocus = BombOrCenter(bomb, self?.Side);
             SpectateLabel = dead ? "Dead until next round" : "Waiting for the next round";
             return;
         }
@@ -810,11 +810,11 @@ internal sealed class MatchHudModel
         return ArenaCamera.WorldFromMap(player.X.Value, player.Y.Value);
     }
 
-    private static Vector3 BombOrCenter(ProtocolMessage? bomb)
+    private static Vector3 BombOrCenter(ProtocolMessage? bomb, string? viewerSide)
     {
-        if (bomb?.X is not null && bomb.Y is not null && bomb.BombState is not (null or BombStates.None))
+        if (BombVisibility.SeesBomb(viewerSide, bomb))
         {
-            return ArenaCamera.WorldFromMap(bomb.X.Value, bomb.Y.Value);
+            return ArenaCamera.WorldFromMap(bomb!.X!.Value, bomb.Y!.Value);
         }
 
         return Vector3.Zero;
