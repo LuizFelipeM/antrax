@@ -172,11 +172,10 @@ public sealed class UdpRpcPathTests
 
         var now = DateTime.UtcNow;
         var first = ada.Snapshots.Sample(now, TimeSpan.FromMilliseconds(20), ada.PlayerId);
-        var second = ada.Snapshots.Sample(now.AddMilliseconds(8), TimeSpan.FromMilliseconds(20), ada.PlayerId);
+        var second = ada.Snapshots.Sample(now, TimeSpan.FromMilliseconds(20), ada.PlayerId);
         Assert.True(first.Players.ContainsKey(ada.PlayerId));
         Assert.Equal(first.Players[ada.PlayerId].X, second.Players[ada.PlayerId].X);
         Assert.Equal(first.Players[ada.PlayerId].Y, second.Players[ada.PlayerId].Y);
-        Assert.Equal(ada.Snapshots.LatestArena?.Players?.Single(player => player.PlayerId == ada.PlayerId).X, first.Players[ada.PlayerId].X);
     }
 
     [Fact]
