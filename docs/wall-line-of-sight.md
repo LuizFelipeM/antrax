@@ -38,11 +38,11 @@ Projectiles, swings, local cast range marks, and over-cover landings hide withou
 
 Carried and planted bombs keep the current side rules in [Round objective](round-objective.md). A dropped or thrown bomb also needs line of sight.
 
-## Cutaway
+## Camera wall fade
 
-A wall between the camera and the local character opens a hole around that body, large enough to keep the local character visible. The hole follows the local character. It does not open extra holes for other characters. The wall does not fade, and no outline is drawn.
+A wall between the camera and the local character fades until it is mostly see-through. The wall stays faintly visible, so the local character remains in view. The fade follows the local character. It does not fade extra walls for other characters. The cutaway hole is removed, and no outline is drawn.
 
-Outer walls use the same sight and cutaway rules when they block the view or the local view.
+Outer walls use the same sight and fade rules when they block the view or the local view.
 
 ## Related pages
 

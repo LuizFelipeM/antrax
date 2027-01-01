@@ -10,22 +10,24 @@ internal static class WallSightDraw
 {
     internal const string ClipShaderPath = "res://shaders/sight_clip.gdshader";
     internal const string OverlayShaderPath = "res://shaders/sight_overlay.gdshader";
-    internal const string CutawayShaderPath = "res://shaders/wall_cutaway.gdshader";
-    internal const float CutawayRadius = CombatView.AimRingOuterRadius;
-    internal const float CutawayHeight = ArenaCamera.OverlayHeight;
+    internal const string FadeShaderPath = "res://shaders/wall_fade.gdshader";
+
+    /// <summary>
+    /// Mostly see-through camera-wall fade. The wall stays faintly visible.
+    /// </summary>
+    internal const float FadeAlpha = 0.25f;
 
     private static Shader? _clipShader;
     private static Shader? _overlayShader;
-    private static Shader? _cutawayShader;
+    private static Shader? _fadeShader;
     private static Godot.Collections.Array<Vector4>? _wallValues;
 
-    public static ShaderMaterial CutawayMaterial(Color color)
+    public static ShaderMaterial FadeMaterial(Color color)
     {
-        var material = new ShaderMaterial { Shader = LoadCutawayShader() };
+        var material = new ShaderMaterial { Shader = LoadFadeShader() };
         material.SetShaderParameter("albedo_color", color);
-        material.SetShaderParameter("cutaway", false);
-        material.SetShaderParameter("hole_radius", CutawayRadius);
-        material.SetShaderParameter("hole_height", CutawayHeight);
+        material.SetShaderParameter("fade", false);
+        material.SetShaderParameter("fade_alpha", FadeAlpha);
         return material;
     }
 
@@ -59,13 +61,34 @@ internal static class WallSightDraw
         }
     }
 
-    public static void ApplyCutaway(ShaderMaterial material, Camera3D camera, Vector3 localFeet, bool enabled)
+    public static void ApplyFade(ShaderMaterial material, bool enabled)
     {
-        material.SetShaderParameter("cutaway", enabled);
-        material.SetShaderParameter("camera_pos", camera.GlobalPosition);
-        material.SetShaderParameter("local_feet", localFeet);
-        material.SetShaderParameter("hole_radius", CutawayRadius);
-        material.SetShaderParameter("hole_height", CutawayHeight);
+        material.SetShaderParameter("fade", enabled);
+        material.SetShaderParameter("fade_alpha", FadeAlpha);
+    }
+
+    /// <summary>
+    /// True when this wall box sits on a camera ray to the local body.
+    /// Other walls stay opaque.
+    /// </summary>
+    public static bool WallSitsBetweenCameraAndLocal(
+        Vector3 camera,
+        Vector3 localFeet,
+        Vector3 wallCenter,
+        Vector3 wallSize)
+    {
+        var half = wallSize * 0.5f;
+        var min = wallCenter - half;
+        var max = wallCenter + half;
+        foreach (var target in LocalBodySamples(localFeet))
+        {
+            if (SegmentHitsBox(camera, target, min, max))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     public static void ApplyNodeSight(Node node, SightOrigin origin, bool clip)
@@ -179,8 +202,54 @@ internal static class WallSightDraw
         return _overlayShader ??= GD.Load<Shader>(OverlayShaderPath);
     }
 
-    private static Shader LoadCutawayShader()
+    private static Shader LoadFadeShader()
     {
-        return _cutawayShader ??= GD.Load<Shader>(CutawayShaderPath);
+        return _fadeShader ??= GD.Load<Shader>(FadeShaderPath);
+    }
+
+    private static Vector3[] LocalBodySamples(Vector3 localFeet)
+    {
+        var radius = ArenaCamera.BodyRadius;
+        var midY = ArenaCamera.BodyHeight * 0.5f;
+        var samples = new Vector3[11];
+        samples[0] = localFeet + new Vector3(0f, 0.05f, 0f);
+        samples[1] = localFeet + new Vector3(0f, midY, 0f);
+        samples[2] = localFeet + new Vector3(0f, ArenaCamera.BodyHeight, 0f);
+        for (var i = 0; i < 8; i++)
+        {
+            var angle = (Mathf.Tau * i) / 8f;
+            samples[3 + i] = localFeet + new Vector3(Mathf.Cos(angle) * radius, midY, Mathf.Sin(angle) * radius);
+        }
+
+        return samples;
+    }
+
+    private static bool SegmentHitsBox(Vector3 from, Vector3 to, Vector3 min, Vector3 max)
+    {
+        var dir = to - from;
+        var tMin = 0f;
+        var tMax = 1f;
+        if (!ClipAxis(from.X, dir.X, min.X, max.X, ref tMin, ref tMax)
+            || !ClipAxis(from.Y, dir.Y, min.Y, max.Y, ref tMin, ref tMax)
+            || !ClipAxis(from.Z, dir.Z, min.Z, max.Z, ref tMin, ref tMax))
+        {
+            return false;
+        }
+
+        return tMax >= 0f && tMin <= 1f && tMin < 0.999f;
+    }
+
+    private static bool ClipAxis(float origin, float dir, float lo, float hi, ref float tMin, ref float tMax)
+    {
+        if (Mathf.Abs(dir) < 0.0000001f)
+        {
+            return origin >= lo && origin <= hi;
+        }
+
+        var a = (lo - origin) / dir;
+        var b = (hi - origin) / dir;
+        tMin = Mathf.Max(tMin, Mathf.Min(a, b));
+        tMax = Mathf.Min(tMax, Mathf.Max(a, b));
+        return tMin <= tMax;
     }
 }

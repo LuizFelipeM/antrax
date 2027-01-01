@@ -12,7 +12,7 @@ public partial class ArenaPlay : Node3D
 {
     private readonly Dictionary<int, CharacterView> _bodies = [];
     private Camera3D? _camera;
-    private readonly List<ShaderMaterial> _wallMaterials = [];
+    private readonly List<MeshInstance3D> _walls = [];
     private ClientLobbySession? _session;
     private int _playerId;
     private Vector3 _character = Vector3.Zero;
@@ -959,9 +959,8 @@ public partial class ArenaPlay : Node3D
     private MeshInstance3D CreateWall(string name, Vector3 size, Vector3 position, Color color)
     {
         var mesh = CreateBox(name, size, position, color);
-        var material = WallSightDraw.CutawayMaterial(color);
-        mesh.MaterialOverride = material;
-        _wallMaterials.Add(material);
+        mesh.MaterialOverride = WallSightDraw.FadeMaterial(color);
+        _walls.Add(mesh);
         return mesh;
     }
 
@@ -989,9 +988,21 @@ public partial class ArenaPlay : Node3D
         var localFeet = local is { OnMap: true, X: { } x, Y: { } y }
             ? ArenaCamera.WorldFromMap(x, y)
             : _character;
-        foreach (var material in _wallMaterials)
+        var fadeLocal = local is { OnMap: true };
+        foreach (var wall in _walls)
         {
-            WallSightDraw.ApplyCutaway(material, _camera, localFeet, enabled: local is { OnMap: true });
+            if (wall.MaterialOverride is not ShaderMaterial material || wall.Mesh is not BoxMesh box)
+            {
+                continue;
+            }
+
+            var between = fadeLocal
+                && WallSightDraw.WallSitsBetweenCameraAndLocal(
+                    _camera.GlobalPosition,
+                    localFeet,
+                    wall.GlobalPosition,
+                    box.Size);
+            WallSightDraw.ApplyFade(material, between);
         }
     }
 
