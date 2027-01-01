@@ -10,7 +10,6 @@ namespace Antrax.Client;
 /// </summary>
 internal sealed partial class CharacterView : Node3D
 {
-    private const float WalkMoveMeters = 0.02f;
     private const string TeamShaderPath = "res://shaders/character_team.gdshader";
     internal const float TeamTintMix = 0.68f;
     internal const float LiftGamma = 0.48f;
@@ -27,8 +26,6 @@ internal sealed partial class CharacterView : Node3D
     private Skeleton3D? _skeleton;
     private string? _bodyPath;
     private string? _characterId;
-    private double? _lastX;
-    private double? _lastY;
     private string? _playing;
     private Color? _tint;
     private bool _seenCombat;
@@ -36,6 +33,9 @@ internal sealed partial class CharacterView : Node3D
     private double _lastRmb;
     private int _lastCharges;
     private ClipAction _action;
+    private readonly CharacterLocomotion _locomotion = new();
+    private bool _overlayWalk;
+    private double _walkTime;
 
     public override void _Ready()
     {
@@ -45,7 +45,17 @@ internal sealed partial class CharacterView : Node3D
 
     public override void _Process(double delta)
     {
-        _ = delta;
+        _locomotion.Advance(delta);
+        if (_overlayWalk || _locomotion.Moving)
+        {
+            AdvanceWalkTime(delta);
+        }
+
+        if (_overlayWalk)
+        {
+            ApplyWalkLegs();
+        }
+
         if (_characterId == "brakk"
             && _action is not ClipAction.Death and not ClipAction.DeathHold)
         {
@@ -107,9 +117,11 @@ internal sealed partial class CharacterView : Node3D
         _lastAttackCount = attackCount;
         _lastRmb = rmbCooldown;
         _lastCharges = charges;
+        _locomotion.ObservePosition(x, y);
 
         if (dead)
         {
+            _overlayWalk = false;
             PlayDeath();
         }
         else
@@ -129,14 +141,16 @@ internal sealed partial class CharacterView : Node3D
                 StartAttack();
             }
 
+            var mode = CharacterPlayback.Choose(
+                dead: false,
+                attacking: _action == ClipAction.Attack,
+                moving: _locomotion.Moving);
+            _overlayWalk = mode == CharacterPlaybackMode.WalkAttack;
             if (_action != ClipAction.Attack)
             {
-                PlayLocomotion(x, y);
+                PlayLocomotion(mode == CharacterPlaybackMode.Walk);
             }
         }
-
-        _lastX = x;
-        _lastY = y;
     }
 
     private bool TryAttach(string path)
@@ -326,6 +340,7 @@ internal sealed partial class CharacterView : Node3D
         _player.SpeedScale = (float)CharacterClipFallback.AttackSpeed(length, window);
         PlayShort(clip);
         _action = ClipAction.Attack;
+        _overlayWalk = _locomotion.Moving;
     }
 
     private void PlayDeath()
@@ -380,21 +395,20 @@ internal sealed partial class CharacterView : Node3D
         {
             _action = ClipAction.None;
             _playing = null;
+            _overlayWalk = false;
             _player.SpeedScale = 1;
         }
     }
 
-    private void PlayLocomotion(double x, double y)
+    private void PlayLocomotion(bool moving)
     {
         if (_player is null)
         {
             return;
         }
 
+        _overlayWalk = false;
         var available = LoadedClipNames();
-        var moving = _lastX is { } lastX
-            && _lastY is { } lastY
-            && Distance(lastX, lastY, x, y) > WalkMoveMeters;
         var requested = moving ? CharacterClipFallback.WalkClip : CharacterClipFallback.IdleClip;
         var clip = CharacterClipFallback.ResolveClip(requested, available);
         if (clip is null)
@@ -707,14 +721,15 @@ internal sealed partial class CharacterView : Node3D
         _skeleton = null;
         _bodyPath = null;
         _playing = null;
-        _lastX = null;
-        _lastY = null;
         _tint = null;
         _seenCombat = false;
         _lastAttackCount = 0;
         _lastRmb = 0;
         _lastCharges = 0;
         _action = ClipAction.None;
+        _overlayWalk = false;
+        _walkTime = 0;
+        _locomotion.Reset();
     }
 
     private static Skeleton3D? FindSkeleton(Node? node)
@@ -802,11 +817,89 @@ internal sealed partial class CharacterView : Node3D
         }
     }
 
-    private static double Distance(double fromX, double fromY, double toX, double toY)
+    private void AdvanceWalkTime(double delta)
     {
-        var dx = toX - fromX;
-        var dy = toY - fromY;
-        return Math.Sqrt((dx * dx) + (dy * dy));
+        if (_player is not null
+            && _playing == CharacterClipFallback.WalkClip
+            && _player.IsPlaying())
+        {
+            _walkTime = _player.CurrentAnimationPosition;
+            return;
+        }
+
+        _walkTime += delta;
+        var length = WalkClipLength();
+        if (length > 0.0001)
+        {
+            _walkTime %= length;
+        }
+    }
+
+    private void ApplyWalkLegs()
+    {
+        if (_player is null || _skeleton is null)
+        {
+            return;
+        }
+
+        var walk = CharacterClipFallback.ResolveClip(CharacterClipFallback.WalkClip, LoadedClipNames());
+        if (walk is null || walk != CharacterClipFallback.WalkClip)
+        {
+            return;
+        }
+
+        var full = FullClipName(walk);
+        if (full is null)
+        {
+            return;
+        }
+
+        var clip = _player.GetAnimation(full);
+        var length = clip.Length;
+        var time = length > 0.0001 ? _walkTime % length : 0;
+        for (var track = 0; track < clip.GetTrackCount(); track++)
+        {
+            var bone = BoneName(clip.TrackGetPath(track));
+            if (!CharacterPlayback.IsLocomotionBone(bone))
+            {
+                continue;
+            }
+
+            var index = _skeleton.FindBone(bone);
+            if (index < 0)
+            {
+                continue;
+            }
+
+            switch (clip.TrackGetType(track))
+            {
+                case Animation.TrackType.Rotation3D:
+                    _skeleton.SetBonePoseRotation(index, clip.RotationTrackInterpolate(track, time));
+                    break;
+                case Animation.TrackType.Position3D:
+                    _skeleton.SetBonePosePosition(index, clip.PositionTrackInterpolate(track, time));
+                    break;
+                case Animation.TrackType.Scale3D:
+                    _skeleton.SetBonePoseScale(index, clip.ScaleTrackInterpolate(track, time));
+                    break;
+            }
+        }
+    }
+
+    private double WalkClipLength()
+    {
+        var walk = CharacterClipFallback.ResolveClip(CharacterClipFallback.WalkClip, LoadedClipNames());
+        return walk is null ? 0 : AnimationLength(walk);
+    }
+
+    private static string BoneName(NodePath path)
+    {
+        if (path.GetSubNameCount() > 0)
+        {
+            return path.GetSubName(path.GetSubNameCount() - 1);
+        }
+
+        return CharacterPlayback.BoneNameFromTrackPath(path.ToString());
     }
 
     private readonly record struct ModelBounds(float MinY, float Height);
