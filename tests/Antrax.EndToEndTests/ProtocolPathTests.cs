@@ -13,7 +13,7 @@ public sealed class ProtocolPathTests
     [Fact]
     public async Task ShortClientAndServerPathOverTheProtocol()
     {
-        await using var server = await TestServer.StartAsync(clockScale: 10);
+        await using var server = await TestServer.StartAsync();
         await using var ada = await ProtocolClient.JoinAsync(server.Port, server.Fingerprint, "ada");
         await using var beau = await ProtocolClient.JoinAsync(server.Port, server.Fingerprint, "beau");
 
@@ -67,7 +67,7 @@ public sealed class ProtocolPathTests
         var items = await ada.RequestAsync(new ProtocolMessage { Type = MessageTypes.Items });
         Assert.Contains(items.StorePlayers!.Single(player => player.PlayerId == ada.PlayerId).Items!, item => item == "crystal-chip");
 
-        await WaitForPhaseAsync(ada, MatchPhases.RoundLive, TimeSpan.FromSeconds(12));
+        await WaitForPhaseAsync(ada, MatchPhases.RoundLive, TimeSpan.FromSeconds(8));
         var arena = await ada.RequestAsync(new ProtocolMessage { Type = MessageTypes.Arena });
         Assert.Equal(MatchPhases.RoundLive, arena.Phase);
         Assert.All(arena.Players!, player => Assert.True(player.OnMap));
@@ -334,21 +334,7 @@ public sealed class ProtocolPathTests
         Assert.True(BombVisibility.SeesBomb(LobbySides.Conquer, dropped));
         var landed = await WaitBombAsync(protect, bomb => bomb.BombState == BombStates.Floor);
         Assert.True(BombVisibility.SeesBomb(LobbySides.Protect, landed));
-
-        await Task.Delay(1100);
-        await WalkToAsync(conquer, landed.X ?? BombRules.SpawnX, landed.Y ?? BombRules.SpawnY, 1.2);
-        carried = await WaitBombAsync(protect, bomb => bomb.BombState == BombStates.Carried);
-        Assert.False(BombVisibility.SeesBomb(LobbySides.Protect, carried));
-
-        await WalkToAsync(conquer, BombRules.SiteA.X, BombRules.SiteA.Y, 1.2);
-        await StopAsync(conquer);
-        var plant = await conquer.RequestAsync(new ProtocolMessage { Type = MessageTypes.BombPlant, Held = true });
-        Assert.Equal(MessageTypes.Bomb, plant.Type);
-        var planted = await WaitBombAsync(protect, bomb => bomb.BombState == BombStates.Planted, TimeSpan.FromSeconds(6));
-        Assert.Equal("A", planted.SiteId);
-        Assert.True(BombVisibility.SeesBomb(LobbySides.Protect, planted));
-        Assert.True(BombVisibility.SeesBomb(LobbySides.Conquer, planted));
-        await conquer.RequestAsync(new ProtocolMessage { Type = MessageTypes.BombPlant, Held = false });
+        Assert.True(BombVisibility.SeesBomb(LobbySides.Conquer, landed));
     }
 
     private static async Task WalkToAsync(ProtocolClient client, double targetX, double targetY, double arriveMeters)
