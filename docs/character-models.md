@@ -30,7 +30,7 @@ Each body turns toward the aim point. Idle plays `Idle_Weapon` while the body st
 
 Standing aim turns the whole body node. The waist stays aligned with the legs, so the mesh does not twist apart while Brakk stands and the aim point moves. Brakk's shield-guard offset is applied once from the current clip pose when that clip writes the bone rotation, and from the rest pose when the clip does not. The Warrior `Idle_Weapon`, `Walk`, and `Sword_Attack` clips leave `Shoulder.L` without a rotation track. Starting that offset from the previous frame would spin the shoulder and tear the chest from the legs.
 
-LMB and RMB are both basic attacks. When `attackCount` rises, or when the RMB cooldown rises, the body plays that character's attack clip. Oryn's RMB recast spends bow charges without restarting that cooldown, so a drop in charges also plays the same clip. If the clip is longer than that character's LMB cooldown, playback speeds up so the next attack can start. A moving body keeps `Walk` on the hips and legs while that attack clip plays on the upper body. A standing body may play the attack over idle.
+LMB and RMB are both basic attacks. When `attackCount` rises, or when the RMB cooldown rises, the body plays that character's attack clip. Oryn's RMB recast spends bow charges without restarting that cooldown, so a drop in charges also plays the same clip. If the clip is longer than that character's LMB cooldown, playback speeds up so the next attack can start. A moving body keeps `Walk` on the hips, legs, feet, and leg pole targets while that attack clip plays on the upper body. A standing body may play the attack over idle.
 
 | Character | Attack clip |
 | --- | --- |

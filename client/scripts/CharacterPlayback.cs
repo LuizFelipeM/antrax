@@ -44,7 +44,8 @@ internal static class CharacterPlayback
             || boneName.StartsWith("UpperLeg", StringComparison.Ordinal)
             || boneName.StartsWith("LowerLeg", StringComparison.Ordinal)
             || boneName.StartsWith("Foot", StringComparison.Ordinal)
-            || boneName.StartsWith("Toe", StringComparison.Ordinal);
+            || boneName.StartsWith("Toe", StringComparison.Ordinal)
+            || boneName.StartsWith("PoleTarget", StringComparison.Ordinal);
     }
 
     public static string BoneNameFromTrackPath(string trackPath)

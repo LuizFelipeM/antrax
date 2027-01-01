@@ -61,7 +61,9 @@ public sealed class CharacterPlaybackTests
         Assert.True(CharacterPlayback.IsLocomotionBone("UpperLeg.L"));
         Assert.True(CharacterPlayback.IsLocomotionBone("LowerLeg.R"));
         Assert.True(CharacterPlayback.IsLocomotionBone("Foot.L"));
+        Assert.True(CharacterPlayback.IsLocomotionBone("PoleTarget.L"));
         Assert.False(CharacterPlayback.IsLocomotionBone("Torso"));
+        Assert.False(CharacterPlayback.IsLocomotionBone("Body"));
         Assert.False(CharacterPlayback.IsLocomotionBone("UpperArm.R"));
         Assert.False(CharacterPlayback.IsLocomotionBone("Shoulder.L"));
         Assert.Equal("Hips", CharacterPlayback.BoneNameFromTrackPath("Armature/Skeleton3D:Hips"));
