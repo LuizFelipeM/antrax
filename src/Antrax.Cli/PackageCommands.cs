@@ -124,6 +124,7 @@ internal static class PackageCommands
                 "publish", RepoPaths.Combine("src", "Antrax.Server", "Antrax.Server.csproj"),
                 "-c", "Release", "-r", "linux-x64", "--self-contained", "true",
                 "-p:PublishTrimmed=false", "-p:InvariantGlobalization=true", "-p:DebugType=None", "-p:DebugSymbols=false",
+                "-p:AntraxBuildCommit=" + commit,
                 "-o", Path.Combine(stage, "server-linux-x64"), "--nologo",
             ]);
         Console.Write(publish.Output);

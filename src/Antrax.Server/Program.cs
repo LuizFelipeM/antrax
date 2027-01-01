@@ -36,6 +36,7 @@ catch (InvalidDataException ex)
 using (identity)
 {
     Console.WriteLine($"SERVER_FINGERPRINT {identity.FingerprintHex}");
+    Console.WriteLine($"SERVER_BUILD {RpcBuildId.Current}");
     var listener = UdpMessageTransport.Listen(bindAddress, port, identity);
     Console.WriteLine($"SERVER_READY host={bindAddress} port={port}");
     Console.Out.Flush();

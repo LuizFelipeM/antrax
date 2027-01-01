@@ -210,7 +210,7 @@ internal sealed class ClientLobbySession : IDisposable
             using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(RequestTimeoutSeconds));
             _client = OpenGameClient(fingerprint);
             await _client.ConnectAsync(host, port, timeout.Token);
-            RpcFingerprintPin.RememberHandshake(host, port, _client.ServerFingerprint);
+            RpcFingerprintPin.RememberHandshake(host, port, _client.ServerFingerprint, _client.ServerBuildId);
             var result = await _client.JoinAsync(name, joinCode.Length > 0 ? joinCode : null, timeout.Token, ReconnectToken);
             if (result.ConnectionLost)
             {

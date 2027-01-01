@@ -270,7 +270,7 @@ internal sealed class TestServer : IAsyncDisposable
 
     public StringBuilder Log { get; }
 
-    public static async Task<TestServer> StartAsync(string? joinCode = null, int idleScale = 1, bool dropNextUdpSnapshot = false, int? port = null, string? identityPath = null)
+    public static async Task<TestServer> StartAsync(string? joinCode = null, int idleScale = 1, bool dropNextUdpSnapshot = false, int? port = null, string? identityPath = null, string? buildId = null)
     {
         port ??= FreePort();
         identityPath ??= Path.Combine(Path.GetTempPath(), "antrax-e2e-identity-" + Guid.NewGuid().ToString("N"));
@@ -290,6 +290,11 @@ internal sealed class TestServer : IAsyncDisposable
         start.Environment[RpcServerIdentity.PathVariable] = identityPath;
         start.Environment.Remove("ANTRAX_JOIN_CODE");
         start.Environment.Remove("ANTRAX_UDP_DROP_NEXT_SNAPSHOT");
+        start.Environment.Remove(RpcBuildId.EnvironmentVariable);
+        if (!string.IsNullOrWhiteSpace(buildId))
+        {
+            start.Environment[RpcBuildId.EnvironmentVariable] = buildId;
+        }
         if (joinCode is not null)
         {
             start.Environment["ANTRAX_JOIN_CODE"] = joinCode;

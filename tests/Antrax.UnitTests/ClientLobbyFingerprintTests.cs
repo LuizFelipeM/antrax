@@ -36,6 +36,7 @@ public sealed class ClientLobbyFingerprintTests
             };
             await session.JoinAsync();
             Assert.Equal(ClientScreen.Lobby, session.Screen);
+            Assert.Null(session.FailureMessage);
             Assert.Equal("", session.Fingerprint);
             Assert.True(RpcFingerprintStore.TryRead("127.0.0.1", first.Port, out var savedFirst));
             Assert.Equal(first.Fingerprint, savedFirst);
@@ -46,6 +47,7 @@ public sealed class ClientLobbyFingerprintTests
             session.PortText = second.Port.ToString(CultureInfo.InvariantCulture);
             await session.JoinAsync();
             Assert.Equal(ClientScreen.Lobby, session.Screen);
+            Assert.Null(session.FailureMessage);
             Assert.True(RpcFingerprintStore.TryRead("127.0.0.1", second.Port, out var savedSecond));
             Assert.Equal(second.Fingerprint, savedSecond);
 
@@ -72,6 +74,19 @@ public sealed class ClientLobbyFingerprintTests
             Assert.Equal(ClientScreen.Join, session.Screen);
             Assert.Equal("Server fingerprint does not match", session.FailureMessage);
             Assert.DoesNotContain("JOIN_ACK", replaced.Log, StringComparison.Ordinal);
+
+            session.Leave();
+            await replaced.StopAsync();
+            await using var newer = await FingerprintTestServer.StartAsync(first.Port, buildId: "next-build");
+            Assert.NotEqual(first.Fingerprint, newer.Fingerprint);
+            session.Name = "eve";
+            session.Host = "127.0.0.1";
+            session.PortText = first.Port.ToString(CultureInfo.InvariantCulture);
+            await session.JoinAsync();
+            Assert.Equal(ClientScreen.Lobby, session.Screen);
+            Assert.Null(session.FailureMessage);
+            Assert.True(RpcFingerprintStore.TryRead("127.0.0.1", first.Port, out var savedNewer));
+            Assert.Equal(newer.Fingerprint, savedNewer);
         }
         finally
         {
@@ -179,7 +194,7 @@ internal sealed class FingerprintTestServer : IAsyncDisposable
 
     private StringBuilder LogBuilder { get; }
 
-    public static async Task<FingerprintTestServer> StartAsync(int? port = null, string? identityPath = null)
+    public static async Task<FingerprintTestServer> StartAsync(int? port = null, string? identityPath = null, string? buildId = null)
     {
         var chosen = port ?? FreePort();
         identityPath ??= Path.Combine(Path.GetTempPath(), "antrax-lobby-identity-" + Guid.NewGuid().ToString("N"));
@@ -195,6 +210,11 @@ internal sealed class FingerprintTestServer : IAsyncDisposable
         start.Environment["ANTRAX_PORT"] = chosen.ToString(CultureInfo.InvariantCulture);
         start.Environment[RpcServerIdentity.PathVariable] = identityPath;
         start.Environment.Remove("ANTRAX_JOIN_CODE");
+        start.Environment.Remove(RpcBuildId.EnvironmentVariable);
+        if (!string.IsNullOrWhiteSpace(buildId))
+        {
+            start.Environment[RpcBuildId.EnvironmentVariable] = buildId;
+        }
         var process = Process.Start(start) ?? throw new InvalidOperationException("server process did not start");
         var log = new StringBuilder();
         var fingerprint = "";

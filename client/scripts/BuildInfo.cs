@@ -1,29 +1,16 @@
-using System.Reflection;
+using Antrax.Rpc;
 
 namespace Antrax.Client;
 
 /// <summary>
-/// Commit label shown on the join screen. Packaging stamps the git commit
-/// into assembly metadata. A build from source without that stamp shows dev.
+/// Commit label shown on the join screen. The same build id is the value
+/// the client compares with the server during the handshake.
 /// </summary>
 internal static class BuildInfo
 {
-    public const string MetadataKey = "AntraxBuildCommit";
+    public const string MetadataKey = RpcBuildId.MetadataKey;
 
-    public static string Commit { get; } = ReadCommit();
+    public static string Commit => RpcBuildId.Current;
 
     public static string JoinScreenLabel => $"Build {Commit}";
-
-    private static string ReadCommit()
-    {
-        foreach (var attribute in typeof(BuildInfo).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>())
-        {
-            if (attribute.Key == MetadataKey && !string.IsNullOrWhiteSpace(attribute.Value))
-            {
-                return attribute.Value.Trim();
-            }
-        }
-
-        return "dev";
-    }
 }

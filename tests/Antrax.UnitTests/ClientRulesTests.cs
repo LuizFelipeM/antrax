@@ -1,6 +1,7 @@
 using System.IO;
 using Antrax.Client;
 using Antrax.Protocol;
+using Antrax.Rpc;
 
 namespace Antrax.UnitTests;
 
@@ -72,6 +73,7 @@ public sealed class ClientRulesTests
     public void JoinScreenShowsTheBuildCommit()
     {
         Assert.False(string.IsNullOrWhiteSpace(BuildInfo.Commit));
+        Assert.Equal(RpcBuildId.Current, BuildInfo.Commit);
         Assert.Equal($"Build {BuildInfo.Commit}", BuildInfo.JoinScreenLabel);
         Assert.DoesNotContain("join", BuildInfo.JoinScreenLabel, StringComparison.OrdinalIgnoreCase);
     }

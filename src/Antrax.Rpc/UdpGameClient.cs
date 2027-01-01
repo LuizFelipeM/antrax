@@ -14,6 +14,8 @@ public sealed class UdpGameClient : IGameClient
     private readonly ConcurrentQueue<ProtocolMessage> _errors = new();
     private readonly string? _fingerprint;
     private readonly ushort _version;
+    private string _connectHost = "";
+    private int _connectPort;
     private Channel<ProtocolMessage> _replies = Channel.CreateUnbounded<ProtocolMessage>();
     private readonly object _requestGate = new();
     private EventBasedNetListener? _events;
@@ -37,6 +39,8 @@ public sealed class UdpGameClient : IGameClient
     }
 
     public string ServerFingerprint { get; private set; } = "";
+
+    public string ServerBuildId { get; private set; } = "";
 
     public string RemoteEndPoint => _channel?.RemoteEndPoint ?? "";
 
@@ -68,6 +72,9 @@ public sealed class UdpGameClient : IGameClient
         _fault = null;
         _handshake = new RpcClientHandshake();
         ServerFingerprint = "";
+        ServerBuildId = "";
+        _connectHost = host;
+        _connectPort = port;
         _events = new EventBasedNetListener();
         _manager = new NetManager(_events)
         {
@@ -318,8 +325,10 @@ public sealed class UdpGameClient : IGameClient
 
         if (kind == RpcPacketKind.ServerHello)
         {
-            _handshake!.AcceptServerHello(body, _fingerprint);
+            var pinFromSavedStore = RpcFingerprintPin.PinComesFromSavedStore(_connectHost, _connectPort, _fingerprint);
+            _handshake!.AcceptServerHello(body, _fingerprint, pinFromSavedStore);
             ServerFingerprint = _handshake.ServerFingerprint;
+            ServerBuildId = _handshake.ServerBuildId;
             peer.Send(_handshake.BuildAuthFinish(), 0, DeliveryMethod.ReliableOrdered);
             return;
         }
@@ -328,6 +337,7 @@ public sealed class UdpGameClient : IGameClient
         {
             var peerId = _handshake!.ReadAuthOk(packet);
             ServerFingerprint = _handshake.ServerFingerprint;
+            ServerBuildId = _handshake.ServerBuildId;
             _channel = new UdpMessageChannel(peer, peerId, server: false, _handshake.Keys);
             _connected.TrySetResult(true);
         }
@@ -449,6 +459,7 @@ public sealed class UdpGameClient : IGameClient
         _handshake?.Dispose();
         _handshake = null;
         ServerFingerprint = "";
+        ServerBuildId = "";
         _manager?.Stop();
         _manager = null;
         _replies.Writer.TryComplete();

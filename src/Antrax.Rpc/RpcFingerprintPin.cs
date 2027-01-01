@@ -138,12 +138,29 @@ public static class RpcFingerprintPin
     }
 
     /// <summary>
-    /// Saves the fingerprint from a successful handshake. If another client
-    /// already saved a different fingerprint for this host and port, refuse.
+    /// True when the expected fingerprint is the saved value for this host
+    /// and port, so a later build-id mismatch may clear it.
     /// </summary>
-    public static void RememberHandshake(string host, int port, string observed)
+    public static bool PinComesFromSavedStore(string host, int port, string? expected)
     {
-        RpcFingerprintStore.Remember(host, port, observed);
+        return TryNormalize(expected, out var pin)
+            && RpcFingerprintStore.TryRead(host, port, out var saved)
+            && RpcFingerprint.Matches(saved, pin);
+    }
+
+    /// <summary>
+    /// Saves the fingerprint from a successful handshake. A client-to-server
+    /// build-id mismatch clears the saved value for that host and port first.
+    /// If the versions match and another fingerprint is already saved, refuse.
+    /// </summary>
+    public static void RememberHandshake(string host, int port, string observed, string serverBuildId)
+    {
+        if (!RpcBuildId.Same(RpcBuildId.Current, serverBuildId))
+        {
+            RpcFingerprintStore.Clear(host, port);
+        }
+
+        RpcFingerprintStore.Remember(host, port, observed, serverBuildId);
         if (RpcFingerprintStore.TryRead(host, port, out var saved)
             && !RpcFingerprint.Matches(saved, observed))
         {
