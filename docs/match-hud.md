@@ -83,7 +83,7 @@ N is the `round` value from `phase`. That value is 0 during match start and coun
 
 ### Bomb status
 
-The bomb text from [Round objective](round-objective.md) stays, with the carrier's or actor's name added, for example **Bomb carried by Ana** and **Ana is defusing**. When the bomb is off screen, a small arrow on the screen edge points to it.
+The bomb text from [Round objective](round-objective.md) stays, with the carrier's or actor's name added, for example **Bomb carried by Ana** and **Ana is defusing**. The blank bomb arrow is removed. Protect does not draw a carried bomb on the arena, and draws the bomb when it is dropped or planted. Conquer still sees the carried, dropped, and planted bomb.
 
 ### Character pick
 

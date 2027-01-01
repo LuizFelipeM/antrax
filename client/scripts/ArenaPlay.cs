@@ -331,12 +331,23 @@ public partial class ArenaPlay : Node3D
         }
 
         _bomb = message;
-        _bombView?.Apply(message, _playerId);
+        _bombView?.Apply(message, _playerId, ViewerSide());
         if (_state is not null)
         {
             _hud.Apply(_state, _bomb, _phaseMessage, _timerMessage, _sidesMessage, _scoreMessage, _playerId, DateTime.UtcNow);
             RefreshHudView();
         }
+    }
+
+    private string? ViewerSide()
+    {
+        var fromArena = _state?.Players?.FirstOrDefault(player => player.PlayerId == _playerId)?.Side;
+        if (fromArena is not null)
+        {
+            return fromArena;
+        }
+
+        return _sidesMessage?.Players?.FirstOrDefault(player => player.PlayerId == _playerId)?.Side;
     }
 
     private void DrainIntentErrors()
@@ -406,6 +417,10 @@ public partial class ArenaPlay : Node3D
 
         _state = message;
         _combat?.Apply(message, _playerId);
+        if (_bomb is not null)
+        {
+            _bombView?.Apply(_bomb, _playerId, ViewerSide());
+        }
         if (_status is not null)
         {
             _status.Visible = false;
@@ -993,10 +1008,7 @@ public partial class ArenaPlay : Node3D
             _scoreMessage,
             _playerId,
             DateTime.UtcNow);
-        Vector3? bombWorld = _bomb is { X: { } x, Y: { } y, BombState: not (null or BombStates.None) }
-            ? ArenaCamera.WorldFromMap(x, y, 0.6)
-            : null;
-        _hudView.Apply(_hud, _camera, bombWorld, GetViewport().GetVisibleRect().Size);
+        _hudView.Apply(_hud, GetViewport().GetVisibleRect().Size);
         _hudView.ApplyItems(_storeMessage, _playerId, _state.Phase);
         var giveTarget = _storeMessage?.StorePlayers?
             .FirstOrDefault(player => player.PlayerId != _playerId && player.CyberCredits is not null)

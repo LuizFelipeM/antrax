@@ -29,7 +29,8 @@ LMB, RMB, Q, E, SPACE, and F stay with combat. Gamepad button names are not chos
 | Bomb spawn | (-24, 0), in front of conquer spawn, at the start of every live round |
 
 - The bomb exists only during a live round. It is removed when the round ends.
-- Both sides always see the bomb's position and state.
+- Conquer always sees the bomb, whether it is carried, dropped, or planted.
+- Protect does not see the bomb while a conquer player carries it, and sees it when it is dropped or planted so protect can defuse. The blank bomb arrow is removed.
 - The carrier moves and fights normally. The bomb does not block movement.
 - Distances are measured between the player's position and the bomb's position.
 
@@ -146,7 +147,7 @@ The server refuses these requests with `error`:
 
 ## Client feedback
 
-The arena client draws flat site discs labeled A and B and a bomb marker. The match HUD shows bomb status with the carrier's or actor's name, the plant or defuse progress bar, and refused-action feedback. The windowed client reads pushed `bomb` snapshots and interpolates the marker. See [Match HUD](match-hud.md) and [Snapshot sync](snapshot-sync.md).
+The arena client draws flat site discs labeled A and B and a bomb marker when that client can see the bomb. Conquer sees the carried, dropped, and planted bomb. Protect does not draw a carried bomb, and draws the dropped or planted bomb. The match HUD shows bomb status with the carrier's or actor's name, the plant or defuse progress bar, and refused-action feedback. The blank bomb arrow is gone. The windowed client reads pushed `bomb` snapshots and interpolates the marker. The server still sends the full bomb snapshot to every player. Pickup, throw, plant, and defuse stay on the server. See [Match HUD](match-hud.md) and [Snapshot sync](snapshot-sync.md).
 
 ## Harness
 
