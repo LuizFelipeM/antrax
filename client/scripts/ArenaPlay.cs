@@ -130,6 +130,12 @@ public partial class ArenaPlay : Node3D
             {
                 _skillsQueued.Enqueue((slot, slot == "f" ? true : null));
                 _hud.NoteLocalPress("skill", _state, _bomb, _playerId);
+                var caster = _state?.Players?.FirstOrDefault(player => player.PlayerId == _playerId);
+                _combat?.NoteLocalPress(caster?.Character, slot, DateTime.UtcNow);
+                if (_state is not null)
+                {
+                    _combat?.Apply(_state, _playerId);
+                }
             }
             else if (slot == "f" && @event.IsActionReleased("skill_f"))
             {
@@ -285,11 +291,6 @@ public partial class ArenaPlay : Node3D
 
         while (_skillsQueued.TryDequeue(out var skill))
         {
-            if (skill.Held != false)
-            {
-                _combat?.NoteLocalPress(self?.Character, skill.Slot, DateTime.UtcNow);
-            }
-
             await _session.SendIntentAsync(new ProtocolMessage
             {
                 Type = MessageTypes.Skill,
@@ -906,6 +907,7 @@ public partial class ArenaPlay : Node3D
         }
 
         _bodies.Clear();
+        _combat?.NoteLocalRefusal();
         _state = null;
         _bomb = null;
         _character = Vector3.Zero;

@@ -90,13 +90,7 @@ internal sealed class RangeMarkClock
             return;
         }
 
-        if (!spec.HoldCharge && HeldSeconds(utcNow) + 1e-9 >= spec.CastSeconds)
-        {
-            Hide();
-            return;
-        }
-
-        if (spec.HoldCharge && HeldSeconds(utcNow) + 1e-9 >= spec.CastSeconds)
+        if (HeldSeconds(utcNow) + 1e-9 >= spec.CastSeconds)
         {
             Hide();
         }
