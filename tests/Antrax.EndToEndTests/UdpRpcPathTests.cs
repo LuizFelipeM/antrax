@@ -201,6 +201,57 @@ public sealed class UdpRpcPathTests
     }
 
     [Fact]
+    public async Task LegacySavedFingerprintWithoutABuildIdIsClearedAndPinnedAgain()
+    {
+        var previousDir = Environment.GetEnvironmentVariable(RpcFingerprintStore.DirectoryVariable);
+        var previousPin = Environment.GetEnvironmentVariable(RpcFingerprintPin.EnvironmentVariable);
+        var previousLog = Environment.GetEnvironmentVariable(RpcFingerprintPin.ServerLogVariable);
+        var directory = Path.Combine(Path.GetTempPath(), "antrax-e2e-legacy-fingerprint-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+        try
+        {
+            Environment.SetEnvironmentVariable(RpcFingerprintStore.DirectoryVariable, directory);
+            Environment.SetEnvironmentVariable(RpcFingerprintPin.EnvironmentVariable, null);
+            Environment.SetEnvironmentVariable(RpcFingerprintPin.ServerLogVariable, Path.Combine(directory, "missing-server.log"));
+
+            await using var server = await TestServer.StartAsync(joinCode: "abcdefgh");
+            using var stale = RpcServerIdentity.Create();
+            Assert.NotEqual(stale.FingerprintHex, server.Fingerprint);
+            File.WriteAllText(
+                Path.Combine(directory, "server-fingerprints.json"),
+                $"{{\"127.0.0.1:{server.Port}\":\"{stale.FingerprintHex}\"}}");
+            var pin = RpcFingerprintPin.ResolveExpected("127.0.0.1", server.Port, typed: null);
+            Assert.Equal(stale.FingerprintHex, pin);
+            await using (var joined = await UdpProtocolClient.ConnectSavedAsync(server.Port, pin, "ada", "abcdefgh"))
+            {
+                Assert.True(joined.PlayerId > 0);
+            }
+
+            Assert.True(RpcFingerprintStore.TryRead("127.0.0.1", server.Port, out var saved, out var version));
+            Assert.Equal(server.Fingerprint, saved);
+            Assert.Equal(RpcBuildId.Current, version);
+            Assert.Contains("JOIN_ACK", server.Log.ToString(), StringComparison.Ordinal);
+
+            await server.DisposeAsync();
+            await using var replaced = await TestServer.StartAsync(joinCode: "abcdefgh", port: server.Port);
+            Assert.NotEqual(server.Fingerprint, replaced.Fingerprint);
+            var nextPin = RpcFingerprintPin.ResolveExpected("127.0.0.1", replaced.Port, typed: null);
+            Assert.Equal(server.Fingerprint, nextPin);
+            var refused = await UdpProtocolClient.TryConnectSavedAsync(replaced.Port, nextPin, "beau", "abcdefgh");
+            Assert.Equal(RpcAuthReasons.FingerprintMismatch, refused);
+            Assert.DoesNotContain("abcdefgh", replaced.Log.ToString(), StringComparison.Ordinal);
+            Assert.DoesNotContain("JOIN_ACK", replaced.Log.ToString(), StringComparison.Ordinal);
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable(RpcFingerprintStore.DirectoryVariable, previousDir);
+            Environment.SetEnvironmentVariable(RpcFingerprintPin.EnvironmentVariable, previousPin);
+            Environment.SetEnvironmentVariable(RpcFingerprintPin.ServerLogVariable, previousLog);
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [Fact]
     public async Task BuildIdMismatchClearsTheSavedFingerprintAndPinsAgain()
     {
         var previousDir = Environment.GetEnvironmentVariable(RpcFingerprintStore.DirectoryVariable);

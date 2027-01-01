@@ -149,13 +149,24 @@ public static class RpcFingerprintPin
     }
 
     /// <summary>
+    /// True when the saved store pin may be cleared: the client and server
+    /// build ids differ, or the saved record has no build id.
+    /// </summary>
+    public static bool SavedPinMayBeCleared(string host, int port, string serverBuildId)
+    {
+        return RpcFingerprintStore.SavedEntryLacksBuildId(host, port)
+            || !RpcBuildId.Same(RpcBuildId.Current, serverBuildId);
+    }
+
+    /// <summary>
     /// Saves the fingerprint from a successful handshake. A client-to-server
-    /// build-id mismatch clears the saved value for that host and port first.
-    /// If the versions match and another fingerprint is already saved, refuse.
+    /// build-id mismatch, or a saved record with no build id, clears the
+    /// saved value for that host and port first. If the versions match and
+    /// another fingerprint is already saved, refuse.
     /// </summary>
     public static void RememberHandshake(string host, int port, string observed, string serverBuildId)
     {
-        if (!RpcBuildId.Same(RpcBuildId.Current, serverBuildId))
+        if (SavedPinMayBeCleared(host, port, serverBuildId))
         {
             RpcFingerprintStore.Clear(host, port);
         }

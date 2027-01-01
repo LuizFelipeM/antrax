@@ -106,6 +106,15 @@ public static class RpcFingerprintStore
         }
     }
 
+    /// <summary>
+    /// True when a saved fingerprint exists for this host and port and that
+    /// record has no build id. A store written before this change looks like that.
+    /// </summary>
+    public static bool SavedEntryLacksBuildId(string host, int port)
+    {
+        return TryRead(host, port, out _, out var version) && string.IsNullOrWhiteSpace(version);
+    }
+
     private static bool TryReadUnlocked(string key, out string fingerprint, out string version)
     {
         fingerprint = "";
@@ -117,7 +126,7 @@ public static class RpcFingerprintStore
             return false;
         }
 
-        version = RpcBuildId.Normalize(stored.Version);
+        version = string.IsNullOrWhiteSpace(stored.Version) ? "" : RpcBuildId.Normalize(stored.Version);
         return true;
     }
 

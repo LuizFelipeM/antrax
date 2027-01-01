@@ -326,7 +326,7 @@ public sealed class UdpGameClient : IGameClient
         if (kind == RpcPacketKind.ServerHello)
         {
             var pinFromSavedStore = RpcFingerprintPin.PinComesFromSavedStore(_connectHost, _connectPort, _fingerprint);
-            _handshake!.AcceptServerHello(body, _fingerprint, pinFromSavedStore);
+            _handshake!.AcceptServerHello(body, _fingerprint, pinFromSavedStore, _connectHost, _connectPort);
             ServerFingerprint = _handshake.ServerFingerprint;
             ServerBuildId = _handshake.ServerBuildId;
             peer.Send(_handshake.BuildAuthFinish(), 0, DeliveryMethod.ReliableOrdered);

@@ -325,7 +325,9 @@ public sealed class UdpRpcTests
                 $"{{\"203.0.113.10:17777\":\"{identity.FingerprintHex}\"}}");
             Assert.True(RpcFingerprintStore.TryRead("203.0.113.10", 17777, out var saved, out var version));
             Assert.Equal(identity.FingerprintHex, saved);
-            Assert.Equal(RpcBuildId.Fallback, version);
+            Assert.Equal("", version);
+            Assert.True(RpcFingerprintStore.SavedEntryLacksBuildId("203.0.113.10", 17777));
+            Assert.True(RpcFingerprintPin.SavedPinMayBeCleared("203.0.113.10", 17777, RpcBuildId.Current));
         }
         finally
         {

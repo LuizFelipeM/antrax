@@ -31,7 +31,7 @@ internal sealed class RpcClientHandshake
         return _helloWithCookie;
     }
 
-    public void AcceptServerHello(ReadOnlySpan<byte> body, string? expectedFingerprint, bool pinFromSavedStore)
+    public void AcceptServerHello(ReadOnlySpan<byte> body, string? expectedFingerprint, bool pinFromSavedStore, string host, int port)
     {
         var reader = new ByteReader(body);
         var nonce = reader.ReadBytes(RpcProtocol.NonceSize);
@@ -65,8 +65,8 @@ internal sealed class RpcClientHandshake
         }
 
         var fingerprint = RpcFingerprint.FromPublicKey(identity);
-        var versionsMatch = RpcBuildId.Same(RpcBuildId.Current, normalizedBuildId);
-        var enforcePin = versionsMatch || !pinFromSavedStore;
+        var savedPinMayBeCleared = RpcFingerprintPin.SavedPinMayBeCleared(host, port, normalizedBuildId);
+        var enforcePin = !pinFromSavedStore || !savedPinMayBeCleared;
         if (enforcePin
             && !string.IsNullOrWhiteSpace(expectedFingerprint)
             && !RpcFingerprint.Matches(expectedFingerprint, fingerprint))
