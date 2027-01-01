@@ -364,7 +364,6 @@ public sealed class UdpRpcPathTests
         await brakk.RequestAsync(new ProtocolMessage { Type = MessageTypes.Character, Character = "brakk" });
         await other.RequestAsync(new ProtocolMessage { Type = MessageTypes.Character, Character = "vexa" });
         await WaitForPhaseAsync(ada, MatchPhases.RoundLive, TimeSpan.FromSeconds(12));
-        await WalkTogetherAsync(brakk, other);
 
         var before = await PlayerOfAsync(brakk, brakk.PlayerId);
         var target = await PlayerOfAsync(brakk, other.PlayerId);
@@ -393,6 +392,7 @@ public sealed class UdpRpcPathTests
         var afterLmb = await brakk.RequestAsync(new ProtocolMessage { Type = MessageTypes.Arena });
         Assert.DoesNotContain(afterLmb.Projectiles ?? [], bolt => bolt.OwnerId == brakk.PlayerId);
 
+        var thrownAt = DateTime.UtcNow;
         var thrown = await brakk.RequestAsync(new ProtocolMessage
         {
             Type = MessageTypes.Skill,
@@ -401,9 +401,6 @@ public sealed class UdpRpcPathTests
             AimY = target.Y,
         });
         Assert.True(thrown.Type is MessageTypes.Combat or MessageTypes.Arena, thrown.Error);
-
-        var justAfterPress = await brakk.RequestAsync(new ProtocolMessage { Type = MessageTypes.Arena });
-        Assert.DoesNotContain(justAfterPress.Projectiles ?? [], bolt => bolt.OwnerId == brakk.PlayerId);
 
         ProtocolMessage? flying = null;
         var castLimit = DateTime.UtcNow + TimeSpan.FromSeconds(2);
@@ -419,6 +416,7 @@ public sealed class UdpRpcPathTests
         }
 
         Assert.Contains(flying?.Projectiles ?? [], bolt => bolt.OwnerId == brakk.PlayerId);
+        Assert.True(DateTime.UtcNow - thrownAt >= TimeSpan.FromSeconds(0.35), "Blood Sword appeared before its listed cast");
         Assert.Equal(0.5, Skills.For("brakk", "rmb").CastSeconds);
         Assert.Equal(0.1, Skills.For("brakk", "q").CastSeconds);
     }
