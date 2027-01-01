@@ -297,7 +297,7 @@ public sealed class UdpRpcPathTests
     [Fact]
     public async Task FiledEdgeAddsBasicAttackDamageToRmbSteadyShot()
     {
-        await using var server = await TestServer.StartAsync();
+        await using var server = await TestServer.StartAsync(clockScale: 8);
         await using var ada = await UdpProtocolClient.JoinAsync(server.Port, server.Fingerprint, "ada");
         await using var beau = await UdpProtocolClient.JoinAsync(server.Port, server.Fingerprint, "beau");
         await ada.RequestAsync(new ProtocolMessage { Type = MessageTypes.Ready });
@@ -318,7 +318,7 @@ public sealed class UdpRpcPathTests
         });
         Assert.Equal(MessageTypes.Purchases, bought.Type);
 
-        await WaitForPhaseAsync(ada, MatchPhases.RoundLive, TimeSpan.FromSeconds(8));
+        await WaitForPhaseAsync(ada, MatchPhases.RoundLive, TimeSpan.FromSeconds(12));
         await WalkTogetherAsync(oryn, other);
         var before = await HealthOfAsync(oryn, other.PlayerId);
         var target = await PlayerOfAsync(oryn, other.PlayerId);
@@ -421,27 +421,50 @@ public sealed class UdpRpcPathTests
 
     private static async Task WalkTogetherAsync(UdpProtocolClient oryn, UdpProtocolClient other)
     {
-        var limit = DateTime.UtcNow + TimeSpan.FromSeconds(6);
+        var limit = DateTime.UtcNow + TimeSpan.FromSeconds(12);
         while (DateTime.UtcNow < limit)
         {
             var arena = await oryn.RequestAsync(new ProtocolMessage { Type = MessageTypes.Arena });
+            if (arena.Phase != MatchPhases.RoundLive)
+            {
+                Assert.Fail("players did not close to Steady Shot range");
+            }
+
             var shooter = arena.Players!.Single(player => player.PlayerId == oryn.PlayerId);
             var target = arena.Players!.Single(player => player.PlayerId == other.PlayerId);
             var dx = (target.X ?? 0) - (shooter.X ?? 0);
             var dy = (target.Y ?? 0) - (shooter.Y ?? 0);
-            if (Math.Sqrt((dx * dx) + (dy * dy)) <= 4.0)
+            if (Math.Sqrt((dx * dx) + (dy * dy)) <= 4.0
+                && !CombatGeometry.CoverBetween(shooter.X ?? 0, shooter.Y ?? 0, target.X ?? 0, target.Y ?? 0))
             {
                 await oryn.SendIntentAsync(new ProtocolMessage { Type = MessageTypes.Move });
                 await other.SendIntentAsync(new ProtocolMessage { Type = MessageTypes.Move });
                 return;
             }
 
-            await StepTowardAsync(oryn, dx, dy);
-            await StepTowardAsync(other, -dx, -dy);
+            await StepAlongRouteAsync(oryn, shooter.X ?? 0, shooter.Y ?? 0, 0, 0);
+            await StepAlongRouteAsync(other, target.X ?? 0, target.Y ?? 0, 2.4, 0);
             await Task.Delay(40);
         }
 
         Assert.Fail("players did not close to Steady Shot range");
+    }
+
+    private static async Task StepAlongRouteAsync(
+        UdpProtocolClient client,
+        double fromX,
+        double fromY,
+        double toX,
+        double toY)
+    {
+        var route = ArenaRoute.Waypoints(fromX, fromY, toX, toY);
+        var (wayX, wayY) = route[0];
+        if (route.Count > 1 && BombRules.Distance(fromX, fromY, wayX, wayY) <= 0.45)
+        {
+            (wayX, wayY) = route[1];
+        }
+
+        await StepTowardAsync(client, wayX - fromX, wayY - fromY);
     }
 
     private static async Task StepTowardAsync(UdpProtocolClient client, double dx, double dy)

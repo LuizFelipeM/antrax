@@ -148,7 +148,7 @@ The live round lasts 180 seconds. The server owns that timer. The timer runs whi
 During a live round:
 
 - Each playing player is on conquer or protect for the current round.
-- Spawns follow the current role. After the side swap, spawns follow the new role. Conquer spawns at x = -24. Protect spawns at x = 24. Each side has three slots at y = -6, 0, and 6. See [Isometric arena](isometric-arena.md).
+- Spawns follow the current role. After the side swap, spawns follow the new role. Conquer spawns at x = -28. Protect spawns at x = 26. Each side has three slots at y = -3, 0, and 3. See [Isometric arena](isometric-arena.md).
 - The conquer team tries to plant a bomb to gather the crystals. The protect team tries to stop that plant.
 - A dead player stays dead until the round ends.
 - A player may not change ready.
@@ -223,7 +223,7 @@ A dead player stays dead until the round ends.
 
 Death does not remove that player from the match. The player remains on the assigned side. That player does not return to play during the same live round. That player does not fight while dead. See [Combat, input, and death](combat-input-death.md).
 
-When the round ends, the stay-dead rule for that round is over. At the next live round, players who are still in the match spawn for the current role. Conquer spawns at x = -24. Protect spawns at x = 24. Each side has three slots at y = -6, 0, and 6. See [Isometric arena](isometric-arena.md). This page records that spawns follow the current role, including the new role after the swap.
+When the round ends, the stay-dead rule for that round is over. At the next live round, players who are still in the match spawn for the current role. Conquer spawns at x = -28. Protect spawns at x = 26. Each side has three slots at y = -3, 0, and 3. See [Isometric arena](isometric-arena.md). This page records that spawns follow the current role, including the new role after the swap.
 
 ## Disconnect after match start
 

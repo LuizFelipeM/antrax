@@ -12,7 +12,6 @@ internal sealed class HarnessMatchClient : IDisposable
 {
     private const int MaxScale = 8;
     private const double ArrivalMeters = 0.2;
-    private const double CoverClearanceMeters = 0.8;
     private static readonly TimeSpan KeepAlive = TimeSpan.FromSeconds(10);
 
     private static readonly (bool W, bool A, bool S, bool D)[] Directions =
@@ -26,8 +25,6 @@ internal sealed class HarnessMatchClient : IDisposable
         (false, true, true, false),
         (false, false, true, true),
     ];
-
-    private static readonly (double X, double Y)[] Waypoints = BuildWaypoints();
 
     private readonly List<Peer> _peers = [];
     private readonly CancellationToken _token;
@@ -273,7 +270,7 @@ internal sealed class HarnessMatchClient : IDisposable
         if (Full)
         {
             var finder = _teamOne[1];
-            await Task.WhenAll(PickUpAsync(finder), WalkAsync(carrier, -13.5, 0));
+            await Task.WhenAll(PickUpAsync(finder), WalkAsync(carrier, BombRules.SpawnX + 4, BombRules.SpawnY));
             var target = Of(await CombatAsync(finder), carrier);
             await SendAsync(finder, new ProtocolMessage { Type = MessageTypes.Aim, AimX = target.X, AimY = target.Y }, MessageTypes.Arena);
             var thrown = await SendAsync(finder, new ProtocolMessage { Type = MessageTypes.BombThrow }, MessageTypes.Bomb);
@@ -288,7 +285,7 @@ internal sealed class HarnessMatchClient : IDisposable
         }
 
         var site = BombRules.SiteA;
-        await WalkAsync(carrier, site.X - 1.5, site.Y - 2.25);
+        await WalkAsync(carrier, site.X, site.Y);
         var planted = await PlantAsync(carrier, site);
         Require(planted.SecureMs is > 0 and <= BombRules.SecureMilliseconds, $"secureMs was {planted.SecureMs}");
         var timer = await QueryAsync(_teamTwo[0], MessageTypes.Timer);
@@ -368,7 +365,7 @@ internal sealed class HarnessMatchClient : IDisposable
                 WalkAsync(_teamOne[0], -7.2, 0),
                 WalkAsync(_teamOne[1], -5.25, 2.25),
                 WalkAsync(_teamOne[2], -5.25, -2.25),
-                WalkAsync(carrier, -15, -4.5),
+                WalkAsync(carrier, -13, -4.5),
             };
             await Task.WhenAll(approach.Append(CarryAsync(fallen, -9, 0)));
             var dying = Of(await CombatAsync(Observer), fallen);
@@ -525,7 +522,7 @@ internal sealed class HarnessMatchClient : IDisposable
     private async Task<SessionPlayer> WalkLegAsync(Peer peer, SessionPlayer self, double x, double y)
     {
         var speed = peer.Character!.SpeedMetersPerSecond;
-        var deadline = Deadline(15);
+        var deadline = Deadline(40);
         (bool W, bool A, bool S, bool D) held = default;
         while (true)
         {
@@ -561,63 +558,7 @@ internal sealed class HarnessMatchClient : IDisposable
 
     private static List<(double X, double Y)> Route(double fromX, double fromY, double toX, double toY)
     {
-        if (Clear(fromX, fromY, toX, toY))
-        {
-            return [(toX, toY)];
-        }
-
-        var nodes = new List<(double X, double Y)> { (fromX, fromY), (toX, toY) };
-        nodes.AddRange(Waypoints);
-        var cost = Enumerable.Repeat(double.MaxValue, nodes.Count).ToArray();
-        var previous = new int[nodes.Count];
-        var done = new bool[nodes.Count];
-        cost[0] = 0;
-        while (true)
-        {
-            var current = Enumerable.Range(0, nodes.Count).Where(i => !done[i]).MinBy(i => cost[i]);
-            Require(cost[current] < double.MaxValue, $"No route from ({fromX}, {fromY}) to ({toX}, {toY})");
-            if (current == 1)
-            {
-                break;
-            }
-
-            done[current] = true;
-            for (var next = 1; next < nodes.Count; next++)
-            {
-                var (ax, ay) = nodes[current];
-                var (bx, by) = nodes[next];
-                var total = cost[current] + BombRules.Distance(ax, ay, bx, by);
-                if (!done[next] && total < cost[next] && Clear(ax, ay, bx, by))
-                {
-                    cost[next] = total;
-                    previous[next] = current;
-                }
-            }
-        }
-
-        var path = new List<(double X, double Y)>();
-        for (var i = 1; i != 0; i = previous[i])
-        {
-            path.Insert(0, nodes[i]);
-        }
-
-        return path;
-    }
-
-    private static bool Clear(double fromX, double fromY, double toX, double toY)
-    {
-        var length = BombRules.Distance(fromX, fromY, toX, toY);
-        return length <= 0
-            || CombatGeometry.ObstacleDistance(fromX, fromY, (toX - fromX) / length, (toY - fromY) / length, length, CoverClearanceMeters, fromX, fromY) is null;
-    }
-
-    private static (double X, double Y)[] BuildWaypoints()
-    {
-        const double offsetX = ArenaMap.CoverHalfLengthMeters + CoverClearanceMeters + 0.6;
-        const double offsetY = ArenaMap.CoverHalfThicknessMeters + CoverClearanceMeters + 0.6;
-        return ArenaMap.CoverCenters
-            .SelectMany(cover => new[] { (cover.X - offsetX, cover.Y - offsetY), (cover.X + offsetX, cover.Y - offsetY), (cover.X - offsetX, cover.Y + offsetY), (cover.X + offsetX, cover.Y + offsetY) })
-            .ToArray();
+        return [.. ArenaRoute.Waypoints(fromX, fromY, toX, toY)];
     }
 
     private async Task<MatchView> ReadViewAsync(Peer peer)

@@ -120,19 +120,19 @@ internal sealed class HarnessCombatClient : IDisposable
         await ExpectErrorAsync(oryn, new ProtocolMessage { Type = MessageTypes.Attack, AimX = 1 }, "attack aim requires aimX and aimY");
 
         // Oryn fires past the end of his range at Brakk.
-        await WalkAllAsync((oryn, 9, -3), (brakk, -12, -3), (vexa, -18, 0), (fallback, 18, 0));
+        await WalkAllAsync((oryn, 8, -1), (brakk, -8, -1), (vexa, -18, 0), (fallback, 16, 0));
         await AttackAsync(oryn, brakk);
         await ExpectErrorAsync(oryn, new ProtocolMessage { Type = MessageTypes.Attack }, "attack on cooldown");
         await SettleAsync(first);
         await RequireHealthAsync(brakk, Characters.Brakk.Health, "Oryn hit beyond range");
         GD.Print("CLIENT_COMBAT_RANGE outOfRange=miss cooldown=rejected");
 
-        // Cover at (12, 9) blocks a projectile and a melee swing.
-        await WalkAllAsync((vexa, 8.25, 9), (fallback, 15.75, 9));
+        // The mid Kiln wall blocks a projectile and a melee swing.
+        await WalkAllAsync((vexa, -3.8, -1), (fallback, -1.2, -1));
         await AttackAsync(vexa, fallback);
         await SettleAsync(first);
         await RequireHealthAsync(fallback, Characters.Vexa.Health, "A projectile passed through cover");
-        await WalkAllAsync((brakk, 10.425, 9), (fallback, 13.575, 9));
+        await WalkAllAsync((brakk, -3.8, -1), (fallback, -1.2, -1));
         var across = await CombatAsync(brakk);
         Require(Distance(Of(across, brakk), Of(across, fallback)) < Characters.Brakk.RangeMeters + Characters.HitboxRadiusMeters, "Melee cover check was out of range");
         await AttackAsync(brakk, fallback);
@@ -141,8 +141,8 @@ internal sealed class HarnessCombatClient : IDisposable
         GD.Print("CLIENT_COMBAT_COVER projectile=blocked melee=blocked");
 
         // Vexa fires through teammate Brakk into the fallback Vexa.
-        await WalkAllAsync((fallback, 14.25, 4.5));
-        await WalkAllAsync((vexa, -4.5, 0), (brakk, 0, 0), (fallback, 4.5, 0), (oryn, 12, -3));
+        await WalkAllAsync((fallback, 8, 3));
+        await WalkAllAsync((vexa, -4.5, 0), (brakk, 0, 0), (fallback, 4.5, 0), (oryn, 8, -1));
         var shot = await AttackAsync(vexa, fallback);
         Require(Of(shot, vexa).AttackCount == 2 && Of(shot, vexa).Cooldown > 0, "Attack count or cooldown was not reported");
         await WaitForProjectileAsync(first);
@@ -261,8 +261,17 @@ internal sealed class HarnessCombatClient : IDisposable
     private async Task WalkAsync(Peer peer, double x, double y)
     {
         var self = Of(await CombatAsync(peer), peer);
+        foreach (var (wayX, wayY) in ArenaRoute.Waypoints(self.X!.Value, self.Y!.Value, x, y))
+        {
+            self = await WalkLegAsync(peer, wayX, wayY);
+        }
+    }
+
+    private async Task<SessionPlayer> WalkLegAsync(Peer peer, double x, double y)
+    {
+        var self = Of(await CombatAsync(peer), peer);
         var speed = Characters.SpeedFor(self.Character);
-        var deadline = DateTime.UtcNow.AddSeconds(12);
+        var deadline = DateTime.UtcNow.AddSeconds(25);
         while (true)
         {
             var dx = x - self.X!.Value;
@@ -270,7 +279,7 @@ internal sealed class HarnessCombatClient : IDisposable
             var remaining = Math.Sqrt((dx * dx) + (dy * dy));
             if (remaining < 0.12)
             {
-                return;
+                return self;
             }
 
             Require(DateTime.UtcNow < deadline, $"Player {peer.Id} could not walk to ({x}, {y}) from ({self.X}, {self.Y})");

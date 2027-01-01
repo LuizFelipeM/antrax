@@ -149,8 +149,8 @@ public sealed class RmbBasicAttackTests
 
     private static void PlaceApart(SessionDriver driver, int conquer, int protect, double meters)
     {
-        driver.WalkToward(conquer, 0, 0, 0.15);
-        driver.WalkToward(protect, meters, 0, 0.15);
+        driver.WalkToward(conquer, -6, 13, 0.15);
+        driver.WalkToward(protect, -6 + meters, 13, 0.15);
         var from = driver.Body(conquer);
         var to = driver.Body(protect);
         var dx = (to.X ?? 0) - (from.X ?? 0);

@@ -23,10 +23,10 @@ LMB, RMB, Q, E, SPACE, and F stay with combat. Gamepad button names are not chos
 
 | Detail | Value |
 | --- | --- |
-| Site A | Circle centered at (6, 12), radius 3.75 m |
-| Site B | Circle centered at (6, -12), radius 3.75 m |
+| Site A | Circle centered at (9, 11), radius 3.75 m |
+| Site B | Circle centered at (10, -16), radius 3.75 m |
 | On a site | The player's position is within 3.75 m of the site center |
-| Bomb spawn | (-19.5, 0), at the start of every live round |
+| Bomb spawn | (-24, 0), in front of conquer spawn, at the start of every live round |
 
 - The bomb exists only during a live round. It is removed when the round ends.
 - Both sides always see the bomb's position and state.
