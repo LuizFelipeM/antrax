@@ -481,10 +481,12 @@ internal sealed partial class CharacterView : Node3D
 
     /// <summary>
     /// Mixes the team color with white so an untextured pack material stays visible.
+    /// Living and dead bodies stay fully opaque.
     /// </summary>
     internal static Color ReadableTint(Color tint)
     {
-        return Colors.White.Lerp(tint, TeamTintMix);
+        var mixed = Colors.White.Lerp(tint, TeamTintMix);
+        return new Color(mixed.R, mixed.G, mixed.B, 1f);
     }
 
     /// <summary>
@@ -517,13 +519,13 @@ internal sealed partial class CharacterView : Node3D
             Math.Clamp(MathF.Pow(Math.Clamp(texture.R, 0f, 1f), gamma) * gain, 0f, 1f),
             Math.Clamp(MathF.Pow(Math.Clamp(texture.G, 0f, 1f), gamma) * gain, 0f, 1f),
             Math.Clamp(MathF.Pow(Math.Clamp(texture.B, 0f, 1f), gamma) * gain, 0f, 1f),
-            texture.A);
+            1f);
         var tint = Colors.White.Lerp(team, teamMix);
         return new Color(
             Math.Clamp(lifted.R * tint.R, 0f, 1f),
             Math.Clamp(lifted.G * tint.G, 0f, 1f),
             Math.Clamp(lifted.B * tint.B, 0f, 1f),
-            texture.A);
+            1f);
     }
 
     private static void PreparePackMaterial(StandardMaterial3D material)
@@ -532,6 +534,7 @@ internal sealed partial class CharacterView : Node3D
         material.EmissionEnabled = false;
         material.ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded;
         material.TextureFilter = BaseMaterial3D.TextureFilterEnum.Nearest;
+        material.Transparency = BaseMaterial3D.TransparencyEnum.Disabled;
         material.AlbedoColor = Colors.White;
     }
 
