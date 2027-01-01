@@ -86,7 +86,7 @@ These attacks keep the input, effect, numbers, and cooldown already defined. Dam
 
 ## HUD
 
-One icon per basic attack and skill, greyed on cooldown with the timer in front, hoverable, at the bottom of the screen, not clickable during play. LMB and RMB are the two basic-attack icons. The RMB icon keeps the settled attack name and hover text, and the hover also says basic attack. Hover otherwise shows the Battlerite text. A passive icon sits smaller on the left.
+One icon per basic attack and skill, greyed on cooldown with the timer in front, hoverable, at the bottom of the screen, not clickable during play. LMB and RMB are the two basic-attack icons. Each slot keeps its key label, and the icon stands in for the displayed skill, basic-attack, or passive name. Lookup uses that current displayed name. Brakk uses Bakko icons: War Axe for both the drill-hammer swing and weapon charges, and Blood Axe for Blood Sword. Vexa uses Ashka icons. Oryn uses Jumong icons. The files live under `client/assets/skill-icons/` so a packaged client can load them. The RMB hover keeps the settled attack name, and the hover also says basic attack. Hover otherwise shows the Battlerite text. A passive icon sits smaller on the left.
 
 ## Adjustable numbers
 

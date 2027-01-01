@@ -197,6 +197,43 @@ public sealed class ClientRulesTests
     }
 
     [Fact]
+    public void SkillBarIconsMatchDisplayedNamesIncludingBloodSword()
+    {
+        Assert.Equal("res://assets/skill-icons/brakk/War_Axe.webp", SkillBarIcons.PathFor(Characters.Brakk.AttackName));
+        Assert.Equal("res://assets/skill-icons/brakk/War_Axe.webp", SkillBarIcons.PathFor(Skills.PassiveName("brakk")));
+        Assert.Equal("res://assets/skill-icons/brakk/Blood_Axe.webp", SkillBarIcons.PathFor(Skills.For("brakk", "rmb").Name));
+        Assert.Equal("Blood Sword", Skills.For("brakk", "rmb").Name);
+        Assert.NotEqual(SkillBarIcons.PathFor("Blood Sword"), SkillBarIcons.PathFor("Drill-hammer swing"));
+
+        var root = FindRepoRoot();
+        foreach (var character in Characters.All)
+        {
+            AssertIconFile(root, character.AttackName);
+            AssertIconFile(root, Skills.PassiveName(character.Id));
+            foreach (var slot in new[] { "rmb", "q", "e", "space", "f" })
+            {
+                AssertIconFile(root, Skills.For(character.Id, slot).Name);
+            }
+        }
+
+        Assert.Equal("res://assets/skill-icons/vexa/Fireball.webp", SkillBarIcons.PathFor("Fireball"));
+        Assert.Equal("res://assets/skill-icons/vexa/Ignite.webp", SkillBarIcons.PathFor("Ignite"));
+        Assert.Equal("res://assets/skill-icons/oryn/Hunting_Arrow.webp", SkillBarIcons.PathFor("Hunting Arrow"));
+        Assert.Equal("res://assets/skill-icons/oryn/Seekers_Mark.webp", SkillBarIcons.PathFor("Seeker's Mark"));
+        Assert.Null(SkillBarIcons.PathFor("War Axe"));
+        Assert.Null(SkillBarIcons.PathFor("Blood Axe"));
+    }
+
+    private static void AssertIconFile(string root, string displayedName)
+    {
+        var relative = SkillBarIcons.DiskRelativePath(displayedName);
+        Assert.False(string.IsNullOrWhiteSpace(relative), displayedName);
+        var path = Path.Combine(root, relative);
+        Assert.True(File.Exists(path), path);
+        Assert.True(new FileInfo(path).Length > 0, path);
+    }
+
+    [Fact]
     public void MatchCameraSitsHalfwayBetweenTheEarlierAndCloserViews()
     {
         const double earlierHeightMeters = 27;
