@@ -58,7 +58,7 @@ Back in the lobby, the client shows one line such as **Last match: Victory 3–1
 | Beside each score | One marker per player on that team, dimmed when that player is dead during a live round or is waiting to join |
 | Under the role | Bomb status and the plant or defuse progress bar |
 | Bottom center | The player's character and a health bar with numbers |
-| Bottom of the screen | One icon per basic attack and skill, greyed on cooldown with the timer in front, plus a smaller passive icon on the left. The skill, attack, and passive name row is centered under the health bar. Icons are hoverable and not clickable during play |
+| Bottom of the screen | One icon per basic attack and skill, greyed on cooldown with the timer in front, plus a smaller passive icon on the left. Each slot keeps its key label. Icons replace the skill, basic-attack, and passive names. The icon row is centered under the health bar. Icons are hoverable and not clickable during play |
 
 The top-left corner stays free in case a ready control is shown during a match.
 
