@@ -123,7 +123,7 @@ Movement collides a 0.6 m circle, the same radius as the combat hitbox. The draw
 
 Point checks such as whether a map point sits in a wall stay on the Kiln wall geometry. Shot range is unchanged. Interior walls still block movement and every attack that cover blocked before. Shared pathing in `ArenaRoute` walks around those walls for tests and harness clients.
 
-The windowed client hides what those walls block from sight. See [Wall line of sight](wall-line-of-sight.md). Collision stays on this page.
+The windowed client hides what those walls block from sight. See [Wall line of sight](wall-line-of-sight.md). The client shades each wall face so edges, corners, and joined walls read. See [Wall face shading](wall-face-shading.md). Collision stays on this page.
 
 ## Spawns
 
@@ -277,6 +277,7 @@ Crystal claim is no longer the settled objective. Bomb sites are recorded in [Ro
 
 ## Related pages
 
+- [Wall face shading](wall-face-shading.md)
 - [Match HUD](match-hud.md)
 - [Combat, input, and death](combat-input-death.md)
 - [Match and round phases](match-and-round-phases.md)
