@@ -18,7 +18,6 @@ internal sealed partial class MatchHudView : CanvasLayer
     private Label? _character;
     private Label? _health;
     private ProgressBar? _healthBar;
-    private ProgressBar? _cooldown;
     private Label? _feedback;
     private Label? _banner;
     private Label? _intermission;
@@ -67,7 +66,6 @@ internal sealed partial class MatchHudView : CanvasLayer
         _character = AddLabel(new Vector2(440, 600), new Vector2(400, 22), 16, HorizontalAlignment.Center);
         _health = AddLabel(new Vector2(440, 622), new Vector2(400, 18), 14, HorizontalAlignment.Center);
         _healthBar = AddBar(new Vector2(440, 642), new Vector2(400, 14));
-        _cooldown = AddBar(new Vector2(440, 660), new Vector2(400, 10));
         _itemRow = new ItemRowView();
         _layout.AddChild(_itemRow);
         _skillBar = new SkillBarView();
@@ -109,12 +107,10 @@ internal sealed partial class MatchHudView : CanvasLayer
         _character!.Text = hud.CharacterText;
         _health!.Text = hud.HealthText;
         _healthBar!.Value = hud.HealthFraction;
-        _cooldown!.Value = hud.CooldownFraction;
         _skillBar?.Apply(hud);
         _character.Visible = hud.LocalBarsVisible;
         _health.Visible = hud.LocalBarsVisible;
         _healthBar.Visible = hud.LocalBarsVisible;
-        _cooldown.Visible = hud.LocalBarsVisible;
     }
 
     public void ApplyItems(ProtocolMessage? store, int playerId, string? phase)

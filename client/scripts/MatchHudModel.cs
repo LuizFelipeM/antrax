@@ -54,6 +54,20 @@ internal sealed class MatchHudModel
 
     public double HealthFraction { get; private set; }
 
+    /// <summary>
+    /// Remaining health over max health. The HUD bar and the overhead bar share this.
+    /// A missing health or a non-positive max reads as empty.
+    /// </summary>
+    internal static double HealthFractionOf(int? health, int? maxHealth)
+    {
+        if (health is not { } hp || maxHealth is not { } max || max <= 0)
+        {
+            return 0;
+        }
+
+        return Math.Clamp(hp / (double)max, 0, 1);
+    }
+
     public double CooldownFraction { get; private set; }
 
     public bool LocalBarsVisible { get; private set; }
@@ -485,9 +499,7 @@ internal sealed class MatchHudModel
         var character = Characters.Find(self?.Character);
         CharacterText = character?.Name ?? "";
         HealthText = self is { Health: { } health, MaxHealth: { } max } ? $"{health}/{max}" : "";
-        HealthFraction = self is { Health: { } hp, MaxHealth: { } maximum } && maximum > 0
-            ? Math.Clamp((double)hp / maximum, 0, 1)
-            : 0;
+        HealthFraction = HealthFractionOf(self?.Health, self?.MaxHealth);
         CooldownFraction = character is null
             ? 0
             : 1 - Math.Clamp((self?.Cooldown ?? 0) / character.CooldownSeconds, 0, 1);

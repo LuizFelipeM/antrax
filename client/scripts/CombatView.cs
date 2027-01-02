@@ -214,8 +214,41 @@ public partial class CombatView : Node3D
 
     public float HealthFraction(int playerId)
     {
-        return _markers.TryGetValue(playerId, out var marker) ? marker.Fill.Scale.X : 0;
+        return _markers.TryGetValue(playerId, out var marker) ? marker.Fraction : 0;
     }
+
+    /// <summary>
+    /// Max health for an overhead bar. Snapshot max wins so item health matches the HUD.
+    /// A missing snapshot max falls back to that character's catalog health.
+    /// </summary>
+    internal static int OverheadMaxHealth(int? snapshotMax, int catalogHealth)
+    {
+        return snapshotMax is { } max && max > 0 ? max : Math.Max(1, catalogHealth);
+    }
+
+    /// <summary>
+    /// Overhead fill width as a 0-1 fraction of current health over max health.
+    /// </summary>
+    internal static float OverheadHealthFraction(int? health, int? snapshotMax, int catalogHealth)
+    {
+        return (float)MatchHudModel.HealthFractionOf(health, OverheadMaxHealth(snapshotMax, catalogHealth));
+    }
+
+    /// <summary>
+    /// Left-aligned fill pose for an overhead bar. Width follows health, and Scale stays 1
+    /// so the fill stays a uniform quad in front of the track.
+    /// </summary>
+    internal static (float Width, float CenterX) OverheadFillPose(float fraction)
+    {
+        var clamped = Math.Clamp(fraction, 0f, 1f);
+        var width = BarWidth * clamped;
+        return (width, (-BarWidth / 2f) + (width / 2f));
+    }
+
+    // Overlay bars disable depth testing, so Godot draws them by distance.
+    // A shorter fill can sort behind the full-width track and vanish after a
+    // partial hit. A higher fill priority keeps the current-health quad in front.
+    internal const int OverheadFillRenderPriority = 1;
 
     public void Apply(ProtocolMessage state, int playerId)
     {
@@ -250,10 +283,17 @@ public partial class CombatView : Node3D
             marker.Root.Position = ArenaCamera.WorldFromMap(player.X.Value, player.Y.Value, ArenaCamera.OverlayHeight + 0.6);
             marker.FillMaterial.SetShaderParameter("albedo_color", TeamBarColor(state, player, playerId));
             marker.NameLabel.Visible = false;
-            var max = Math.Max(1, player.MaxHealth ?? character.Health);
-            var fraction = Math.Clamp((float)(player.Health ?? 0) / max, 0.001f, 1f);
-            marker.Fill.Scale = new Vector3(fraction, 1, 1);
-            marker.Fill.Position = new Vector3(-BarWidth * (1 - fraction) / 2, 0, 0.01f);
+            var fraction = OverheadHealthFraction(player.Health, player.MaxHealth, character.Health);
+            marker.Fraction = fraction;
+            var (width, centerX) = OverheadFillPose(fraction);
+            if (marker.Fill.Mesh is QuadMesh fillMesh)
+            {
+                fillMesh.Size = new Vector2(Math.Max(width, 0.001f), 0.24f);
+            }
+
+            marker.Fill.Scale = Vector3.One;
+            marker.Fill.Position = new Vector3(centerX, 0, 0.01f);
+            marker.Fill.Visible = fraction > 0f;
 
             marker.AttackCount = player.AttackCount ?? 0;
         }
@@ -606,6 +646,7 @@ public partial class CombatView : Node3D
             MaterialOverride = WallSightDraw.ClipMaterial(new Color(0.1f, 0.1f, 0.1f), OverlayNoDepthTest, transparent: false),
         });
         var fillMaterial = WallSightDraw.ClipMaterial(TeamBarColor(state, player, localId), OverlayNoDepthTest, transparent: false);
+        fillMaterial.RenderPriority = OverheadFillRenderPriority;
         var fill = new MeshInstance3D
         {
             Mesh = new QuadMesh { Size = new Vector2(BarWidth, 0.24f) },
@@ -740,6 +781,8 @@ public partial class CombatView : Node3D
         public ShaderMaterial FillMaterial { get; } = fillMaterial;
 
         public Label3D NameLabel { get; } = nameLabel;
+
+        public float Fraction { get; set; } = 1f;
 
         public int AttackCount { get; set; }
     }

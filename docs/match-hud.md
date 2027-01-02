@@ -57,8 +57,8 @@ Back in the lobby, the client shows one line such as **Last match: Victory 3–1
 | Under the score | The player's role and its goal: **Conquer: plant the bomb on A or B** or **Protect: stop the plant or defuse** |
 | Beside each score | One marker per player on that team, dimmed when that player is dead during a live round or is waiting to join |
 | Under the role | Bomb status and the plant or defuse progress bar |
-| Bottom center | The player's character, a health bar with numbers, and the attack cooldown bar |
-| Bottom of the screen | One icon per basic attack and skill, greyed on cooldown with the timer in front, plus a smaller passive icon on the left. Icons are hoverable and not clickable during play |
+| Bottom center | The player's character and a health bar with numbers |
+| Bottom of the screen | One icon per basic attack and skill, greyed on cooldown with the timer in front, plus a smaller passive icon on the left. The skill, attack, and passive name row is centered under the health bar. Icons are hoverable and not clickable during play |
 
 The top-left corner stays free in case a ready control is shown during a match.
 
@@ -106,7 +106,7 @@ For the first 2 seconds of each live round, the screen shows **Round N** and the
 - Projectiles use the owner's team color, blue for the player's team and red for enemies.
 - A local cast range mark stays on the caster while it is shown. Immediate melee shows no range mark.
 - Blood Sword and the other flying RMB and skill shots draw as visible projectiles.
-- Above each body: the player name, then the character name in smaller text, then the health bar. Names longer than 16 characters are cut off with an ellipsis.
+- Above each body: the player name, then the character name in smaller text, then the health bar. The overhead bar uses the same current health and max health as the HUD health bar, including each character's max health. After a partial hit the fill stays in front of the track, so the drawn width matches remaining health. Names longer than 16 characters are cut off with an ellipsis.
 - Before a player picks, the body shows only the player name.
 - A circular ring on the floor sits under each living player. The local ring is white. Teammate and enemy rings use the team color. The ring stays under the body as that player moves. The body hides the far arc of the ring. The near arc stays visible in front of the body. Facing still comes from the aim point.
 - Outside a live round, every player on the map is drawn standing in team colors and health bars are hidden, because the server keeps the previous round's health until the next round starts.
@@ -130,7 +130,7 @@ For the first 2 seconds of each live round, the screen shows **Round N** and the
 - A label reads **Dead until next round. Watching Ana (click to switch)** or **Waiting for the next round. Watching Ana**.
 - A late joiner also sees their assigned side and character.
 - A late joiner who arrives during match end sees the match result and then goes to the lobby with everyone else.
-- The player's health and cooldown bars are hidden while watching.
+- The player's health bar is hidden while watching.
 
 ## Window size
 
@@ -176,7 +176,7 @@ During a match, the client also explains these presses itself:
 These stay silent:
 
 - `move` and `aim` errors, because the client sends those on every loop
-- `attack on cooldown`, which the cooldown bar already shows
+- `attack on cooldown`, which the skill slot timer already shows
 - Attacks refused because the round just ended or the player just died
 - Errors from releasing C
 

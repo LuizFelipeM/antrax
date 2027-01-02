@@ -9,6 +9,26 @@ namespace Antrax.Client;
 /// </summary>
 internal sealed partial class SkillBarView : Control
 {
+    internal const float HudWidth = 1280f;
+    internal const float PassiveWidth = 36f;
+    internal const float SkillWidth = 64f;
+    internal const float SkillStep = 70f;
+    internal const float PassiveSkillGap = 14f;
+    internal const int SkillCount = 6;
+
+    // Same slot sizes and gaps as before. The row is only shifted so its
+    // midpoint sits on the 1280 HUD center, under the health bar.
+    internal static float NameRowWidth =>
+        PassiveWidth + PassiveSkillGap + SkillWidth + ((SkillCount - 1) * SkillStep);
+
+    internal static float NameRowLeft => (HudWidth - NameRowWidth) / 2f;
+
+    internal static float NameRowCenterX => NameRowLeft + (NameRowWidth / 2f);
+
+    internal static float PassiveX => NameRowLeft;
+
+    internal static float SkillX(int index) => NameRowLeft + PassiveWidth + PassiveSkillGap + (index * SkillStep);
+
     private readonly List<Label> _skillIcons = [];
     private Label? _passiveIcon;
 
@@ -16,11 +36,11 @@ internal sealed partial class SkillBarView : Control
     {
         MouseFilter = MouseFilterEnum.Ignore;
         Size = new Vector2(1280, 720);
-        _passiveIcon = MakeIcon(new Vector2(250, 668), new Vector2(36, 36), 11);
+        _passiveIcon = MakeIcon(new Vector2(PassiveX, 668), new Vector2(PassiveWidth, 36), 11);
         var labels = new[] { "LMB", "RMB", "Q", "E", "SP", "F" };
         for (var i = 0; i < labels.Length; i++)
         {
-            _skillIcons.Add(MakeIcon(new Vector2(300 + (i * 70), 662), new Vector2(64, 48), 12));
+            _skillIcons.Add(MakeIcon(new Vector2(SkillX(i), 662), new Vector2(SkillWidth, 48), 12));
             _skillIcons[i].Text = labels[i];
         }
     }

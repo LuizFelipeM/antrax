@@ -134,6 +134,54 @@ public sealed class ClientRulesTests
     }
 
     [Fact]
+    public void SkillAndPassiveNamesAreCenteredOnTheHud()
+    {
+        Assert.Equal(640f, SkillBarView.NameRowCenterX);
+        Assert.Equal(SkillBarView.HudWidth / 2f, SkillBarView.NameRowCenterX);
+        Assert.True(SkillBarView.PassiveX > 250f);
+        Assert.Equal(SkillBarView.PassiveX, SkillBarView.NameRowLeft);
+        Assert.Equal(
+            SkillBarView.NameRowLeft + SkillBarView.NameRowWidth,
+            SkillBarView.SkillX(SkillBarView.SkillCount - 1) + SkillBarView.SkillWidth);
+        Assert.Equal(36f, SkillBarView.PassiveWidth);
+        Assert.Equal(64f, SkillBarView.SkillWidth);
+        Assert.Equal(70f, SkillBarView.SkillStep);
+    }
+
+    [Fact]
+    public void OverheadHealthMatchesHudHealthAfterAPartialHit()
+    {
+        Assert.Equal(1d, MatchHudModel.HealthFractionOf(210, 210));
+        Assert.Equal(195d / 210d, MatchHudModel.HealthFractionOf(195, 210), 5);
+        Assert.Equal(0.9d, MatchHudModel.HealthFractionOf(144, 160), 5);
+        Assert.Equal(0.9d, MatchHudModel.HealthFractionOf(108, 120), 5);
+        Assert.Equal(0.9d, MatchHudModel.HealthFractionOf(90, 100), 5);
+        Assert.Equal(0, MatchHudModel.HealthFractionOf(15, 0));
+        Assert.Equal(0, MatchHudModel.HealthFractionOf(null, 210));
+
+        Assert.Equal(210, CombatView.OverheadMaxHealth(210, 120));
+        Assert.Equal(160, CombatView.OverheadMaxHealth(null, 160));
+        Assert.Equal(120, CombatView.OverheadMaxHealth(null, 120));
+        Assert.Equal(100, CombatView.OverheadMaxHealth(null, 100));
+        Assert.Equal(218, CombatView.OverheadMaxHealth(218, 210));
+
+        Assert.Equal(0.9f, CombatView.OverheadHealthFraction(144, 160, 260), 5);
+        Assert.Equal(0.9f, CombatView.OverheadHealthFraction(108, 120, 210), 5);
+        Assert.Equal(0.9f, CombatView.OverheadHealthFraction(90, 100, 210), 5);
+        Assert.Equal(189f / 210f, CombatView.OverheadHealthFraction(189, 210, 120), 5);
+        Assert.True(CombatView.OverheadHealthFraction(189, 210, 120) > 0.8f);
+
+        var full = CombatView.OverheadFillPose(1f);
+        var partial = CombatView.OverheadFillPose(0.9f);
+        Assert.Equal(1.8f, full.Width, 3);
+        Assert.Equal(0f, full.CenterX, 3);
+        Assert.Equal(1.62f, partial.Width, 3);
+        Assert.Equal(-0.09f, partial.CenterX, 3);
+        Assert.True(partial.Width > 1.5f);
+        Assert.True(CombatView.OverheadFillRenderPriority > 0);
+    }
+
+    [Fact]
     public void AimMarkerIsACircularGroundRing()
     {
         Assert.True(CombatView.AimRingInnerRadius > ArenaCamera.BodyRadius);
