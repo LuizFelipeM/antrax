@@ -134,6 +134,54 @@ public sealed class ClientRulesTests
     }
 
     [Fact]
+    public void SkillAndPassiveIconsAreCenteredOnTheHud()
+    {
+        Assert.Equal(640f, SkillBarView.NameRowCenterX);
+        Assert.Equal(SkillBarView.HudWidth / 2f, SkillBarView.NameRowCenterX);
+        Assert.True(SkillBarView.PassiveX > 250f);
+        Assert.Equal(SkillBarView.PassiveX, SkillBarView.NameRowLeft);
+        Assert.Equal(
+            SkillBarView.NameRowLeft + SkillBarView.NameRowWidth,
+            SkillBarView.SkillX(SkillBarView.SkillCount - 1) + SkillBarView.SkillWidth);
+        Assert.Equal(36f, SkillBarView.PassiveWidth);
+        Assert.Equal(64f, SkillBarView.SkillWidth);
+        Assert.Equal(70f, SkillBarView.SkillStep);
+    }
+
+    [Fact]
+    public void OverheadHealthMatchesHudHealthAfterAPartialHit()
+    {
+        Assert.Equal(1d, MatchHudModel.HealthFractionOf(210, 210));
+        Assert.Equal(195d / 210d, MatchHudModel.HealthFractionOf(195, 210), 5);
+        Assert.Equal(0.9d, MatchHudModel.HealthFractionOf(144, 160), 5);
+        Assert.Equal(0.9d, MatchHudModel.HealthFractionOf(108, 120), 5);
+        Assert.Equal(0.9d, MatchHudModel.HealthFractionOf(90, 100), 5);
+        Assert.Equal(0, MatchHudModel.HealthFractionOf(15, 0));
+        Assert.Equal(0, MatchHudModel.HealthFractionOf(null, 210));
+
+        Assert.Equal(210, CombatView.OverheadMaxHealth(210, 120));
+        Assert.Equal(160, CombatView.OverheadMaxHealth(null, 160));
+        Assert.Equal(120, CombatView.OverheadMaxHealth(null, 120));
+        Assert.Equal(100, CombatView.OverheadMaxHealth(null, 100));
+        Assert.Equal(218, CombatView.OverheadMaxHealth(218, 210));
+
+        Assert.Equal(0.9f, CombatView.OverheadHealthFraction(144, 160, 260), 5);
+        Assert.Equal(0.9f, CombatView.OverheadHealthFraction(108, 120, 210), 5);
+        Assert.Equal(0.9f, CombatView.OverheadHealthFraction(90, 100, 210), 5);
+        Assert.Equal(189f / 210f, CombatView.OverheadHealthFraction(189, 210, 120), 5);
+        Assert.True(CombatView.OverheadHealthFraction(189, 210, 120) > 0.8f);
+
+        var full = CombatView.OverheadFillPose(1f);
+        var partial = CombatView.OverheadFillPose(0.9f);
+        Assert.Equal(1.8f, full.Width, 3);
+        Assert.Equal(0f, full.CenterX, 3);
+        Assert.Equal(1.62f, partial.Width, 3);
+        Assert.Equal(-0.09f, partial.CenterX, 3);
+        Assert.True(partial.Width > 1.5f);
+        Assert.True(CombatView.OverheadFillRenderPriority > 0);
+    }
+
+    [Fact]
     public void AimMarkerIsACircularGroundRing()
     {
         Assert.True(CombatView.AimRingInnerRadius > ArenaCamera.BodyRadius);
@@ -194,6 +242,43 @@ public sealed class ClientRulesTests
         Assert.Equal("Blood Sword", Skills.For("brakk", "rmb").Name);
         Assert.DoesNotContain("axe", Skills.For("brakk", "rmb").Hover, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("axe", Skills.PassiveHover("brakk"), StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void SkillBarIconsMatchDisplayedNamesIncludingBloodSword()
+    {
+        Assert.Equal("res://assets/skill-icons/brakk/War_Axe.webp", SkillBarIcons.PathFor(Characters.Brakk.AttackName));
+        Assert.Equal("res://assets/skill-icons/brakk/War_Axe.webp", SkillBarIcons.PathFor(Skills.PassiveName("brakk")));
+        Assert.Equal("res://assets/skill-icons/brakk/Blood_Axe.webp", SkillBarIcons.PathFor(Skills.For("brakk", "rmb").Name));
+        Assert.Equal("Blood Sword", Skills.For("brakk", "rmb").Name);
+        Assert.NotEqual(SkillBarIcons.PathFor("Blood Sword"), SkillBarIcons.PathFor("Drill-hammer swing"));
+
+        var root = FindRepoRoot();
+        foreach (var character in Characters.All)
+        {
+            AssertIconFile(root, character.AttackName);
+            AssertIconFile(root, Skills.PassiveName(character.Id));
+            foreach (var slot in new[] { "rmb", "q", "e", "space", "f" })
+            {
+                AssertIconFile(root, Skills.For(character.Id, slot).Name);
+            }
+        }
+
+        Assert.Equal("res://assets/skill-icons/vexa/Fireball.webp", SkillBarIcons.PathFor("Fireball"));
+        Assert.Equal("res://assets/skill-icons/vexa/Ignite.webp", SkillBarIcons.PathFor("Ignite"));
+        Assert.Equal("res://assets/skill-icons/oryn/Hunting_Arrow.webp", SkillBarIcons.PathFor("Hunting Arrow"));
+        Assert.Equal("res://assets/skill-icons/oryn/Seekers_Mark.webp", SkillBarIcons.PathFor("Seeker's Mark"));
+        Assert.Null(SkillBarIcons.PathFor("War Axe"));
+        Assert.Null(SkillBarIcons.PathFor("Blood Axe"));
+    }
+
+    private static void AssertIconFile(string root, string displayedName)
+    {
+        var relative = SkillBarIcons.DiskRelativePath(displayedName);
+        Assert.False(string.IsNullOrWhiteSpace(relative), displayedName);
+        var path = Path.Combine(root, relative);
+        Assert.True(File.Exists(path), path);
+        Assert.True(new FileInfo(path).Length > 0, path);
     }
 
     [Fact]
